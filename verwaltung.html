@@ -1023,7 +1023,6 @@
         return Boolean(DEFAULT_ROLE_MATRIX?.[permissionKey]?.[normalized]);
     }
 
-    /* Strikte Matrix-Abfragen ohne pauschalen Admin-Bypass */
     function canAccessMgmtWithoutLedger() {
         return hasMatrixPermission("mgmt_without_ledger", currentRole);
     }
@@ -2356,6 +2355,13 @@
             updates[`clubs/${clubId}/members/${uid}/roleUpdatedBy`] = currentUser.uid;
             updates[`users/${uid}/memberships/${clubId}/role`] = normalizedNext;
 
+            const permSnap = await get(ref(db, `clubs/${clubId}/permissions/${uid}`)).catch(() => null);
+            if (permSnap?.exists()) {
+                updates[`clubs/${clubId}/permissions/${uid}/role`] = normalizedNext;
+                updates[`clubs/${clubId}/permissions/${uid}/roles/verwaltung`] = normalizedNext;
+                updates[`clubs/${clubId}/permissions/${uid}/scopes/verwaltung/role`] = normalizedNext;
+            }
+
             await update(ref(db), updates);
 
             if (uid === currentUser.uid) {
@@ -2407,6 +2413,9 @@
                 updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = null;
                 updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = null;
                 updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = null;
+                updates[`clubs/${clubId}/permissions/${uid}/roles/dept:${deptId}`] = null;
+                updates[`clubs/${clubId}/permissions/${uid}/scopes/dept:${deptId}`] = null;
+                updates[`clubs/${clubId}/permissions/${uid}/statuses/dept:${deptId}`] = null;
 
                 await update(ref(db), updates);
                 setFeedback("rolesDeptsModalFeedback", `${email} aus „${getDepartmentLabel(deptId)}“ entfernt.`);
@@ -2700,6 +2709,7 @@
 
             const updates = {};
             updates[`clubs/${clubId}/members/${uid}`] = null;
+            updates[`clubs/${clubId}/permissions/${uid}`] = null;
             Object.keys(rawDepartmentsMap || {}).forEach((dId) => {
                 updates[`clubs/${clubId}/departments/${dId}/members/${uid}`] = null;
             });
@@ -2983,7 +2993,6 @@
         const selfMember = membersMap?.[uid] || {};
 
         departments.forEach(dept => {
-            /* Sparte nicht anzeigen, wenn sie dem Nutzer nicht zugewiesen ist */
             if (!isDepartmentAssignedToUser(uid, dept.id, selfMember)) {
                 return;
             }
@@ -3519,6 +3528,14 @@
 
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
             membersMap = snap.val() || {};
+            if (currentUser && membersMap[currentUser.uid]) {
+                const nextSelfRole = normalizeRole(membersMap[currentUser.uid]?.role || currentRole);
+                if (nextSelfRole !== currentRole) {
+                    currentRole = nextSelfRole;
+                    document.getElementById("roleBadge").textContent = roleLabels[currentRole] || "Leser";
+                    applyAdminControlsState();
+                }
+            }
             renderSidebarDepartments();
             if (canAccessMgmtWithoutLedger()) {
                 renderMembers(membersMap);
