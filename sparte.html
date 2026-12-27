@@ -2065,7 +2065,7 @@
         teamModal.classList.remove('open');
     });
 
-    /* --- Spielzeiten (Wettkampfstart pro Wochentag & Kategorie) --- */
+    /* --- Spielzeiten (Wettkampfstart strikt pro Wochentag & Kategorie) --- */
     function getDepartmentSchedules() {
         return trainingSchedules.filter((sch) => {
             if (!sch) return false;
@@ -2077,12 +2077,11 @@
     function findMatchTimeEntry(weekday, category = '') {
         const wd = Number(weekday);
         const targetCat = String(category || '').trim();
-        if (targetCat) {
-            const exact = matchTimesList.find(e => Number(e.weekday) === wd && e.category === targetCat);
-            if (exact) return exact;
-        }
-        const fallback = matchTimesList.find(e => Number(e.weekday) === wd);
-        return fallback || null;
+        if (!Number.isInteger(wd) || !targetCat) return null;
+        const targetKey = slugCategoryKey(targetCat);
+        return matchTimesList.find(
+            e => Number(e.weekday) === wd && (e.category === targetCat || e.categoryKey === targetKey)
+        ) || null;
     }
 
     function getMatchStartTimeForDate(isoDate, teamName = '') {
@@ -2233,7 +2232,7 @@
         const cat = matchCategorySelect.value || DEFAULT_CATEGORY_NAME;
         if (!Number.isInteger(wd)) return;
         const existing = findMatchTimeEntry(wd, cat);
-        if (existing?.startTime) matchTimeInput.value = existing.startTime;
+        matchTimeInput.value = existing?.startTime || DEFAULT_EVENT_START_TIME;
     };
     matchTrainingSelect.addEventListener('change', syncMatchTimeInputFromSelection);
     matchCategorySelect.addEventListener('change', syncMatchTimeInputFromSelection);
