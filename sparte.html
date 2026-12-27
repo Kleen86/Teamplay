@@ -69,7 +69,7 @@
             border-color: var(--crest-dark, #08437d);
         }
 
-        /* Dropdown neben Export im Kalender */
+        /* Kompaktes Dropdown neben Export im Kalender */
         .calendar-team-filter {
             padding: 0.42rem 0.65rem;
             border: 1px solid var(--crest-border, #c6d8ec);
@@ -78,7 +78,9 @@
             color: var(--text-main, #0f172a);
             font-size: 0.88rem;
             font-weight: 600;
-            max-width: 210px;
+            width: fit-content;
+            min-width: 84px;
+            max-width: 175px;
         }
 
         /* Sehr helle, transparente Terminfarben */
@@ -540,7 +542,7 @@
                 <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
                 <button type="button" class="btn btn-primary" id="exportBtn">Export</button>
                 <select id="calendarTeamFilter" class="calendar-team-filter" title="Mannschaft für Sperrtermine wählen">
-                    <option value="__all__">Alle Mannschaften</option>
+                    <option value="__all__">Alle</option>
                 </select>
             </div>
             <div class="toolbar-group">
@@ -1954,7 +1956,7 @@
 
         const allOpt = document.createElement('option');
         allOpt.value = '__all__';
-        allOpt.textContent = 'Alle Mannschaften';
+        allOpt.textContent = 'Alle';
         calendarTeamFilter.appendChild(allOpt);
 
         const names = getTeamNames();
