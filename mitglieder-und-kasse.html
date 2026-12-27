@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mitglieder und Kasse</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        body.access-pending header,
+        body.access-pending #membersLedgerWrapper,
+        body.access-pending .sidebar,
+        body.access-pending .sidebar-overlay {
+            visibility: hidden;
+        }
+
+        #accessGateOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-main, #f4f7fb);
+            color: var(--text-main, #0f172a);
+            font-size: 0.95rem;
+            font-weight: 600;
+            opacity: 1;
+            transition: opacity 0.15s ease;
+        }
+        body:not(.access-pending) #accessGateOverlay {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .header-subtitle-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-top: 0.08rem;
+        }
+        .header-right--subrow {
+            align-items: flex-end;
+        }
+        .role-pill--subrow {
+            font-size: 0.72rem;
+            padding: 0.14rem 0.52rem;
+            line-height: 1.15;
+            transform: scale(0.8);
+            transform-origin: right center;
+            white-space: nowrap;
+        }
+
+        /* Untermenü unter dem Verein in der Sidebar */
+        .club-submenu {
+            display: none;
+            flex-direction: column;
+            gap: 0.2rem;
+            margin: 0.15rem 0 0.45rem 0.85rem;
+            padding-left: 0.6rem;
+            border-left: 2px solid var(--crest-border, #c6d8ec);
+        }
+        .club-submenu.open {
+            display: flex;
+        }
+        .club-submenu-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.42rem 0.65rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: var(--text-main, #0f172a);
+            background: transparent;
+            border: 1px solid transparent;
+        }
+        .club-submenu-link:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+        .club-submenu-link.active {
+            background: var(--header-gradient, linear-gradient(135deg, #08437d 0%, #0b5ba8 100%));
+            color: #ffffff;
+        }
+
+        .ledger-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .ledger-stat-card {
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 12px;
+            padding: 0.85rem 1rem;
+            background: var(--crest-soft, #eef4fa);
+        }
+        .ledger-stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted, #64748b);
+        }
+        .ledger-stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-top: 0.2rem;
+        }
+        @media (max-width: 640px) {
+            .ledger-summary-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="access-pending">
+
+<div id="accessGateOverlay" aria-live="polite">Zugriff wird geprüft…</div>
+
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Mitglieder und Kasse</h1>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Berechtigungen</div>
+            </div>
+        </div>
+    </div>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">–</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="sidebar-section-label">Meine Vereine</div>
+    <div class="club-nav-list" id="sidebarClubList"></div>
+
+    <div class="sidebar-section-label">Sparten</div>
+    <div id="sidebarDepartmentsContainer"></div>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail"></div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<div id="membersLedgerWrapper">
+    <nav class="mgmt-tabs-bar" aria-label="Bereiche Mitglieder und Kasse">
+        <div class="mgmt-tabs-scroll">
+            <button type="button" class="mgmt-tab-btn active" data-mk-tab="permissions" id="mkTabPermissions">Berechtigungen</button>
+            <button type="button" class="mgmt-tab-btn" data-mk-tab="ledger" id="mkTabLedger">Kassenbuch</button>
+        </div>
+    </nav>
+
+    <main>
+        <!-- Reiter 1: Berechtigungen -->
+        <section id="mkPermissionsPanel">
+            <div class="page-stack">
+                <div class="panel-card">
+                    <h2>Mitglieder &amp; Rollen</h2>
+                    <div class="profile-feedback" id="membersFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Mitglied</th>
+                                    <th>E-Mail</th>
+                                    <th>Rolle</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="membersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Offene Beitrittsanfragen</h2>
+                    <div class="profile-feedback" id="pendingFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Nutzer</th>
+                                    <th>Status</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pendingRequestsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h2>Sperrliste</h2>
+                    <div class="profile-feedback" id="bannedFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Gesperrter Nutzer</th>
+                                    <th>Gesperrt am</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bannedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Reiter 2: Kassenbuch -->
+        <section id="mkLedgerPanel" class="hidden">
+            <div class="page-stack">
+                <div class="panel-card">
+                    <div class="club-page-header">
+                        <div>
+                            <h2>Kassenbuch</h2>
+                            <p class="club-page-sub">Einnahmen, Ausgaben, Belege und CSV-Export des Vereins.</p>
+                        </div>
+                        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                            <button type="button" class="btn" id="exportLedgerCsvBtn">CSV Export</button>
+                            <button type="button" class="btn btn-primary" id="openLedgerModalBtn">+ Buchung</button>
+                        </div>
+                    </div>
+
+                    <div class="ledger-summary-grid">
+                        <div class="ledger-stat-card">
+                            <div class="ledger-stat-label">Einnahmen</div>
+                            <div class="ledger-stat-value" id="ledgerIncomeTotal">0,00 €</div>
+                        </div>
+                        <div class="ledger-stat-card">
+                            <div class="ledger-stat-label">Ausgaben</div>
+                            <div class="ledger-stat-value" id="ledgerExpenseTotal">0,00 €</div>
+                        </div>
+                        <div class="ledger-stat-card">
+                            <div class="ledger-stat-label">Saldo</div>
+                            <div class="ledger-stat-value" id="ledgerBalanceTotal">0,00 €</div>
+                        </div>
+                    </div>
+
+                    <div class="profile-feedback" id="ledgerFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Datum</th>
+                                    <th>Art</th>
+                                    <th>Kategorie / Beschreibung</th>
+                                    <th>Betrag</th>
+                                    <th>Beleg</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ledgerTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Modal: Kassenbuch-Buchung -->
+<div class="modal-overlay" id="ledgerModal">
+    <div class="modal">
+        <h2>Neue Buchung</h2>
+        <form id="ledgerForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="ledgerType">Art</label>
+                    <select id="ledgerType" required>
+                        <option value="income">Einnahme</option>
+                        <option value="expense">Ausgabe</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="ledgerDate">Datum</label>
+                    <input type="date" id="ledgerDate" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="ledgerAmount">Betrag (€)</label>
+                <input type="number" id="ledgerAmount" step="0.01" min="0.01" required>
+            </div>
+            <div class="form-group">
+                <label for="ledgerDescription">Beschreibung</label>
+                <input type="text" id="ledgerDescription" placeholder="z. B. Mitgliedsbeiträge, Trikots" required>
+            </div>
+            <div class="form-group">
+                <label for="ledgerReceiptFile">Beleg (optional, max. 2 MB)</label>
+                <input type="file" id="ledgerReceiptFile" accept="image/*,application/pdf">
+            </div>
+            <div class="profile-feedback" id="ledgerModalFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeLedgerModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Belegvorschau -->
+<div class="modal-overlay" id="receiptPreviewModal">
+    <div class="modal modal-preview">
+        <h2 id="receiptPreviewTitle">Belegvorschau</h2>
+        <div class="preview-frame-wrap" id="receiptPreviewBody"></div>
+        <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="receiptDownloadBtn" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeReceiptPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+        auth,
+        db,
+        DEFAULT_DEPARTMENT_ID,
+        DEFAULT_DEPARTMENT_ICON,
+        normalizeDepartments,
+        getThemeCacheKey,
+        applyClubTheme,
+        kickToLogin as kickToLoginBase,
+        createClubRefs,
+        watchClubDirectoryGuard
+    } from "./firebase-verwaltung.js";
+
+    const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
+    let currentUser = null;
+    let clubId = null;
+    let clubName = 'Verein';
+    let currentRole = 'reader';
+    let userMemberships = {};
+    let departments = [];
+    let membersMap = {};
+    let pendingRequestsMap = {};
+    let bannedUsersMap = {};
+    let ledgerEntries = [];
+    let activeMkTab = 'permissions';
+    const expandedClubMenus = new Set();
+    const themeState = { currentClubTheme: 'blue' };
+    const guardState = { isKickingOut: false };
+    let stopClubGuardListener = null;
+
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    const ledgerModal = document.getElementById('ledgerModal');
+    const receiptPreviewModal = document.getElementById('receiptPreviewModal');
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+    function formatDateDE(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-');
+        return `${d}.${m}.${y}`;
+    }
+    function formatEur(val) {
+        return `${Number(val || 0).toFixed(2).replace('.', ',')} €`;
+    }
+    function setFeedback(id, msg, isError = false) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('error', isError);
+        el.textContent = msg;
+    }
+    function normalizeRole(role) {
+        const r = String(role || 'reader').toLowerCase().trim();
+        if (['admin', 'verein_admin', 'club_admin'].includes(r)) return 'admin';
+        if (['vorstand', 'board', 'president'].includes(r)) return 'vorstand';
+        if (['kassenwart', 'treasurer'].includes(r)) return 'kassenwart';
+        if (['spartenleiter', 'department_lead', 'dept_lead'].includes(r)) return 'spartenleiter';
+        if (r === 'captain') return 'captain';
+        return 'reader';
+    }
+    function formatRoleLabel(role) {
+        const map = {
+            admin: 'Admin', vorstand: 'Vorstand', kassenwart: 'Kassenwart',
+            spartenleiter: 'Spartenleiter', captain: 'Captain', reader: 'Leser'
+        };
+        return map[normalizeRole(role)] || 'Leser';
+    }
+    function canManageMembers() {
+        return ['admin', 'vorstand'].includes(normalizeRole(currentRole));
+    }
+    function canManageLedger() {
+        return ['admin', 'vorstand', 'kassenwart'].includes(normalizeRole(currentRole));
+    }
+    function getClubShortCode(name) {
+        const parts = (name || 'V').trim().split(/\s+/);
+        return parts.length > 1 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+    }
+    function applyLogo(dataUrl) {
+        const img = document.getElementById('headerLogoImg');
+        const fb = document.getElementById('headerLogoFallback');
+        if (dataUrl) {
+            img.src = dataUrl; img.classList.add('visible'); fb.style.display = 'none';
+        } else {
+            img.removeAttribute('src'); img.classList.remove('visible'); fb.style.display = 'flex';
+        }
+    }
+    async function kickToLogin(notice) {
+        await kickToLoginBase(notice, guardState, stopClubGuardListener);
+        stopClubGuardListener = null;
+    }
+
+    function toggleSidebar(open) {
+        sidebar.classList.toggle('open', open);
+        sidebarOverlay.style.display = open ? 'block' : 'none';
+    }
+    document.getElementById('openSidebar').addEventListener('click', () => toggleSidebar(true));
+    document.getElementById('closeSidebar').addEventListener('click', () => toggleSidebar(false));
+    sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        if (stopClubGuardListener) stopClubGuardListener();
+        await signOut(auth);
+        window.location.href = 'index.html';
+    });
+
+    function renderSidebarClubs() {
+        const wrap = document.getElementById('sidebarClubList');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        const entries = Object.entries(userMemberships || {});
+        if (!entries.length && clubId) {
+            entries.push([clubId, { clubId, clubName, role: currentRole }]);
+        }
+        entries.forEach(([id, info]) => {
+            const isCurrent = id === clubId;
+            if (isCurrent) expandedClubMenus.add(id);
+            const isOpen = expandedClubMenus.has(id);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'club-nav-btn' + (isCurrent ? ' active-club' : '');
+            btn.innerHTML = `<span>${escapeHtml(info?.clubName || id)}</span><span>${isOpen ? '▾' : '›'}</span>`;
+            btn.onclick = () => {
+                if (expandedClubMenus.has(id)) expandedClubMenus.delete(id);
+                else expandedClubMenus.add(id);
+                renderSidebarClubs();
+            };
+            wrap.appendChild(btn);
+
+            const submenu = document.createElement('div');
+            submenu.className = 'club-submenu' + (isOpen ? ' open' : '');
+
+            const mgmtLink = document.createElement('a');
+            mgmtLink.className = 'club-submenu-link';
+            mgmtLink.href = `verwaltung.html?club=${encodeURIComponent(id)}`;
+            mgmtLink.textContent = 'Verwaltung';
+
+            const mkLink = document.createElement('a');
+            mkLink.className = 'club-submenu-link' + (isCurrent ? ' active' : '');
+            mkLink.href = `mitglieder-und-kasse.html?club=${encodeURIComponent(id)}`;
+            mkLink.textContent = 'Mitglieder und Kasse';
+
+            submenu.append(mgmtLink, mkLink);
+            wrap.appendChild(submenu);
+        });
+    }
+
+    function renderSidebarDepartments() {
+        const wrap = document.getElementById('sidebarDepartmentsContainer');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        departments.forEach((dept) => {
+            const a = document.createElement('a');
+            a.className = 'nav-item';
+            a.href = `sparten.html?club=${encodeURIComponent(clubId)}&dept=${encodeURIComponent(dept.id)}`;
+            a.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
+            wrap.appendChild(a);
+        });
+    }
+
+    function switchMkTab(tab) {
+        activeMkTab = tab === 'ledger' ? 'ledger' : 'permissions';
+        document.querySelectorAll('[data-mk-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.mkTab === activeMkTab));
+        document.getElementById('mkPermissionsPanel').classList.toggle('hidden', activeMkTab !== 'permissions');
+        document.getElementById('mkLedgerPanel').classList.toggle('hidden', activeMkTab !== 'ledger');
+        document.getElementById('headerSubtitle').textContent = activeMkTab === 'ledger' ? 'Kassenbuch' : 'Berechtigungen';
+    }
+    document.querySelectorAll('[data-mk-tab]').forEach(btn => btn.addEventListener('click', () => switchMkTab(btn.dataset.mkTab)));
+
+    function renderMembers() {
+        const tbody = document.getElementById('membersTableBody');
+        tbody.innerHTML = '';
+        const entries = Object.entries(membersMap || {});
+        if (!entries.length) {
+            tbody.innerHTML = '<tr><td colspan="4">Keine Mitglieder gefunden.</td></tr>';
+            return;
+        }
+        entries.forEach(([uid, m]) => {
+            const tr = document.createElement('tr');
+            const name = `${m?.firstName || ''} ${m?.lastName || ''}`.trim() || m?.email || uid;
+            tr.innerHTML = `<td>${escapeHtml(name)}</td><td>${escapeHtml(m?.email || uid)}</td>`;
+
+            const tdRole = document.createElement('td');
+            const sel = document.createElement('select');
+            ['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'reader'].forEach((r) => {
+                const opt = document.createElement('option');
+                opt.value = r;
+                opt.textContent = formatRoleLabel(r);
+                sel.appendChild(opt);
+            });
+            sel.value = normalizeRole(m?.role);
+            sel.disabled = !canManageMembers();
+            sel.onchange = async () => {
+                await update(ref(db, `clubs/${clubId}/members/${uid}`), { role: sel.value });
+                setFeedback('membersFeedback', 'Rolle aktualisiert.');
+            };
+            tdRole.appendChild(sel);
+            tr.appendChild(tdRole);
+
+            const tdAct = document.createElement('td');
+            if (uid !== currentUser?.uid && canManageMembers()) {
+                const banBtn = document.createElement('button');
+                banBtn.type = 'button';
+                banBtn.className = 'btn btn-danger member-delete-btn';
+                banBtn.textContent = 'Sperren';
+                banBtn.onclick = async () => {
+                    if (!confirm('Mitglied wirklich sperren?')) return;
+                    await update(ref(db), {
+                        [`clubs/${clubId}/bannedUsers/${uid}`]: { uid, email: m?.email || '', bannedAt: Date.now() },
+                        [`clubs/${clubId}/members/${uid}`]: null
+                    });
+                };
+                tdAct.appendChild(banBtn);
+            }
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderPendingRequests() {
+        const tbody = document.getElementById('pendingRequestsTableBody');
+        tbody.innerHTML = '';
+        const entries = Object.entries(pendingRequestsMap || {}).filter(([, r]) => r && r.status === 'pending');
+        if (!entries.length) {
+            tbody.innerHTML = '<tr><td colspan="3">Keine offenen Beitrittsanfragen.</td></tr>';
+            return;
+        }
+        entries.forEach(([uid, req]) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${escapeHtml(req.email || uid)}</td><td>Ausstehend</td>`;
+            const tdAct = document.createElement('td');
+            if (canManageMembers()) {
+                const appBtn = document.createElement('button');
+                appBtn.type = 'button';
+                appBtn.className = 'btn btn-success member-delete-btn';
+                appBtn.textContent = 'Freigeben';
+                appBtn.onclick = async () => {
+                    await update(ref(db), {
+                        [`clubs/${clubId}/members/${uid}`]: { uid, email: req.email || '', role: 'reader', joinedAt: Date.now() },
+                        [`clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}/members/${uid}`]: { uid, email: req.email || '', role: 'reader', joinedAt: Date.now() },
+                        [`clubs/${clubId}/joinRequests/${uid}`]: null
+                    });
+                };
+                const rejBtn = document.createElement('button');
+                rejBtn.type = 'button';
+                rejBtn.className = 'btn btn-danger member-delete-btn';
+                rejBtn.textContent = 'Ablehnen';
+                rejBtn.onclick = async () => {
+                    await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`));
+                };
+                tdAct.append(appBtn, rejBtn);
+            }
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderBannedUsers() {
+        const tbody = document.getElementById('bannedTableBody');
+        tbody.innerHTML = '';
+        const entries = Object.entries(bannedUsersMap || {});
+        if (!entries.length) {
+            tbody.innerHTML = '<tr><td colspan="3">Keine gesperrten Nutzer.</td></tr>';
+            return;
+        }
+        entries.forEach(([uid, info]) => {
+            const tr = document.createElement('tr');
+            const dt = info?.bannedAt ? new Date(info.bannedAt).toLocaleDateString('de-DE') : '–';
+            tr.innerHTML = `<td>${escapeHtml(info?.email || uid)}</td><td>${escapeHtml(dt)}</td>`;
+            const tdAct = document.createElement('td');
+            if (canManageMembers()) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-primary member-delete-btn';
+                btn.textContent = 'Entsperren';
+                btn.onclick = async () => {
+                    await update(ref(db), {
+                        [`clubs/${clubId}/members/${uid}`]: { uid, email: info?.email || '', role: 'reader', joinedAt: Date.now() },
+                        [`clubs/${clubId}/bannedUsers/${uid}`]: null
+                    });
+                };
+                tdAct.appendChild(btn);
+            }
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('openLedgerModalBtn').addEventListener('click', () => {
+        document.getElementById('ledgerDate').value = new Date().toISOString().slice(0, 10);
+        setFeedback('ledgerModalFeedback', '');
+        ledgerModal.classList.add('open');
+    });
+    document.getElementById('closeLedgerModal').addEventListener('click', () => ledgerModal.classList.remove('open'));
+    document.getElementById('closeReceiptPreviewModal').addEventListener('click', () => receiptPreviewModal.classList.remove('open'));
+
+    document.getElementById('ledgerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!canManageLedger()) return;
+        const type = document.getElementById('ledgerType').value;
+        const date = document.getElementById('ledgerDate').value;
+        const amount = Number(document.getElementById('ledgerAmount').value);
+        const description = document.getElementById('ledgerDescription').value.trim();
+        const file = document.getElementById('ledgerReceiptFile').files?.[0];
+        if (!amount || amount <= 0 || !description) return;
+
+        let receipt = null;
+        if (file) {
+            if (file.size > MAX_RECEIPT_BYTES) {
+                setFeedback('ledgerModalFeedback', 'Beleg ist größer als 2 MB.', true);
+                return;
+            }
+            const dataUrl = await new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(r.result);
+                r.onerror = reject;
+                r.readAsDataURL(file);
+            });
+            receipt = { fileName: file.name, mimeType: file.type || 'application/octet-stream', dataUrl };
+        }
+
+        const id = 'led_' + Date.now();
+        await set(ref(db, `clubs/${clubId}/ledger/${id}`), {
+            id, type, date, amount, description, receipt,
+            createdAt: Date.now(), createdBy: currentUser.uid
+        });
+        ledgerModal.classList.remove('open');
+        document.getElementById('ledgerForm').reset();
+    });
+
+    function renderLedger() {
+        const tbody = document.getElementById('ledgerTableBody');
+        tbody.innerHTML = '';
+        let income = 0;
+        let expense = 0;
+        const sorted = ledgerEntries.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        sorted.forEach((entry) => {
+            const amt = Number(entry.amount || 0);
+            if (entry.type === 'income') income += amt;
+            else expense += amt;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(formatDateDE(entry.date))}</td>
+                <td>${entry.type === 'income' ? 'Einnahme' : 'Ausgabe'}</td>
+                <td>${escapeHtml(entry.description || '')}</td>
+                <td>${formatEur(entry.type === 'income' ? amt : -amt)}</td>
+            `;
+
+            const tdRec = document.createElement('td');
+            if (entry.receipt?.dataUrl) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn';
+                btn.textContent = 'Beleg';
+                btn.onclick = () => {
+                    document.getElementById('receiptPreviewTitle').textContent = entry.receipt.fileName || 'Beleg';
+                    document.getElementById('receiptPreviewBody').innerHTML = (entry.receipt.mimeType || '').startsWith('image/')
+                        ? `<img src="${entry.receipt.dataUrl}" alt="Beleg">`
+                        : `<iframe src="${entry.receipt.dataUrl}" style="width:100%;height:70vh;border:0;"></iframe>`;
+                    const dl = document.getElementById('receiptDownloadBtn');
+                    dl.href = entry.receipt.dataUrl;
+                    dl.download = entry.receipt.fileName || 'beleg';
+                    dl.classList.remove('hidden');
+                    receiptPreviewModal.classList.add('open');
+                };
+                tdRec.appendChild(btn);
+            } else {
+                tdRec.textContent = '–';
+            }
+            tr.appendChild(tdRec);
+
+            const tdAct = document.createElement('td');
+            if (canManageLedger()) {
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'btn btn-danger member-delete-btn';
+                del.textContent = 'Löschen';
+                del.onclick = async () => {
+                    if (confirm('Buchung wirklich löschen?')) {
+                        await remove(ref(db, `clubs/${clubId}/ledger/${entry.id}`));
+                    }
+                };
+                tdAct.appendChild(del);
+            }
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('ledgerIncomeTotal').textContent = formatEur(income);
+        document.getElementById('ledgerExpenseTotal').textContent = formatEur(expense);
+        document.getElementById('ledgerBalanceTotal').textContent = formatEur(income - expense);
+    }
+
+    document.getElementById('exportLedgerCsvBtn').addEventListener('click', () => {
+        const rows = [['Datum', 'Art', 'Beschreibung', 'Betrag']];
+        ledgerEntries.forEach((e) => {
+            const signed = e.type === 'income' ? Number(e.amount || 0) : -Number(e.amount || 0);
+            rows.push([formatDateDE(e.date), e.type === 'income' ? 'Einnahme' : 'Ausgabe', `"${String(e.description || '').replace(/"/g, '""')}"`, signed.toFixed(2).replace('.', ',')]);
+        });
+        const csv = rows.map(r => r.join(';')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kassenbuch-${clubId}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) { window.location.href = 'index.html'; return; }
+        currentUser = user;
+        document.getElementById('sidebarUserEmail').textContent = user.email || '';
+
+        const uSnap = await get(ref(db, `users/${user.uid}`));
+        const uData = uSnap.val() || {};
+        userMemberships = { ...(uData.memberships || {}) };
+
+        const params = new URLSearchParams(window.location.search);
+        clubId = params.get('club') || uData.clubId;
+        if (!clubId) { await kickToLogin('Kein Verein zugeordnet.'); return; }
+
+        try {
+            const cachedTheme = localStorage.getItem(getThemeCacheKey(clubId));
+            if (cachedTheme) applyClubTheme(cachedTheme, null, themeState);
+        } catch (_) {}
+
+        const dirSnap = await get(ref(db, `clubDirectory/${clubId}`)).catch(() => null);
+        if (!dirSnap?.exists()) { await kickToLogin('Der Verein existiert nicht mehr.'); return; }
+        clubName = dirSnap.val()?.name || uData.clubName || clubId;
+
+        const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`)).catch(() => null);
+        currentRole = normalizeRole(mSnap?.val()?.role || userMemberships?.[clubId]?.role || 'reader');
+
+        if (!canManageLedger()) {
+            window.location.replace(`sparten.html?club=${encodeURIComponent(clubId)}&dept=${encodeURIComponent(DEFAULT_DEPARTMENT_ID)}`);
+            return;
+        }
+
+        document.getElementById('roleBadge').textContent = formatRoleLabel(currentRole);
+        document.getElementById('headerTitle').textContent = clubName;
+        document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
+        document.getElementById('openLedgerModalBtn').classList.toggle('hidden', !canManageLedger());
+
+        if (stopClubGuardListener) stopClubGuardListener();
+        stopClubGuardListener = watchClubDirectoryGuard(clubId, guardState, kickToLogin, (nextName) => {
+            if (nextName) {
+                clubName = nextName;
+                document.getElementById('headerTitle').textContent = clubName;
+            }
+        });
+
+        const refs = createClubRefs(clubId, DEFAULT_DEPARTMENT_ID);
+        onValue(refs.themeRef, (s) => applyClubTheme(s.val() || 'blue', clubId, themeState));
+        onValue(refs.logoRef, (s) => applyLogo(s.val() || ''));
+        onValue(refs.departmentsRef, (s) => {
+            departments = normalizeDepartments(s.val() || {});
+            renderSidebarDepartments();
+        });
+        onValue(ref(db, `clubs/${clubId}/members`), (s) => {
+            membersMap = s.val() || {};
+            renderMembers();
+        });
+        onValue(refs.joinRequestsRef, (s) => {
+            pendingRequestsMap = s.val() || {};
+            renderPendingRequests();
+        });
+        onValue(refs.bannedRef, (s) => {
+            bannedUsersMap = s.val() || {};
+            renderBannedUsers();
+        });
+        onValue(ref(db, `clubs/${clubId}/ledger`), (s) => {
+            ledgerEntries = Object.values(s.val() || {});
+            renderLedger();
+        });
+
+        renderSidebarClubs();
+        switchMkTab(params.get('tab') === 'ledger' ? 'ledger' : 'permissions');
+        document.body.classList.remove('access-pending');
+    });
+</script>
+</body>
+</html>
