@@ -864,6 +864,8 @@
     let previewToken = 0;
     const guardState = { isKickingOut: false };
     let stopClubGuardListener = null;
+    let hasLoadedDepartmentsOnce = false;
+    let hasLoadedMembersOnce = false;
 
     let teamsRef = null;
     let hallsRef = null;
@@ -959,12 +961,24 @@
             deptMember?.role ||
             permEntry?.departments?.[deptId]?.role ||
             permEntry?.scopes?.[deptId]?.role ||
+            permEntry?.scopes?.[`dept:${deptId}`]?.role ||
             permEntry?.roles?.[deptId] ||
+            permEntry?.roles?.[`dept:${deptId}`] ||
             membership?.departmentRoles?.[deptId] ||
             membership?.roles?.[deptId] ||
             'reader';
 
         return normalizeRole(candidate);
+    }
+
+    function isUserAssignedToDepartment(uid, deptId = activeDepartmentId) {
+        if (!uid || !deptId) return false;
+        if (deptMembersMap?.[deptId]?.[uid]) return true;
+        const memberDeptIds = membersMap?.[uid]?.departmentIds;
+        if (Array.isArray(memberDeptIds) && memberDeptIds.includes(deptId)) return true;
+        const membershipDeptIds = userMemberships?.[clubId]?.departmentIds;
+        if (Array.isArray(membershipDeptIds) && membershipDeptIds.includes(deptId)) return true;
+        return false;
     }
 
     function formatRoleLabel(role) {
@@ -1001,19 +1015,32 @@
     }
 
     function refreshCurrentUserDepartmentRole() {
-        if (!currentUser) return;
+        if (!currentUser || !clubId) return;
+
+        if (hasLoadedDepartmentsOnce && hasLoadedMembersOnce) {
+            const hasDeptAccess = isUserAssignedToDepartment(currentUser.uid, activeDepartmentId);
+            if (!hasDeptAccess) {
+                const clubRole = normalizeRole(membersMap?.[currentUser.uid]?.role || userMemberships?.[clubId]?.role || 'reader');
+                const canUseMgmt = hasMatrixPermission('mgmt_without_ledger', clubRole) || hasMatrixPermission('ledger', clubRole);
+                if (canUseMgmt) {
+                    window.location.replace(`verwaltung.html?club=${encodeURIComponent(clubId)}`);
+                    return;
+                }
+                kickToLogin('Dir wurde der Zugriff auf diese Sparte entzogen.');
+                return;
+            }
+        }
+
         const nextRole = resolveDepartmentRole(currentUser.uid, activeDepartmentId);
         if (nextRole !== currentRole) {
             currentRole = nextRole;
-            if (clubId) {
-                userMemberships[clubId] = {
-                    ...(userMemberships[clubId] || {}),
-                    departmentRoles: {
-                        ...((userMemberships[clubId] || {}).departmentRoles || {}),
-                        [activeDepartmentId]: currentRole
-                    }
-                };
-            }
+            userMemberships[clubId] = {
+                ...(userMemberships[clubId] || {}),
+                departmentRoles: {
+                    ...((userMemberships[clubId] || {}).departmentRoles || {}),
+                    [activeDepartmentId]: currentRole
+                }
+            };
             syncRoleUi();
         }
     }
@@ -1944,7 +1971,7 @@
         for (const d of downloadsList) { if (d?.id && d.expiresAt && d.expiresAt < todayIso) await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/downloads/${d.id}`)).catch(() => {}); }
     }
     async function cleanupExpiredClubDocuments() {
-        if (!clubId || currentRole !== 'admin') return;
+        if (!clubId || !hasMatrixPermission('mgmt_without_ledger', currentRole)) return;
         const todayIso = formatDateISO(new Date());
         for (const d of clubDocumentsList) { if (d?.id && d.expiresAt && d.expiresAt < todayIso) await remove(ref(db, `clubs/${clubId}/documents/${d.id}`)).catch(() => {}); }
     }
@@ -2088,7 +2115,6 @@
                 try {
                     await update(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`), { team: nextTeam });
 
-                    // Lokalen State sofort synchron halten, damit Listener-Reihenfolge keinen alten Wert anzeigt
                     deptMembersMap[activeDepartmentId] = {
                         ...(deptMembersMap[activeDepartmentId] || {}),
                         [uid]: {
@@ -2107,7 +2133,6 @@
                         };
                     }
 
-                    // Ergänzende Pfade best-effort nachziehen (falls DB-Rules es erlauben)
                     const secondaryWrites = [
                         update(ref(db, `clubs/${clubId}/members/${uid}`), { team: nextTeam })
                     ];
@@ -2712,10 +2737,12 @@
         const permData = permSnap?.val() || {};
         const deptMemberData = deptMemberSnap?.val() || {};
         permissionsMap[user.uid] = permData;
-        deptMembersMap[activeDepartmentId] = {
-            ...(deptMembersMap[activeDepartmentId] || {}),
-            ...(deptMemberData ? { [user.uid]: deptMemberData } : {})
-        };
+        if (deptMemberData && Object.keys(deptMemberData).length) {
+            deptMembersMap[activeDepartmentId] = {
+                ...(deptMembersMap[activeDepartmentId] || {}),
+                [user.uid]: deptMemberData
+            };
+        }
 
         currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
 
@@ -2805,6 +2832,7 @@
                     }
                 });
             }
+            hasLoadedDepartmentsOnce = true;
 
             if (!departments.some(d => d.id === activeDepartmentId)) {
                 activeDepartmentId = departments[0]?.id || DEFAULT_DEPARTMENT_ID;
@@ -2836,6 +2864,7 @@
         });
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
             membersMap = snap.val() || {};
+            hasLoadedMembersOnce = true;
             refreshCurrentUserDepartmentRole();
             if (canManageDepartmentPermissions()) { renderMembers(membersMap); renderPendingRequests(); }
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
