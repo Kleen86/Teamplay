@@ -133,6 +133,78 @@
             flex-shrink: 0;
         }
 
+        /* Zweiter Bereich im Reiter Links: Social Media */
+        .social-section-divider {
+            margin-top: 1.75rem;
+            padding-top: 1.35rem;
+            border-top: 1px solid var(--crest-border, #c6d8ec);
+        }
+        .social-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 0.75rem;
+        }
+        .social-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            padding: 0.8rem 0.95rem;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+        }
+        .social-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+        }
+        .social-card-link {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            min-width: 0;
+            flex: 1 1 auto;
+            text-decoration: none;
+            color: var(--text-main, #0f172a);
+        }
+        .social-icon-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+            background: var(--social-color, #0b5ba8);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+        }
+        .social-icon-badge svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+        .social-card-meta {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .social-card-platform {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: var(--crest-dark, #08437d);
+            line-height: 1.2;
+        }
+        .social-card-handle {
+            font-size: 0.8rem;
+            color: var(--text-muted, #64748b);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         /* Kompaktes Dropdown neben Export im Kalender + Hover-Hinweis */
         .calendar-team-filter-wrap {
             position: relative;
@@ -625,6 +697,17 @@
                 <button type="button" class="btn btn-link-create hidden" id="openCreateLinkBtn">+ Links anlegen</button>
             </div>
             <div class="links-list" id="linksListContainer"></div>
+
+            <div class="social-section-divider" id="socialMediaSection">
+                <div class="club-page-header">
+                    <div>
+                        <h2>Social Media</h2>
+                        <p class="club-page-sub">Offizielle Kanäle und Profile der Sparte mit direkter Verlinkung.</p>
+                    </div>
+                    <button type="button" class="btn btn-primary hidden" id="openSocialMediaModalBtn">+ Social Media anlegen</button>
+                </div>
+                <div class="social-grid" id="socialMediaListContainer"></div>
+            </div>
         </section>
     </main>
 </div>
@@ -918,6 +1001,42 @@
             <div class="modal-actions">
                 <button type="button" class="btn" id="closeLinkCreateModal">Abbrechen</button>
                 <button type="submit" class="btn btn-link-create" id="saveLinkBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="socialMediaModal">
+    <div class="modal">
+        <h2>Social-Media-Profil anlegen</h2>
+        <form id="socialMediaForm">
+            <div class="form-group">
+                <label for="socialPlatformSelect">Plattform</label>
+                <select id="socialPlatformSelect" required>
+                    <option value="facebook">Facebook</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="youtube">YouTube</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="x">X (Twitter)</option>
+                    <option value="discord">Discord</option>
+                    <option value="threads">Threads</option>
+                    <option value="snapchat">Snapchat</option>
+                    <option value="pinterest">Pinterest</option>
+                    <option value="twitch">Twitch</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="socialPathInput">Profil-Pfad oder URL</label>
+                <input type="text" id="socialPathInput" placeholder="z. B. https://instagram.com/meinverein oder @meinverein" required>
+                <div class="export-hint" id="socialPathHint">Du kannst eine vollständige URL oder den Profilnamen/Pfad eingeben.</div>
+            </div>
+            <div class="profile-feedback" id="socialMediaFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeSocialMediaModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="saveSocialMediaBtn">Speichern</button>
             </div>
         </form>
     </div>
@@ -1255,6 +1374,54 @@
     const DEFAULT_EVENT_START_TIME = '19:30';
     const DEFAULT_CATEGORY_NAME = 'Allgemein';
 
+    const SOCIAL_PLATFORMS = {
+        facebook:  { label: 'Facebook',  color: '#1877f2', baseUrl: 'https://www.facebook.com/' },
+        whatsapp:  { label: 'WhatsApp',  color: '#25d366', baseUrl: 'https://chat.whatsapp.com/' },
+        instagram: { label: 'Instagram', color: '#e1306c', baseUrl: 'https://www.instagram.com/' },
+        telegram:  { label: 'Telegram',  color: '#26a5e4', baseUrl: 'https://t.me/' },
+        youtube:   { label: 'YouTube',   color: '#ff0000', baseUrl: 'https://www.youtube.com/' },
+        tiktok:    { label: 'TikTok',    color: '#111827', baseUrl: 'https://www.tiktok.com/' },
+        linkedin:  { label: 'LinkedIn',  color: '#0a66c2', baseUrl: 'https://www.linkedin.com/company/' },
+        x:         { label: 'X (Twitter)', color: '#0f172a', baseUrl: 'https://x.com/' },
+        discord:   { label: 'Discord',   color: '#5865f2', baseUrl: 'https://discord.gg/' },
+        threads:   { label: 'Threads',   color: '#111827', baseUrl: 'https://www.threads.net/' },
+        snapchat:  { label: 'Snapchat',  color: '#eab308', baseUrl: 'https://www.snapchat.com/add/' },
+        pinterest: { label: 'Pinterest', color: '#e60023', baseUrl: 'https://www.pinterest.com/' },
+        twitch:    { label: 'Twitch',    color: '#9146ff', baseUrl: 'https://www.twitch.tv/' }
+    };
+
+    function getSocialIconSvg(platformKey) {
+        switch (platformKey) {
+            case 'facebook':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.7v3.2h2.8V22h3z"/></svg>';
+            case 'instagram':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm8.2 2H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.2-3.3a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>';
+            case 'whatsapp':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.1c-.2.7-1.4 1.3-1.9 1.4-.5.1-1.1.2-3.6-.8-3-1.2-4.9-4.3-5.1-4.5-.2-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.3.6.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.2.4-.3.7-.2.3.1 1.9.9 2.2 1.1.3.2.5.3.6.4.1.2.1.8-.1 1.4z"/></svg>';
+            case 'telegram':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 4.6a1.2 1.2 0 0 0-1.3-.2L3.2 11.2c-.9.4-.9 1.6 0 1.9l4.3 1.4 1.6 5.1c.3.9 1.4 1.1 2 .4l2.4-2.5 4.6 3.4c.7.5 1.7.1 1.9-.8L22.3 5.8c.2-.6-.1-1-.7-1.2zM9.2 14.1l9.3-6-7.6 7.5-.3 3.1-1.4-4.6z"/></svg>';
+            case 'youtube':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2A30 30 0 0 0 2 12a30 30 0 0 0 .4 4.8 2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2A30 30 0 0 0 22 12a30 30 0 0 0-.4-4.8zM10 15.3V8.7l6.2 3.3-6.2 3.3z"/></svg>';
+            case 'tiktok':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3h2.8a5.2 5.2 0 0 0 2.6 3.6v2.7a7.8 7.8 0 0 1-3.1-1v7.4a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v2.9a3.4 3.4 0 1 0 2.6 3.3V3z"/></svg>';
+            case 'linkedin':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 8.5H3.6V20h3.3V8.5zM5.3 3.8A1.9 1.9 0 1 0 5.3 7.6a1.9 1.9 0 0 0 0-3.8zM20.4 13.1c0-3.1-1.7-4.9-4.5-4.9-2 0-3 1.1-3.5 1.9V8.5H9.2V20h3.2v-6.1c0-1.6.3-3.1 2.3-3.1s2 1.8 2 3.2V20h3.3v-6.9z"/></svg>';
+            case 'x':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 3h3.1l-6.8 7.8L22.5 21h-6.3l-4.9-6.4L5.7 21H2.6l7.3-8.4L2.2 3h6.4l4.4 5.8L18.2 3zm-1.1 16.1h1.7L7.7 4.8H5.9l11.2 14.3z"/></svg>';
+            case 'discord':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.5A16.5 16.5 0 0 0 15.6 4.2l-.5 1a15.3 15.3 0 0 0-6.2 0l-.5-1A16.5 16.5 0 0 0 4.3 5.5C1.7 9.4 1 13.2 1.3 17a16.8 16.8 0 0 0 5.1 2.6l1.1-1.8a10.7 10.7 0 0 1-1.7-.8l.4-.3a12 12 0 0 0 10.4 0l.4.3a10.7 10.7 0 0 1-1.7.8l1.1 1.8a16.8 16.8 0 0 0 5.1-2.6c.4-4.4-.7-8.2-3.4-11.5zM8.6 14.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.8 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>';
+            case 'threads':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2a9.8 9.8 0 0 0-9.9 9.9A9.8 9.8 0 0 0 12.2 22a9.6 9.6 0 0 0 8.2-4.4l-2-1.5a7.2 7.2 0 0 1-6.2 3.3 7.3 7.3 0 0 1-7.3-7.4 7.3 7.3 0 0 1 7.3-7.4c2.8 0 5 1.4 6 3.5h-4.7v2.3h7.2v-1.1C21.1 5.7 17.5 2 12.2 2z"/></svg>';
+            case 'snapchat':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.1 0-5.1 2.2-5.1 5.2 0 .9.2 1.8.3 2.3-.4.2-1 .3-1.4.2-.5-.1-.9.2-1 .6-.1.4.2.9.7 1.1.8.3 1.5.7 1.6 1.3.1.9-.7 2.2-2.8 3-.5.2-.7.7-.5 1.1.2.4.7.6 1.2.5 1.3-.2 2.4.1 3.2.8.8.7 1.8 1 2.8 1s2-.3 2.8-1c.8-.7 1.9-1 3.2-.8.5.1 1-.1 1.2-.5.2-.4 0-.9-.5-1.1-2.1-.8-2.9-2.1-2.8-3 .1-.6.8-1 1.6-1.3.5-.2.8-.7.7-1.1-.1-.4-.5-.7-1-.6-.4.1-1 0-1.4-.2.1-.5.3-1.4.3-2.3C17.1 5.2 15.1 3 12 3z"/></svg>';
+            case 'pinterest':
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.6 19.3c0-.8 0-1.8.2-2.7l1.3-5.6s-.3-.7-.3-1.7c0-1.6.9-2.8 2.1-2.8 1 0 1.5.7 1.5 1.6 0 1-.6 2.5-1 3.9-.3 1.2.6 2.2 1.8 2.2 2.1 0 3.6-2.7 3.6-6 0-2.5-1.7-4.3-4.7-4.3-3.4 0-5.5 2.5-5.5 5.3 0 1 .3 1.7.8 2.3.2.3.2.4.2.7l-.3 1.2c-.1.4-.3.5-.7.3-1.8-.7-2.7-2.6-2.7-4.6 0-3.5 2.9-7.6 8.6-7.6 4.6 0 7.7 3.3 7.7 6.9 0 4.7-2.6 8.2-6.5 8.2-1.3 0-2.5-.7-2.9-1.5l-.8 3.2c-.3 1.1-1 2.2-1.6 3A10 10 0 1 0 12 2z"/></svg>';
+            case 'twitch':
+            default:
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 3 3 6.4v12.8h4.5V22l2.6-2.8h4l6-6V3H4.3zm14.3 9.4-3.4 3.4h-3.4L8.8 18.8v-3H5.6V5.6h13v6.8zM15 8.6h2.2v6.1H15V8.6zm-5.6 0h2.2v6.1H9.4V8.6z"/></svg>';
+        }
+    }
+
     const MATRIX_ROLES = ['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'reader'];
     const DEFAULT_ROLE_MATRIX = {
         mgmt_without_ledger: { admin: true, vorstand: true, kassenwart: false, spartenleiter: false, captain: false, reader: false },
@@ -1318,6 +1485,7 @@
     let downloadsList = [];
     let clubDocumentsList = [];
     let linksList = [];
+    let socialMediaList = [];
     let pollsList = [];
     let pollOptionCount = POLL_DEFAULT_OPTIONS;
     let teams = [];
@@ -1359,6 +1527,7 @@
     let themeRef = null;
     let downloadsRef = null;
     let linksRef = null;
+    let socialMediaRef = null;
     let pollsRef = null;
     let matchTimesRef = null;
     let joinRequestsRef = null;
@@ -1392,6 +1561,12 @@
     const linkCreateForm = document.getElementById('linkCreateForm');
     const linkDescriptionInput = document.getElementById('linkDescriptionInput');
     const linkUrlInput = document.getElementById('linkUrlInput');
+
+    const socialMediaModal = document.getElementById('socialMediaModal');
+    const socialMediaForm = document.getElementById('socialMediaForm');
+    const socialPlatformSelect = document.getElementById('socialPlatformSelect');
+    const socialPathInput = document.getElementById('socialPathInput');
+    const socialPathHint = document.getElementById('socialPathHint');
 
     const captainBlockedPanel = document.getElementById('captainBlockedPanel');
 
@@ -1609,6 +1784,8 @@
         if (linksTabBtn) linksTabBtn.classList.toggle('hidden', !linksAllowed);
         const createLinkBtn = document.getElementById('openCreateLinkBtn');
         if (createLinkBtn) createLinkBtn.classList.toggle('hidden', !linksEditAllowed);
+        const createSocialBtn = document.getElementById('openSocialMediaModalBtn');
+        if (createSocialBtn) createSocialBtn.classList.toggle('hidden', !linksEditAllowed);
 
         if (calendarTeamFilterWrap) calendarTeamFilterWrap.classList.toggle('hidden', !canCaptain);
         renderCalendarTeamFilterState();
@@ -1627,7 +1804,10 @@
         renderTeams();
         renderMatchTimesList();
         renderCaptainBlockedTable();
-        if (linksAllowed) renderLinksTab();
+        if (linksAllowed) {
+            renderLinksTab();
+            renderSocialMediaTab();
+        }
         if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
     }
 
@@ -1944,6 +2124,7 @@
         captainBlockedRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates`);
         downloadsRef = deptRefs.downloadsRef;
         linksRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/links`);
+        socialMediaRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/socialMedia`);
         pollsRef = deptRefs.pollsRef;
         matchTimesRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes`);
 
@@ -2000,6 +2181,11 @@
                 linksList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
                 if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
             }),
+            onValue(socialMediaRef, (snapshot) => {
+                const raw = snapshot.val() || {};
+                socialMediaList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderSocialMediaTab();
+            }),
             onValue(pollsRef, async (snapshot) => {
                 pollsList = Object.values(snapshot.val() || {});
                 await cleanupExpiredPolls();
@@ -2016,7 +2202,10 @@
             renderBannedUsers(bannedUsersMap);
         }
         if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-        if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
+        if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) {
+            renderLinksTab();
+            renderSocialMediaTab();
+        }
     }
 
     function updateHeaderTitle() {
@@ -2053,7 +2242,10 @@
         else if (subTab === 'polls') renderPollsTab();
         else if (subTab === 'birthdays') renderBirthdaysTab();
         else if (subTab === 'downloads') renderDownloadsTab();
-        else if (subTab === 'links') renderLinksTab();
+        else if (subTab === 'links') {
+            renderLinksTab();
+            renderSocialMediaTab();
+        }
     }
     document.querySelectorAll('[data-club-tab]').forEach(btn => btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab)));
 
@@ -2241,6 +2433,165 @@
                 };
                 actions.appendChild(delBtn);
                 card.appendChild(actions);
+            }
+
+            container.appendChild(card);
+        });
+    }
+
+    /* --- Mein Verein: Social Media --- */
+    function updateSocialHint() {
+        const key = socialPlatformSelect.value;
+        const meta = SOCIAL_PLATFORMS[key] || SOCIAL_PLATFORMS.facebook;
+        if (key === 'whatsapp') {
+            socialPathHint.textContent = 'Einladungslink (https://chat.whatsapp.com/...) oder Code eingeben.';
+        } else if (key === 'telegram') {
+            socialPathHint.textContent = 'Kanal-/Gruppenname (z. B. @meinverein) oder t.me-Link eingeben.';
+        } else {
+            socialPathHint.textContent = `Vollständige URL oder Profilpfad eingeben (Basis: ${meta.baseUrl}).`;
+        }
+    }
+
+    function normalizeSocialProfileUrl(platformKey, rawPath) {
+        const trimmed = String(rawPath || '').trim();
+        if (!trimmed) return { url: '', handle: '' };
+
+        if (/^https?:\/\//i.test(trimmed)) {
+            const safe = normalizeWebUrl(trimmed);
+            try {
+                const u = new URL(safe);
+                const handle = `${u.hostname}${u.pathname}`.replace(/\/+$/, '');
+                return { url: safe, handle };
+            } catch (_) {
+                return { url: safe, handle: trimmed };
+            }
+        }
+
+        const meta = SOCIAL_PLATFORMS[platformKey] || SOCIAL_PLATFORMS.facebook;
+        const cleaned = trimmed.replace(/^@+/, '').replace(/^\/+/, '');
+        if (platformKey === 'whatsapp' && /^\+?[0-9\s-]{6,}$/.test(trimmed)) {
+            const digits = trimmed.replace(/[^0-9]/g, '');
+            return { url: `https://wa.me/${digits}`, handle: trimmed };
+        }
+        return {
+            url: normalizeWebUrl(`${meta.baseUrl}${cleaned}`),
+            handle: `@${cleaned}`
+        };
+    }
+
+    document.getElementById('openSocialMediaModalBtn').addEventListener('click', () => {
+        if (!canEditLinks()) return;
+        setFeedback('socialMediaFeedback', '');
+        socialMediaForm.reset();
+        socialPlatformSelect.value = 'instagram';
+        updateSocialHint();
+        socialMediaModal.classList.add('open');
+        socialPathInput.focus();
+    });
+    document.getElementById('closeSocialMediaModal').addEventListener('click', () => socialMediaModal.classList.remove('open'));
+    socialPlatformSelect.addEventListener('change', updateSocialHint);
+
+    socialMediaForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser || !clubId || !socialMediaRef || !canEditLinks()) return;
+
+        const platform = socialPlatformSelect.value;
+        const rawPath = socialPathInput.value.trim();
+        const { url, handle } = normalizeSocialProfileUrl(platform, rawPath);
+        if (!url) {
+            setFeedback('socialMediaFeedback', 'Bitte einen gültigen Profilpfad oder eine URL eingeben.', true);
+            return;
+        }
+
+        const btn = document.getElementById('saveSocialMediaBtn');
+        btn.disabled = true;
+        setFeedback('socialMediaFeedback', 'Wird gespeichert…');
+        try {
+            const id = 'soc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const meta = SOCIAL_PLATFORMS[platform] || { label: platform };
+            await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/socialMedia/${id}`), {
+                id,
+                platform,
+                platformLabel: meta.label,
+                path: rawPath,
+                handle: handle || rawPath,
+                url,
+                createdAt: Date.now(),
+                createdBy: currentUser.uid,
+                createdByName: getCurrentUserDisplayName()
+            });
+            socialMediaModal.classList.remove('open');
+            socialMediaForm.reset();
+        } catch (err) {
+            console.error(err);
+            setFeedback('socialMediaFeedback', 'Social-Media-Profil konnte nicht gespeichert werden.', true);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    function renderSocialMediaTab() {
+        const container = document.getElementById('socialMediaListContainer');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (!canViewLinks()) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Keine Berechtigung zum Anzeigen von Social-Media-Profilen.</p></div>';
+            return;
+        }
+
+        const sorted = socialMediaList
+            .slice()
+            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+        if (!sorted.length) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Social-Media-Profile hinterlegt.</p></div>';
+            return;
+        }
+
+        const canDelete = canEditLinks();
+
+        sorted.forEach((item) => {
+            const key = item.platform || 'facebook';
+            const meta = SOCIAL_PLATFORMS[key] || { label: item.platformLabel || 'Social Media', color: '#0b5ba8' };
+            const safeUrl = normalizeWebUrl(item.url) || '#';
+
+            const card = document.createElement('div');
+            card.className = 'social-card';
+
+            const linkEl = document.createElement('a');
+            linkEl.className = 'social-card-link';
+            linkEl.href = safeUrl;
+            linkEl.target = '_blank';
+            linkEl.rel = 'noopener noreferrer';
+
+            const badge = document.createElement('span');
+            badge.className = 'social-icon-badge';
+            badge.style.setProperty('--social-color', meta.color);
+            badge.innerHTML = getSocialIconSvg(key);
+
+            const textWrap = document.createElement('span');
+            textWrap.className = 'social-card-meta';
+            textWrap.innerHTML = `
+                <span class="social-card-platform">${escapeHtml(meta.label)}</span>
+                <span class="social-card-handle">${escapeHtml(item.handle || item.path || safeUrl)}</span>
+            `;
+
+            linkEl.append(badge, textWrap);
+            card.appendChild(linkEl);
+
+            if (canDelete) {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger link-delete-btn';
+                delBtn.textContent = '✕';
+                delBtn.title = 'Profil löschen';
+                delBtn.setAttribute('aria-label', `${meta.label}-Profil löschen`);
+                delBtn.onclick = async () => {
+                    if (!confirm(`${meta.label}-Profil wirklich löschen?`)) return;
+                    await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/socialMedia/${item.id}`));
+                };
+                card.appendChild(delBtn);
             }
 
             container.appendChild(card);
@@ -4423,7 +4774,10 @@
                 renderBannedUsers(bannedUsersMap);
             }
             if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-            if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
+            if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) {
+                renderLinksTab();
+                renderSocialMediaTab();
+            }
             if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
             if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
         });
