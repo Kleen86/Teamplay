@@ -700,17 +700,17 @@
         currentClubDepartments = initialList;
         populateScopeDropdown(initialList);
 
+        // Nur wenn bereits ein Auth-Nutzer vorhanden ist, ggf. den Live-Stand aus clubs/ abgleichen
+        if (!auth.currentUser) return;
+
         try {
             const snap = await get(ref(db, `clubs/${clubId}/departments`));
-            if (seq !== departmentLoadSeq) return;
-            if (snap.exists()) {
-                const list = normalizeDepartmentsMap(snap.val());
-                currentClubDepartments = list;
-                populateScopeDropdown(list);
-            }
+            if (seq !== departmentLoadSeq || !snap.exists()) return;
+            const list = normalizeDepartmentsMap(snap.val());
+            currentClubDepartments = list;
+            populateScopeDropdown(list);
         } catch (_) {
-            // Für nicht eingeloggte Nutzer ist clubs/{clubId}/departments ggf. geschützt;
-            // dann greift directoryRaw[clubId].departments.
+            // Fallback bleibt directoryRaw[clubId].departments
         }
     }
 
@@ -1087,7 +1087,9 @@
                 currentClubDepartments = [];
                 populateScopeDropdown([]);
             } else {
-                const depts = normalizeDepartmentsMap(clubsRaw?.[prevSelected]?.departments || directoryRaw?.[prevSelected]?.departments);
+                const depts = normalizeDepartmentsMap(
+                    directoryRaw?.[prevSelected]?.departments || clubsRaw?.[prevSelected]?.departments
+                );
                 currentClubDepartments = depts;
                 populateScopeDropdown(depts);
             }
