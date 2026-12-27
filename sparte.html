@@ -716,6 +716,7 @@
         <div class="attendees-modal-meta" id="dayEventsModalMeta"></div>
         <div class="day-modal-list" id="dayEventsModalList"></div>
         <div class="modal-actions">
+            <button type="button" class="btn btn-primary hidden" id="dayModalNewEventBtn" style="margin-right:auto;">+ Termin erfassen</button>
             <button type="button" class="btn" id="closeDayEventsModal">Schließen</button>
         </div>
     </div>
@@ -899,6 +900,7 @@
     let draggedTeamIndex = null;
     let activeAttendeesModalKey = null;
     let activePollVotersModal = null;
+    let activeDayModalIso = null;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
     const guardState = { isKickingOut: false };
@@ -950,6 +952,7 @@
     const dayEventsModalTitle = document.getElementById('dayEventsModalTitle');
     const dayEventsModalMeta = document.getElementById('dayEventsModalMeta');
     const dayEventsModalList = document.getElementById('dayEventsModalList');
+    const dayModalNewEventBtn = document.getElementById('dayModalNewEventBtn');
 
     const attendeesModal = document.getElementById('attendeesModal');
     const attendeesModalTitle = document.getElementById('attendeesModalTitle');
@@ -1051,6 +1054,7 @@
     function syncRoleUi() {
         document.getElementById('roleBadge').textContent = formatRoleLabel(currentRole);
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
+        dayModalNewEventBtn.classList.toggle('hidden', !canEditEvents());
         document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
         if (activeTab === 'admin' && !canManageDepartmentPermissions()) {
             switchTab('club');
@@ -2414,19 +2418,20 @@
             div.title = ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : `${ev.time ? ev.time + ' ' : ''}${formatFullMatchLabel(ev)}`;
             div.onclick = (e) => {
                 e.stopPropagation();
-                if (canEditEvents()) openEditModal(ev);
-                else openDayEventsModal(ev.date);
+                openDayEventsModal(ev.date);
             };
             return div;
         }
         div.innerHTML = `<span class="event-team">${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev))}</span><span class="event-time">${ev.type !== 'Sperre' && ev.time ? escapeHtml(ev.time) : ''}</span>`;
-        div.onclick = (e) => { e.stopPropagation(); canEditEvents() ? openEditModal(ev) : openDayEventsModal(ev.date); };
+        div.onclick = (e) => { e.stopPropagation(); openDayEventsModal(ev.date); };
         return div;
     }
     function openDayEventsModal(isoDate) {
+        activeDayModalIso = isoDate;
         const dayEvents = getEventsForDate(isoDate);
         dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
         dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}`;
+        dayModalNewEventBtn.classList.toggle('hidden', !canEditEvents());
         dayEventsModalList.innerHTML = dayEvents.length ? '' : '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Termine für diesen Tag eingetragen.</p>';
         dayEvents.forEach(ev => {
             const item = document.createElement('div'); item.className = 'day-modal-item ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
@@ -2436,7 +2441,15 @@
         });
         dayEventsModal.classList.add('open');
     }
-    document.getElementById('closeDayEventsModal').addEventListener('click', () => dayEventsModal.classList.remove('open'));
+    dayModalNewEventBtn.addEventListener('click', () => {
+        const targetDate = activeDayModalIso || formatDateISO(currentDate);
+        dayEventsModal.classList.remove('open');
+        openNewModal(targetDate);
+    });
+    document.getElementById('closeDayEventsModal').addEventListener('click', () => {
+        dayEventsModal.classList.remove('open');
+        activeDayModalIso = null;
+    });
 
     function renderUpcomingEvents() {
         const list = document.getElementById('upcomingEventsList'); if (!list) return; list.innerHTML = '';
@@ -2446,7 +2459,7 @@
         upcoming.forEach(ev => {
             const li = document.createElement('li'); li.className = 'upcoming-item ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
             li.innerHTML = `<div class="upcoming-item-main"><div class="upcoming-item-title">${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev))}</div>${ev.note ? `<div class="upcoming-item-note">${escapeHtml(ev.note)}</div>` : ''}</div><div class="upcoming-item-meta">${formatDateDE(ev.date)}${ev.type !== 'Sperre' && ev.time ? ` · ${escapeHtml(ev.time)} Uhr` : ''}</div>`;
-            li.style.cursor = 'pointer'; li.onclick = () => canEditEvents() ? openEditModal(ev) : openDayEventsModal(ev.date);
+            li.style.cursor = 'pointer'; li.onclick = () => openDayEventsModal(ev.date);
             list.appendChild(li);
         });
     }
@@ -2486,7 +2499,7 @@
                     }
                     cell.appendChild(ticketsWrap);
                 }
-                cell.onclick = () => canEditEvents() ? openNewModal(iso) : openDayEventsModal(iso);
+                cell.onclick = () => openDayEventsModal(iso);
                 grid.appendChild(cell);
             }
             container.appendChild(grid);
@@ -2500,7 +2513,7 @@
                 row.innerHTML = `<div class="week-day-label"><strong>${weekdayNames[d.getDay()]}</strong><span>${formatDateDE(iso)}</span></div>`;
                 const evWrap = document.createElement('div'); evWrap.className = 'week-row-events';
                 getEventsForDate(iso).forEach(ev => evWrap.appendChild(createEventTicket(ev)));
-                row.appendChild(evWrap); row.onclick = () => canEditEvents() ? openNewModal(iso) : openDayEventsModal(iso); list.appendChild(row);
+                row.appendChild(evWrap); row.onclick = () => openDayEventsModal(iso); list.appendChild(row);
             }
             container.appendChild(list);
         } else {
@@ -2511,7 +2524,7 @@
             const dayEvs = getEventsForDate(iso);
             if (!dayEvs.length) evWrap.innerHTML = '<p style="color:var(--text-muted);">Keine Termine an diesem Tag.</p>';
             else dayEvs.forEach(ev => evWrap.appendChild(createEventTicket(ev)));
-            view.appendChild(evWrap); view.onclick = () => { if (canEditEvents()) openNewModal(iso); }; container.appendChild(view);
+            view.appendChild(evWrap); view.onclick = () => openDayEventsModal(iso); container.appendChild(view);
         }
     }
 
