@@ -821,7 +821,7 @@
                         <div class="club-page-header" style="margin-bottom:0.4rem;">
                             <div>
                                 <h2>Spielzeiten</h2>
-                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie (absteigend sortiert nach Wochentag und Uhrzeit).</p>
+                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie (Montag bis Sonntag, 1 bis 24 Uhr).</p>
                             </div>
                             <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
                         </div>
@@ -1711,6 +1711,18 @@
         if (!t || !t.includes(':')) return 0;
         const [h, m] = t.split(':').map(Number);
         return h * 60 + m;
+    }
+
+    /* Sortierhilfen: Montag (1) oben -> Sonntag (0) unten; 01:00 oben -> 24:00 unten */
+    function weekdayOrderIndex(weekday) {
+        const wd = Number(weekday);
+        if (!Number.isInteger(wd) || wd < 0 || wd > 6) return 99;
+        return (wd + 6) % 7;
+    }
+
+    function timeSortValue(t) {
+        const mins = timeToMinutes(t);
+        return mins === 0 ? 1440 : mins;
     }
 
     function slugifyFilename(str) {
@@ -2834,7 +2846,10 @@
     function populateMatchTrainingSelect(selectedWeekday = null, selectedCategory = null) {
         const deptSchedules = getDepartmentSchedules()
             .slice()
-            .sort((a, b) => (Number(b.weekday) - Number(a.weekday)) || String(b.startTime || '').localeCompare(String(a.startTime || '')));
+            .sort((a, b) =>
+                (weekdayOrderIndex(a.weekday) - weekdayOrderIndex(b.weekday))
+                || (timeSortValue(a.startTime) - timeSortValue(b.startTime))
+            );
 
         matchTrainingSelect.innerHTML = '';
         if (!deptSchedules.length) {
@@ -2883,8 +2898,8 @@
         const entries = matchTimesList
             .slice()
             .sort((a, b) =>
-                (Number(b.weekday) - Number(a.weekday))
-                || String(b.startTime || '').localeCompare(String(a.startTime || ''))
+                (weekdayOrderIndex(a.weekday) - weekdayOrderIndex(b.weekday))
+                || (timeSortValue(a.startTime) - timeSortValue(b.startTime))
                 || String(a.category || '').localeCompare(String(b.category || ''))
             );
 
