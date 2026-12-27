@@ -70,6 +70,12 @@
         }
 
         /* Kompaktes Dropdown neben Export im Kalender */
+        .calendar-team-filter-wrap {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.25rem;
+        }
         .calendar-team-filter {
             padding: 0.42rem 0.65rem;
             border: 1px solid var(--crest-border, #c6d8ec);
@@ -81,6 +87,33 @@
             width: fit-content;
             min-width: 84px;
             max-width: 175px;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .calendar-team-filter.is-filtered {
+            background: var(--captain-block-bg, #fef9c3);
+            border-color: var(--captain-block-border, #eab308);
+            color: var(--captain-block-text, #854d0e);
+        }
+        .calendar-team-blocked-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            padding: 0.35rem 0.55rem;
+            border-radius: 8px;
+            background: var(--captain-block-bg, #fef9c3);
+            border: 1px solid var(--captain-block-border, #eab308);
+            color: var(--captain-block-text, #854d0e);
+            font-size: 0.78rem;
+            line-height: 1.3;
+            max-width: 340px;
+        }
+        .calendar-team-blocked-title {
+            font-weight: 700;
+        }
+        .calendar-team-blocked-item {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         /* Sehr helle, transparente Terminfarben */
@@ -541,9 +574,12 @@
             <div class="toolbar-group">
                 <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
                 <button type="button" class="btn btn-primary" id="exportBtn">Export</button>
-                <select id="calendarTeamFilter" class="calendar-team-filter" title="Mannschaft für Sperrtermine wählen">
-                    <option value="__all__">Alle</option>
-                </select>
+                <div class="calendar-team-filter-wrap" id="calendarTeamFilterWrap">
+                    <select id="calendarTeamFilter" class="calendar-team-filter" title="Mannschaft für Sperrtermine wählen">
+                        <option value="__all__">Alle</option>
+                    </select>
+                    <div class="calendar-team-blocked-list hidden" id="calendarTeamBlockedList"></div>
+                </div>
             </div>
             <div class="toolbar-group">
                 <button type="button" class="btn" id="prevBtn">◀</button>
@@ -562,7 +598,6 @@
             <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg); border-color:var(--heim-border);"></span>Heimspiel</span>
             <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg); border-color:var(--auswaerts-border);"></span>Auswärtsspiel</span>
             <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg); border-color:var(--sperre-border);"></span>Halle gesperrt</span>
-            <span class="legend-item hidden" id="legendCaptainBlock"><span class="legend-dot" style="background:var(--captain-block-bg); border-color:var(--captain-block-border);"></span>Sperrtermin (Spieler)</span>
         </div>
 
         <main>
@@ -1254,8 +1289,9 @@
     const adminMatchTimesPanel = document.getElementById('adminMatchTimesPanel');
     const adminPermissionsPanel = document.getElementById('adminPermissionsPanel');
 
+    const calendarTeamFilterWrap = document.getElementById('calendarTeamFilterWrap');
     const calendarTeamFilter = document.getElementById('calendarTeamFilter');
-    const legendCaptainBlock = document.getElementById('legendCaptainBlock');
+    const calendarTeamBlockedList = document.getElementById('calendarTeamBlockedList');
 
     const captainBlockModal = document.getElementById('captainBlockModal');
     const captainBlockForm = document.getElementById('captainBlockForm');
@@ -1450,8 +1486,8 @@
         document.getElementById('openTeamModalBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
         document.getElementById('openMatchTimeModalBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
 
-        if (legendCaptainBlock) legendCaptainBlock.classList.toggle('hidden', !canCaptain);
-        if (calendarTeamFilter) calendarTeamFilter.classList.toggle('hidden', !canCaptain);
+        if (calendarTeamFilterWrap) calendarTeamFilterWrap.classList.toggle('hidden', !canCaptain);
+        renderCalendarTeamFilterState();
 
         if (activeTab === 'admin' && !canManageDepartmentPermissions()) {
             switchTab('club');
@@ -1804,6 +1840,7 @@
                     .map(([id, val]) => ({ id, ...(val || {}) }))
                     .filter(x => x && x.playerName && x.startDate);
                 renderCaptainBlockedTable();
+                renderCalendarTeamFilterState();
                 if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
                 if (activeDayModalIso && dayEventsModal.classList.contains('open')) openDayEventsModal(activeDayModalIso);
             }),
@@ -1949,6 +1986,45 @@
         });
     }
 
+    function renderCalendarTeamFilterState() {
+        if (!calendarTeamFilter || !calendarTeamBlockedList) return;
+        const isFiltered = canAccessCaptainArea() && calendarSelectedTeam && calendarSelectedTeam !== '__all__';
+        calendarTeamFilter.classList.toggle('is-filtered', Boolean(isFiltered));
+
+        if (!isFiltered) {
+            calendarTeamBlockedList.classList.add('hidden');
+            calendarTeamBlockedList.innerHTML = '';
+            return;
+        }
+
+        const teamEntries = captainBlockedDates
+            .filter(entry => entry?.team === calendarSelectedTeam)
+            .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '') || (a.playerName || '').localeCompare(b.playerName || ''));
+
+        calendarTeamBlockedList.classList.remove('hidden');
+        if (!teamEntries.length) {
+            calendarTeamBlockedList.innerHTML = `
+                <div class="calendar-team-blocked-title">Sperrtermine (${escapeHtml(calendarSelectedTeam)})</div>
+                <div class="calendar-team-blocked-item">Keine Sperrtermine eingetragen.</div>
+            `;
+            return;
+        }
+
+        const itemsHtml = teamEntries
+            .slice(0, 6)
+            .map(entry => `<div class="calendar-team-blocked-item">${escapeHtml(entry.playerName)}: ${escapeHtml(formatBlockedRange(entry))}</div>`)
+            .join('');
+        const moreHtml = teamEntries.length > 6
+            ? `<div class="calendar-team-blocked-item">+ ${teamEntries.length - 6} weitere</div>`
+            : '';
+
+        calendarTeamBlockedList.innerHTML = `
+            <div class="calendar-team-blocked-title">Sperrtermine (${escapeHtml(calendarSelectedTeam)})</div>
+            ${itemsHtml}
+            ${moreHtml}
+        `;
+    }
+
     function syncCalendarTeamFilter() {
         if (!calendarTeamFilter) return;
         const prev = calendarSelectedTeam || calendarTeamFilter.value || '__all__';
@@ -1973,10 +2049,12 @@
             calendarSelectedTeam = '__all__';
         }
         calendarTeamFilter.value = calendarSelectedTeam;
+        renderCalendarTeamFilterState();
     }
 
     calendarTeamFilter.addEventListener('change', () => {
         calendarSelectedTeam = calendarTeamFilter.value || '__all__';
+        renderCalendarTeamFilterState();
         render();
     });
 
@@ -3617,6 +3695,7 @@
 
     function render() {
         syncViewButtons();
+        renderCalendarTeamFilterState();
         const container = document.getElementById('calendarContainer'); const label = document.getElementById('periodLabel'); container.innerHTML = '';
         const todayIso = formatDateISO(new Date());
         const shouldHighlightBlocked = canAccessCaptainArea() && calendarSelectedTeam !== '__all__';
