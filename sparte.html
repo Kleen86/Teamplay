@@ -100,25 +100,18 @@
         }
         .link-card-main {
             display: flex;
-            flex-direction: column;
-            gap: 0.22rem;
+            align-items: center;
             min-width: 0;
             flex: 1 1 auto;
         }
-        .link-card-desc {
+        .link-card-title {
             font-weight: 700;
-            color: var(--text-main, #0f172a);
-            overflow-wrap: anywhere;
-        }
-        .link-card-url {
-            font-size: 0.88rem;
             color: var(--crest-dark, #08437d);
-            text-decoration: underline;
+            text-decoration: none;
             overflow-wrap: anywhere;
         }
-        .link-card-meta {
-            font-size: 0.78rem;
-            color: var(--text-muted, #64748b);
+        .link-card-title:hover {
+            text-decoration: underline;
         }
         .link-card-actions {
             display: flex;
@@ -2178,25 +2171,14 @@
             const main = document.createElement('div');
             main.className = 'link-card-main';
 
-            const descEl = document.createElement('div');
-            descEl.className = 'link-card-desc';
-            descEl.textContent = item.description || item.url || 'Link';
-
             const linkEl = document.createElement('a');
-            linkEl.className = 'link-card-url';
+            linkEl.className = 'link-card-title';
             linkEl.href = safeUrl || '#';
             linkEl.target = '_blank';
             linkEl.rel = 'noopener noreferrer';
-            linkEl.textContent = safeUrl || item.url || '';
+            linkEl.textContent = item.description || item.url || 'Link';
 
-            const dateLabel = item.createdAt
-                ? new Date(Number(item.createdAt)).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
-                : '';
-            const metaEl = document.createElement('div');
-            metaEl.className = 'link-card-meta';
-            metaEl.textContent = `Angelegt: ${dateLabel || '–'}${item.createdByName ? ` · ${item.createdByName}` : ''}`;
-
-            main.append(descEl, linkEl, metaEl);
+            main.appendChild(linkEl);
             card.appendChild(main);
 
             if (canEditClub() || canManageDepartmentPermissions() || item.createdBy === currentUser?.uid) {
