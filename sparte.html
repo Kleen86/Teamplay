@@ -11,6 +11,36 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        /* Verhindert jedes Aufblitzen der Sparte vor dem Zugriffs-Check */
+        body.access-pending header,
+        body.access-pending #clubViewWrapper,
+        body.access-pending #calendarViewWrapper,
+        body.access-pending #settingsViewWrapper,
+        body.access-pending #adminViewWrapper,
+        body.access-pending .sidebar,
+        body.access-pending .sidebar-overlay {
+            visibility: hidden;
+        }
+
+        #accessGateOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-main, #f4f7fb);
+            color: var(--text-main, #0f172a);
+            font-size: 0.95rem;
+            font-weight: 600;
+            opacity: 1;
+            transition: opacity 0.15s ease;
+        }
+        body:not(.access-pending) #accessGateOverlay {
+            opacity: 0;
+            pointer-events: none;
+        }
+
         /* Header: Rollenanzeige um 20% verkleinert in der Zeile unter dem Verein, rechts neben dem Logo */
         .header-subtitle-row {
             display: flex;
@@ -240,7 +270,9 @@
         }
     </style>
 </head>
-<body>
+<body class="access-pending">
+
+<div id="accessGateOverlay" aria-live="polite">Zugriff wird geprüft…</div>
 
 <header>
     <div class="header-left">
@@ -866,6 +898,7 @@
     let stopClubGuardListener = null;
     let hasLoadedDepartmentsOnce = false;
     let hasLoadedMembersOnce = false;
+    let accessGranted = false;
 
     let teamsRef = null;
     let hallsRef = null;
@@ -920,6 +953,11 @@
     const docPreviewTitle = document.getElementById('docPreviewTitle');
     const docPreviewBody = document.getElementById('docPreviewBody');
     const previewDownloadBtn = document.getElementById('previewDownloadBtn');
+
+    function releaseAccessGate() {
+        accessGranted = true;
+        document.body.classList.remove('access-pending');
+    }
 
     function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, (c) => ({
@@ -1014,19 +1052,27 @@
         renderTeams();
     }
 
+    function handleMissingDepartmentAccess() {
+        clearDepartmentListeners();
+        if (stopClubSchedulesListener) {
+            stopClubSchedulesListener();
+            stopClubSchedulesListener = null;
+        }
+        const clubRole = normalizeRole(membersMap?.[currentUser?.uid]?.role || userMemberships?.[clubId]?.role || 'reader');
+        const canUseMgmt = hasMatrixPermission('mgmt_without_ledger', clubRole) || hasMatrixPermission('ledger', clubRole);
+        if (canUseMgmt) {
+            window.location.replace(`verwaltung.html?club=${encodeURIComponent(clubId)}`);
+            return;
+        }
+        kickToLogin('Dir wurde der Zugriff auf diese Sparte entzogen.');
+    }
+
     function refreshCurrentUserDepartmentRole() {
         if (!currentUser || !clubId) return;
 
         if (hasLoadedDepartmentsOnce && hasLoadedMembersOnce) {
-            const hasDeptAccess = isUserAssignedToDepartment(currentUser.uid, activeDepartmentId);
-            if (!hasDeptAccess) {
-                const clubRole = normalizeRole(membersMap?.[currentUser.uid]?.role || userMemberships?.[clubId]?.role || 'reader');
-                const canUseMgmt = hasMatrixPermission('mgmt_without_ledger', clubRole) || hasMatrixPermission('ledger', clubRole);
-                if (canUseMgmt) {
-                    window.location.replace(`verwaltung.html?club=${encodeURIComponent(clubId)}`);
-                    return;
-                }
-                kickToLogin('Dir wurde der Zugriff auf diese Sparte entzogen.');
+            if (!isUserAssignedToDepartment(currentUser.uid, activeDepartmentId)) {
+                handleMissingDepartmentAccess();
                 return;
             }
         }
@@ -1150,7 +1196,13 @@
         if (!wrap) return;
         wrap.innerHTML = '';
 
-        departments.forEach((dept) => {
+        const visibleDepartments = departments.filter((dept) => {
+            if (!currentUser) return false;
+            if (!hasLoadedDepartmentsOnce || !hasLoadedMembersOnce) return dept.id === activeDepartmentId;
+            return isUserAssignedToDepartment(currentUser.uid, dept.id);
+        });
+
+        visibleDepartments.forEach((dept) => {
             if (!knownDepartmentIds.has(dept.id)) {
                 knownDepartmentIds.add(dept.id);
                 collapsedDepartments.add(dept.id);
@@ -1227,7 +1279,7 @@
         stopClubSchedulesListener = onValue(schedulesRef, (snapshot) => {
             const data = snapshot.val();
             trainingSchedules = data ? Object.values(data) : [];
-            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
             renderAttendeesModal();
         });
     }
@@ -1256,7 +1308,7 @@
             onValue(sessionsRef, (snapshot) => {
                 const data = snapshot.val();
                 trainingSessions = data ? Object.values(data) : [];
-                if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
                 renderAttendeesModal();
             }),
             onValue(eventsRef, (snapshot) => {
@@ -1268,12 +1320,12 @@
             onValue(downloadsRef, async (snapshot) => {
                 downloadsList = Object.values(snapshot.val() || {});
                 await cleanupExpiredDownloads();
-                if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
             }),
             onValue(pollsRef, async (snapshot) => {
                 pollsList = Object.values(snapshot.val() || {});
                 await cleanupExpiredPolls();
-                if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
                 renderAttendeesModal();
                 renderPollVotersModal();
             })
@@ -1497,7 +1549,7 @@
                 trainingSelect.appendChild(o2);
             });
         }
-        if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+        if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
     }
 
     /* --- Mein Verein: Training --- */
@@ -2725,17 +2777,46 @@
 
         activeDepartmentId = params.get('dept') || DEFAULT_DEPARTMENT_ID;
 
-        const [mSnap, permSnap, deptMemberSnap, matrixSnap] = await Promise.all([
+        const baseRefs = createClubRefs(clubId, DEFAULT_DEPARTMENT_ID);
+        logoRef = baseRefs.logoRef;
+        themeRef = baseRefs.themeRef;
+        hallsRef = baseRefs.hallsRef;
+        joinRequestsRef = baseRefs.joinRequestsRef;
+        bannedRef = baseRefs.bannedRef;
+
+        const [mSnap, permSnap, deptMemberSnap, matrixSnap, deptsSnap] = await Promise.all([
             get(ref(db, `clubs/${clubId}/members/${user.uid}`)).catch(() => null),
             get(ref(db, `clubs/${clubId}/permissions/${user.uid}`)).catch(() => null),
             get(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/members/${user.uid}`)).catch(() => null),
-            get(ref(db, `clubs/${clubId}/rolePermissionsMatrix`)).catch(() => null)
+            get(ref(db, `clubs/${clubId}/rolePermissionsMatrix`)).catch(() => null),
+            get(baseRefs.departmentsRef).catch(() => null)
         ]);
         roleMatrixState = normalizeRoleMatrix(matrixSnap?.val());
 
         const mData = mSnap?.val() || {};
         const permData = permSnap?.val() || {};
-        const deptMemberData = deptMemberSnap?.val() || {};
+        const deptMemberData = deptMemberSnap?.val() || null;
+        const rawDepts = deptsSnap?.val() || {};
+        rawDepartmentsMap = rawDepts;
+        departments = normalizeDepartments(rawDepts);
+
+        deptMembersMap = {};
+        deptBannedUsersMap = {};
+        if (rawDepts && typeof rawDepts === 'object') {
+            Object.entries(rawDepts).forEach(([deptId, deptVal]) => {
+                if (deptVal?.members && typeof deptVal.members === 'object') {
+                    deptMembersMap[deptId] = deptVal.members;
+                }
+                if (deptVal?.bannedUsers && typeof deptVal.bannedUsers === 'object') {
+                    deptBannedUsersMap[deptId] = deptVal.bannedUsers;
+                }
+            });
+        }
+
+        membersMap = {
+            ...membersMap,
+            ...(mData && Object.keys(mData).length ? { [user.uid]: mData } : {})
+        };
         permissionsMap[user.uid] = permData;
         if (deptMemberData && Object.keys(deptMemberData).length) {
             deptMembersMap[activeDepartmentId] = {
@@ -2744,9 +2825,24 @@
             };
         }
 
+        hasLoadedDepartmentsOnce = true;
+        hasLoadedMembersOnce = Boolean(mData && Object.keys(mData).length) || Boolean(deptMemberData && Object.keys(deptMemberData).length);
+
+        const isAssignedNow = isUserAssignedToDepartment(user.uid, activeDepartmentId);
+        if (!isAssignedNow) {
+            const clubRole = normalizeRole(mData?.role || userMemberships?.[clubId]?.role || 'reader');
+            const canUseMgmt = hasMatrixPermission('mgmt_without_ledger', clubRole) || hasMatrixPermission('ledger', clubRole);
+            if (canUseMgmt) {
+                window.location.replace(`verwaltung.html?club=${encodeURIComponent(clubId)}`);
+                return;
+            }
+            await kickToLogin('Dir wurde der Zugriff auf diese Sparte entzogen.');
+            return;
+        }
+
         currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
 
-        const clubTeam = deptMemberData.team ?? mData.team ?? userMemberships[clubId]?.team ?? '';
+        const clubTeam = deptMemberData?.team ?? mData.team ?? userMemberships[clubId]?.team ?? '';
         userMemberships[clubId] = {
             ...(userMemberships[clubId] || {}),
             clubId,
@@ -2776,13 +2872,6 @@
         document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
         syncRoleUi();
         initPollDefaults();
-
-        const baseRefs = createClubRefs(clubId, DEFAULT_DEPARTMENT_ID);
-        logoRef = baseRefs.logoRef;
-        themeRef = baseRefs.themeRef;
-        hallsRef = baseRefs.hallsRef;
-        joinRequestsRef = baseRefs.joinRequestsRef;
-        bannedRef = baseRefs.bannedRef;
 
         onValue(ref(db, `clubs/${clubId}/rolePermissionsMatrix`), (snap) => {
             roleMatrixState = normalizeRoleMatrix(snap.val());
@@ -2835,17 +2924,17 @@
             hasLoadedDepartmentsOnce = true;
 
             if (!departments.some(d => d.id === activeDepartmentId)) {
-                activeDepartmentId = departments[0]?.id || DEFAULT_DEPARTMENT_ID;
-                bindDepartmentListeners();
-            } else {
-                refreshCurrentUserDepartmentRole();
-                syncRoleUi();
-                updateHeaderTitle();
-                if (canManageDepartmentPermissions()) {
-                    renderMembers(membersMap);
-                    renderPendingRequests();
-                    renderBannedUsers(bannedUsersMap);
-                }
+                handleMissingDepartmentAccess();
+                return;
+            }
+
+            refreshCurrentUserDepartmentRole();
+            syncRoleUi();
+            updateHeaderTitle();
+            if (canManageDepartmentPermissions()) {
+                renderMembers(membersMap);
+                renderPendingRequests();
+                renderBannedUsers(bannedUsersMap);
             }
         });
 
@@ -2886,6 +2975,8 @@
         if (requestedTab === 'settings') switchTab('settings');
         else if (requestedView === 'calendar' || requestedView === 'admin' || requestedView === 'club') switchTab(requestedView);
         else switchTab('club');
+
+        releaseAccessGate();
     });
 </script>
 </body>
