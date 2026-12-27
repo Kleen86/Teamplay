@@ -349,6 +349,10 @@
             flex-direction: column;
             gap: 0.35rem;
         }
+
+        .hidden {
+            display: none !important;
+        }
     </style>
 </head>
 <body>
@@ -405,10 +409,19 @@
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
+        <section id="tabPanelNoAccess" class="hidden">
+            <div class="panel-card">
+                <h2>Kein Zugriff auf die Vereinsverwaltung</h2>
+                <p class="admin-note">
+                    Für deine Rolle sind in der aktuellen Rollen-Rechte-Matrix weder die Vereinsverwaltung noch das Kassenbuch freigeschaltet.
+                </p>
+            </div>
+        </section>
+
         <section id="tabPanelVerwaltung">
             <div class="panel-card">
                 <h2>Vereinslogo</h2>
-                <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht (nur Admin).</p>
+                <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht.</p>
                 <div class="logo-preview-box" style="margin-top:0.65rem;">
                     <img id="previewLogoImg" alt="Vorschau Vereinslogo">
                     <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
@@ -422,7 +435,7 @@
 
             <div class="panel-card" style="margin-top:0.85rem;">
                 <h2>Vereinsfarbe</h2>
-                <p class="admin-note">Farbschema für den gesamten Verein (nur Admin).</p>
+                <p class="admin-note">Farbschema für den gesamten Verein.</p>
                 <div class="theme-picker" id="clubThemePicker" style="margin-top:0.65rem;">
                     <button type="button" class="theme-btn" data-theme="blue"><span class="theme-swatch" style="background:#1d4ed8;"></span>Blau</button>
                     <button type="button" class="theme-btn" data-theme="green"><span class="theme-swatch" style="background:#15803d;"></span>Grün</button>
@@ -581,7 +594,7 @@
                 <div class="panel-card">
                     <h2>Rollen-Rechte-Matrix</h2>
                     <p class="admin-note">
-                        Nicht angekreuzte Teilbereiche sind für die jeweilige Rolle im jeweiligen Scope nicht sichtbar oder nutzbar. <strong>Verwaltung</strong> und <strong>Sparten bearbeiten</strong> umfassen Lese- und Schreibrechte, <strong>Sparten sehen</strong> umfasst ausschließlich Leserechte.
+                        Es sind ausschließlich die Bereiche sichtbar und nutzbar, deren Klickbox aktiviert ist. <strong>Verwaltung</strong> und <strong>Sparten bearbeiten</strong> umfassen Lese- und Schreibrechte, <strong>Sparten lesen</strong> umfasst ausschließlich Leserechte.
                     </p>
                     <div class="table-wrap">
                         <table class="matrix-table" id="rolePermissionsMatrixTable">
@@ -856,7 +869,7 @@
             ]
         },
         {
-            heading: "Sparten sehen",
+            heading: "Sparten lesen",
             accessMode: "Nur Leserechte (kein Bearbeiten)",
             items: [
                 { key: "dept_view_club", label: "Mein Verein" },
@@ -874,6 +887,15 @@
         dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
         dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
     };
+
+    const MGMT_TABS_WITHOUT_LEDGER = [
+        "verwaltung",
+        "sparten",
+        "sportstaetten",
+        "trainingszeiten",
+        "berechtigungen",
+        "dokumente"
+    ];
 
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
     const VIRTUAL_ADMIN_DEPT = {
@@ -951,10 +973,6 @@
     const docPreviewBody = document.getElementById("docPreviewBody");
     const previewDownloadBtn = document.getElementById("previewDownloadBtn");
 
-    /**
-     * Erzeugt den öffentlichen Spiegel-Eintrag für clubDirectory/{clubId}/departments/{deptId}.
-     * Bewusst OHNE members, damit die .validate-Regel greift.
-     */
     function buildDepartmentDirectoryEntry(deptId, data = {}, fallbackOrder = 0) {
         const id = String(data?.id || deptId || "").trim();
         const isDefault = id === DEFAULT_DEPARTMENT_ID || Boolean(data?.isDefault);
@@ -995,8 +1013,23 @@
         return Boolean(DEFAULT_ROLE_MATRIX?.[permissionKey]?.[normalized]);
     }
 
-    function canEditCashbook() {
-        return currentRole === "admin" || hasMatrixPermission("ledger", currentRole);
+    /* Strikte Matrix-Abfragen ohne pauschalen Admin-Bypass */
+    function canAccessMgmtWithoutLedger() {
+        return hasMatrixPermission("mgmt_without_ledger", currentRole);
+    }
+
+    function canAccessLedger() {
+        return hasMatrixPermission("ledger", currentRole);
+    }
+
+    function isTabAllowed(tabKey) {
+        if (tabKey === "kassenbuch") return canAccessLedger();
+        if (MGMT_TABS_WITHOUT_LEDGER.includes(tabKey)) return canAccessMgmtWithoutLedger();
+        return false;
+    }
+
+    function getAllowedMgmtTabs() {
+        return Array.from(VALID_MGMT_TABS).filter(isTabAllowed);
     }
 
     function formatEur(val) {
@@ -1021,6 +1054,7 @@
 
     /* --- ZUSATZFENSTER: ROLLEN & SPARTEN --- */
     function openRolesDeptsModal(uid) {
+        if (!canAccessMgmtWithoutLedger()) return;
         const member = membersMap?.[uid];
         if (!member) return;
         activeRolesDeptsUid = uid;
@@ -1053,7 +1087,7 @@
         rolesDeptsModalTableBody.innerHTML = "";
         const assignableRoles = getAssignableRoles();
         const assignedIds = new Set(getValidAssignedDepartmentIds(member));
-        const isAdmin = currentRole === "admin";
+        const canEdit = canAccessMgmtWithoutLedger();
 
         const trAdmin = document.createElement("tr");
 
@@ -1072,7 +1106,7 @@
             if (currentClubRole === role.key) opt.selected = true;
             adminRoleSel.appendChild(opt);
         });
-        adminRoleSel.disabled = !isAdmin;
+        adminRoleSel.disabled = !canEdit;
         adminRoleSel.addEventListener("change", () => {
             updateClubRole(uid, membersMap?.[uid] || member, adminRoleSel.value, adminRoleSel, "rolesDeptsModalFeedback");
         });
@@ -1108,7 +1142,7 @@
                 sel.appendChild(opt);
             });
 
-            sel.disabled = !isAdmin;
+            sel.disabled = !canEdit;
             sel.addEventListener("change", async () => {
                 const nextVal = sel.value;
                 const latestMember = membersMap?.[uid] || member;
@@ -1167,8 +1201,8 @@
     }
 
     function openClubDocModal() {
-        if (currentRole !== "admin") {
-            setFeedback("clubDocsFeedback", "Nur Admins können zentrale Dokumente hochladen.", true);
+        if (!canAccessMgmtWithoutLedger()) {
+            setFeedback("clubDocsFeedback", "Keine Berechtigung zum Hochladen zentraler Dokumente.", true);
             return;
         }
         clubDocForm.reset();
@@ -1204,7 +1238,7 @@
 
     clubDocForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (currentRole !== "admin" || !clubId || !clubDocsRef) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId || !clubDocsRef) return;
 
         const title = document.getElementById("clubDocTitle").value.trim();
         const expiresAt = document.getElementById("clubDocExpires").value;
@@ -1267,7 +1301,7 @@
     });
 
     async function cleanupExpiredClubDocs() {
-        if (!clubId || currentRole !== "admin") return;
+        if (!clubId || !canAccessMgmtWithoutLedger()) return;
         const todayIso = new Date().toISOString().slice(0, 10);
         for (const doc of clubDocsList) {
             if (doc?.id && doc.expiresAt && doc.expiresAt < todayIso) {
@@ -1279,7 +1313,8 @@
     function renderClubDocs() {
         const container = document.getElementById("clubDocsListContainer");
         const openBtn = document.getElementById("openClubDocModalBtn");
-        if (openBtn) openBtn.disabled = currentRole !== "admin";
+        const canEdit = canAccessMgmtWithoutLedger();
+        if (openBtn) openBtn.disabled = !canEdit;
         if (!container) return;
 
         container.innerHTML = "";
@@ -1329,7 +1364,7 @@
             });
             actions.appendChild(openBtnItem);
 
-            if (currentRole === "admin") {
+            if (canEdit) {
                 const delBtn = document.createElement("button");
                 delBtn.type = "button";
                 delBtn.className = "btn btn-danger";
@@ -1393,7 +1428,7 @@
     }
 
     function openCashbookModal() {
-        if (!canEditCashbook()) {
+        if (!canAccessLedger()) {
             setFeedback("cashbookFeedback", "Keine Berechtigung zum Anlegen von Kassenbuchungen.", true);
             return;
         }
@@ -1457,7 +1492,7 @@
 
     cashbookForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (!canEditCashbook() || !clubId || !cashbookRef) {
+        if (!canAccessLedger() || !clubId || !cashbookRef) {
             setFeedback("cbFormFeedback", "Fehlende Berechtigung oder Vereinszuordnung.", true);
             return;
         }
@@ -1608,8 +1643,9 @@
         const countEl = document.getElementById("cashbookCount");
         const totalEl = document.getElementById("cashbookTotal");
         const openBtn = document.getElementById("openCashbookModalBtn");
+        const canEdit = canAccessLedger();
 
-        if (openBtn) openBtn.disabled = !canEditCashbook();
+        if (openBtn) openBtn.disabled = !canEdit;
         if (!tbody) return;
 
         const filtered = getFilteredCashbookEntries();
@@ -1693,9 +1729,9 @@
             delBtn.className = "btn team-move-btn";
             delBtn.textContent = "✕";
             delBtn.title = "Buchung löschen";
-            delBtn.disabled = !canEditCashbook();
+            delBtn.disabled = !canEdit;
             delBtn.addEventListener("click", async () => {
-                if (!canEditCashbook() || !clubId || !entry.id) return;
+                if (!canAccessLedger() || !clubId || !entry.id) return;
                 if (!confirm(`Buchung „${entry.description || "Eintrag"}“ wirklich löschen?`)) return;
                 try {
                     await remove(ref(db, `clubs/${clubId}/cashbook/${entry.id}`));
@@ -1743,7 +1779,7 @@
         if (!tbody) return;
         tbody.innerHTML = "";
 
-        const isAdmin = currentRole === "admin";
+        const canEditMatrix = canAccessMgmtWithoutLedger();
 
         MATRIX_SECTIONS.forEach((section) => {
             const headerTr = document.createElement("tr");
@@ -1773,12 +1809,28 @@
                     const cb = document.createElement("input");
                     cb.type = "checkbox";
                     cb.checked = Boolean(roleMatrixState?.[item.key]?.[role.key]);
-                    cb.disabled = !isAdmin;
+                    cb.disabled = !canEditMatrix;
                     cb.setAttribute("aria-label", `${section.heading} – ${item.label} für ${role.label}`);
 
                     cb.addEventListener("change", async () => {
-                        if (currentRole !== "admin" || !roleMatrixRef) return;
+                        if (!canAccessMgmtWithoutLedger() || !roleMatrixRef) return;
                         const nextVal = cb.checked;
+
+                        if (
+                            item.key === "mgmt_without_ledger" &&
+                            role.key === currentRole &&
+                            !nextVal
+                        ) {
+                            const ok = confirm(
+                                `Warnung: Du deaktivierst „Vereinsverwaltung ohne Kassenbuch“ für deine eigene Rolle (${role.label}). ` +
+                                `Danach kannst du diese Reiter nicht mehr sehen. Wirklich fortfahren?`
+                            );
+                            if (!ok) {
+                                cb.checked = true;
+                                return;
+                            }
+                        }
+
                         if (!roleMatrixState[item.key]) roleMatrixState[item.key] = {};
                         roleMatrixState[item.key][role.key] = nextVal;
 
@@ -1788,6 +1840,7 @@
                                 ref(db, `clubs/${clubId}/rolePermissionsMatrix/${item.key}/${role.key}`),
                                 nextVal
                             );
+                            applyTabVisibilityAndAccess();
                             renderSidebarDepartments();
                             renderCashbook();
                             setFeedback(
@@ -1804,7 +1857,7 @@
                                 true
                             );
                         } finally {
-                            cb.disabled = currentRole !== "admin";
+                            cb.disabled = !canAccessMgmtWithoutLedger();
                         }
                     });
 
@@ -1817,17 +1870,18 @@
         });
 
         const resetBtn = document.getElementById("resetRoleMatrixBtn");
-        if (resetBtn) resetBtn.disabled = !isAdmin;
+        if (resetBtn) resetBtn.disabled = !canEditMatrix;
     }
 
     document.getElementById("resetRoleMatrixBtn").addEventListener("click", async () => {
-        if (currentRole !== "admin" || !roleMatrixRef) return;
+        if (!canAccessMgmtWithoutLedger() || !roleMatrixRef) return;
         if (!confirm("Rollen-Rechte-Matrix auf die Standardwerte zurücksetzen?")) return;
         const defaults = cloneDefaultRoleMatrix();
         try {
             await set(roleMatrixRef, defaults);
             roleMatrixState = defaults;
             renderRolePermissionsMatrix();
+            applyTabVisibilityAndAccess();
             renderSidebarDepartments();
             renderCashbook();
             setFeedback("roleMatrixFeedback", "Standardwerte für die Rollen-Rechte-Matrix wiederhergestellt.");
@@ -1868,13 +1922,31 @@
         window.location.href = "sparte.html?tab=settings";
     });
 
-    function switchMgmtTab(tabKey) {
-        const safeTab = VALID_MGMT_TABS.has(tabKey) ? tabKey : "verwaltung";
-        activeMgmtTab = safeTab;
-        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-            btn.classList.toggle("active", btn.dataset.mgmtTab === safeTab);
+    function applyTabVisibilityAndAccess() {
+        const tabsBar = document.querySelector(".mgmt-tabs-bar");
+        const allowedTabs = getAllowedMgmtTabs();
+
+        document.querySelectorAll(".mgmt-tab-btn").forEach((btn) => {
+            const tabKey = btn.dataset.mgmtTab;
+            btn.classList.toggle("hidden", !isTabAllowed(tabKey));
         });
-        const map = {
+
+        if (tabsBar) {
+            tabsBar.classList.toggle("hidden", allowedTabs.length === 0);
+        }
+
+        if (allowedTabs.length === 0) {
+            switchMgmtTab(null);
+        } else if (!isTabAllowed(activeMgmtTab)) {
+            switchMgmtTab(allowedTabs[0]);
+        } else {
+            switchMgmtTab(activeMgmtTab);
+        }
+    }
+
+    function switchMgmtTab(tabKey) {
+        const allowedTabs = getAllowedMgmtTabs();
+        const panelIds = {
             verwaltung: "tabPanelVerwaltung",
             sparten: "tabPanelSparten",
             sportstaetten: "tabPanelSportstaetten",
@@ -1883,20 +1955,40 @@
             dokumente: "tabPanelDokumente",
             kassenbuch: "tabPanelKassenbuch"
         };
-        Object.values(map).forEach(id => {
-            document.getElementById(id)?.classList.toggle("hidden", id !== map[safeTab]);
+
+        if (!allowedTabs.length || !tabKey) {
+            document.querySelectorAll(".mgmt-tab-btn").forEach(btn => btn.classList.remove("active"));
+            Object.values(panelIds).forEach(id => document.getElementById(id)?.classList.add("hidden"));
+            document.getElementById("tabPanelNoAccess")?.classList.remove("hidden");
+            document.getElementById("headerSubtitle").textContent = "Kein Zugriff";
+            return;
+        }
+
+        const safeTab = (VALID_MGMT_TABS.has(tabKey) && isTabAllowed(tabKey))
+            ? tabKey
+            : allowedTabs[0];
+
+        activeMgmtTab = safeTab;
+        document.getElementById("tabPanelNoAccess")?.classList.add("hidden");
+
+        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.mgmtTab === safeTab);
         });
+        Object.values(panelIds).forEach(id => {
+            document.getElementById(id)?.classList.toggle("hidden", id !== panelIds[safeTab]);
+        });
+
         const label = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${safeTab}"]`)?.textContent || "Verwaltung";
         document.getElementById("headerSubtitle").textContent = label;
 
-        if (safeTab === "berechtigungen" && currentRole === "admin") {
+        if (safeTab === "berechtigungen" && canAccessMgmtWithoutLedger()) {
             renderMembers(membersMap);
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
             renderRolePermissionsMatrix();
-        } else if (safeTab === "dokumente") {
+        } else if (safeTab === "dokumente" && canAccessMgmtWithoutLedger()) {
             renderClubDocs();
-        } else if (safeTab === "kassenbuch") {
+        } else if (safeTab === "kassenbuch" && canAccessLedger()) {
             renderCashbook();
         }
     }
@@ -1913,27 +2005,29 @@
     }
 
     function applyAdminControlsState() {
-        const isAdmin = currentRole === "admin";
-        document.getElementById("logoFileInput").disabled = !isAdmin;
-        document.getElementById("removeLogoBtn").disabled = !isAdmin;
+        const canEditMgmt = canAccessMgmtWithoutLedger();
+
+        document.getElementById("logoFileInput").disabled = !canEditMgmt;
+        document.getElementById("removeLogoBtn").disabled = !canEditMgmt;
         document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
-            btn.disabled = !isAdmin;
+            btn.disabled = !canEditMgmt;
         });
-        document.getElementById("newDeptIconBtn").disabled = !isAdmin;
-        document.getElementById("newDeptNameInput").disabled = !isAdmin;
-        document.getElementById("saveDeptBtn").disabled = !isAdmin;
+        document.getElementById("newDeptIconBtn").disabled = !canEditMgmt;
+        document.getElementById("newDeptNameInput").disabled = !canEditMgmt;
+        document.getElementById("saveDeptBtn").disabled = !canEditMgmt;
 
-        document.getElementById("newHallInput").disabled = !isAdmin;
-        document.getElementById("addHallBtn").disabled = !isAdmin;
-        scheduleDepartmentSelect.disabled = !isAdmin;
-        document.getElementById("scheduleWeekday").disabled = !isAdmin;
-        document.getElementById("scheduleStart").disabled = !isAdmin;
-        document.getElementById("scheduleEnd").disabled = !isAdmin;
-        document.getElementById("scheduleHall").disabled = !isAdmin;
-        scheduleTargetMode.disabled = !isAdmin;
-        scheduleTargetCustom.disabled = !isAdmin;
-        document.getElementById("addScheduleBtn").disabled = !isAdmin;
+        document.getElementById("newHallInput").disabled = !canEditMgmt;
+        document.getElementById("addHallBtn").disabled = !canEditMgmt;
+        scheduleDepartmentSelect.disabled = !canEditMgmt;
+        document.getElementById("scheduleWeekday").disabled = !canEditMgmt;
+        document.getElementById("scheduleStart").disabled = !canEditMgmt;
+        document.getElementById("scheduleEnd").disabled = !canEditMgmt;
+        document.getElementById("scheduleHall").disabled = !canEditMgmt;
+        scheduleTargetMode.disabled = !canEditMgmt;
+        scheduleTargetCustom.disabled = !canEditMgmt;
+        document.getElementById("addScheduleBtn").disabled = !canEditMgmt;
 
+        applyTabVisibilityAndAccess();
         renderRolePermissionsMatrix();
         renderClubDocs();
         renderCashbook();
@@ -1942,7 +2036,7 @@
 
     document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
         btn.addEventListener("click", async () => {
-            if (currentRole !== "admin" || !clubId) return;
+            if (!canAccessMgmtWithoutLedger() || !clubId) return;
             const chosenTheme = btn.dataset.theme;
             if (!chosenTheme) return;
             applyClubTheme(chosenTheme, clubId, {});
@@ -1982,6 +2076,7 @@
         const list = document.getElementById("hallList");
         const schedSelect = document.getElementById("scheduleHall");
         const prevSched = schedSelect.value;
+        const canEdit = canAccessMgmtWithoutLedger();
 
         list.innerHTML = "";
         schedSelect.innerHTML = "";
@@ -2000,9 +2095,9 @@
             delBtn.type = "button";
             delBtn.className = "btn team-move-btn";
             delBtn.textContent = "✕";
-            delBtn.disabled = currentRole !== "admin";
+            delBtn.disabled = !canEdit;
             delBtn.onclick = async () => {
-                if (currentRole !== "admin" || !hallsRef) return;
+                if (!canAccessMgmtWithoutLedger() || !hallsRef) return;
                 const next = halls.filter((_, i) => i !== idx);
                 try {
                     await set(hallsRef, next);
@@ -2031,8 +2126,8 @@
     }
 
     document.getElementById("addHallBtn").addEventListener("click", async () => {
-        if (currentRole !== "admin" || !hallsRef) {
-            setFeedback("hallFeedback", "Nur Admins können Hallen anlegen.", true);
+        if (!canAccessMgmtWithoutLedger() || !hallsRef) {
+            setFeedback("hallFeedback", "Keine Berechtigung zum Anlegen von Hallen.", true);
             return;
         }
         const input = document.getElementById("newHallInput");
@@ -2107,6 +2202,7 @@
         const list = document.getElementById("trainingScheduleList");
         list.innerHTML = "";
         const seen = new Set();
+        const canEdit = canAccessMgmtWithoutLedger();
 
         trainingSchedules.forEach((sch) => {
             if (!sch || seen.has(sch.id)) return;
@@ -2125,9 +2221,9 @@
             delBtn.type = "button";
             delBtn.className = "btn team-move-btn";
             delBtn.textContent = "✕";
-            delBtn.disabled = currentRole !== "admin";
+            delBtn.disabled = !canEdit;
             delBtn.onclick = async () => {
-                if (currentRole !== "admin" || !schedulesRef || !clubId) return;
+                if (!canAccessMgmtWithoutLedger() || !schedulesRef || !clubId) return;
                 try {
                     await remove(ref(db, `clubs/${clubId}/trainingSchedules/${sch.id}`));
                     setFeedback("scheduleFeedback", "Trainingstag gelöscht.");
@@ -2143,8 +2239,8 @@
 
     document.getElementById("trainingScheduleForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (currentRole !== "admin" || !clubId) {
-            setFeedback("scheduleFeedback", "Nur Admins können Trainingstage anlegen.", true);
+        if (!canAccessMgmtWithoutLedger() || !clubId) {
+            setFeedback("scheduleFeedback", "Keine Berechtigung zum Anlegen von Trainingstagen.", true);
             return;
         }
         const departmentId = scheduleDepartmentSelect.value || DEFAULT_DEPARTMENT_ID;
@@ -2236,7 +2332,7 @@
     }
 
     async function updateClubRole(uid, member, nextRole, selectEl, feedbackTargetId = "membersFeedback") {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const normalizedNext = normalizeRole(nextRole);
         const previousRole = getClubRole(member);
         const email = member?.email || uid;
@@ -2276,12 +2372,12 @@
             setFeedback(feedbackTargetId, `Rollenänderung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
             if (selectEl) selectEl.value = previousRole;
         } finally {
-            if (selectEl) selectEl.disabled = currentRole !== "admin";
+            if (selectEl) selectEl.disabled = !canAccessMgmtWithoutLedger();
         }
     }
 
     async function setMemberDepartmentRoleSelection(uid, member, deptId, roleOrNull, selectEl) {
-        if (currentRole !== "admin" || !clubId || deptId === VIRTUAL_ADMIN_DEPT_ID) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId || deptId === VIRTUAL_ADMIN_DEPT_ID) return;
         const email = member?.email || uid;
         const currentAssigned = new Set(getValidAssignedDepartmentIds(member));
         const previousAssigned = currentAssigned.has(deptId);
@@ -2350,7 +2446,7 @@
             setFeedback("rolesDeptsModalFeedback", `Speichern fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
             if (selectEl) selectEl.value = previousRole;
         } finally {
-            if (selectEl) selectEl.disabled = currentRole !== "admin";
+            if (selectEl) selectEl.disabled = !canAccessMgmtWithoutLedger();
         }
     }
 
@@ -2380,7 +2476,7 @@
     }
 
     async function approveJoinRequest(uid, reqEntry, btn) {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const email = reqEntry?.email || uid;
         btn.disabled = true;
         setFeedback("pendingFeedback", `Gebe Zugang für ${email} als Leser frei …`);
@@ -2482,7 +2578,7 @@
     }
 
     async function rejectJoinRequest(uid, reqEntry, btn) {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const email = reqEntry?.email || uid;
         if (!confirm(`Beitrittsanfrage von ${email} für „${clubName}“ ablehnen?`)) return;
 
@@ -2561,7 +2657,7 @@
     }
 
     async function banMemberFromClub(uid, member, btn) {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const email = member?.email || uid;
         const isSelf = uid === currentUser?.uid;
 
@@ -2653,7 +2749,7 @@
     }
 
     async function restoreBannedMemberToClub(uid, banEntry, btn) {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const email = banEntry?.email || uid;
         if (!confirm(`Nutzer ${email} entsperren und direkt in „${clubName}“ zurückführen? Andere Vereine bleiben unverändert.`)) {
             return;
@@ -2740,7 +2836,7 @@
                 }
             }
 
-            setFeedback("bannedFeedback", `${email} wurde entsperrt und als Leser in „${clubName}“ zurückgeführt.`);
+            setFeedback("bannedFeedback", `${email} wurde entsperrt und als Leser in „${clubName}“ zurückführt.`);
         } catch (err) {
             console.error("Restore banned member error:", err);
             setFeedback("bannedFeedback", `Wiederherstellen fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
@@ -2813,6 +2909,8 @@
             return;
         }
 
+        const canEdit = canAccessMgmtWithoutLedger();
+
         entries.forEach(([uid, m]) => {
             const tr = document.createElement("tr");
 
@@ -2827,7 +2925,7 @@
             openModalBtn.style.padding = "0.3rem 0.65rem";
             openModalBtn.style.fontSize = "0.8rem";
             openModalBtn.textContent = "Rollen & Sparten";
-            openModalBtn.disabled = currentRole !== "admin";
+            openModalBtn.disabled = !canEdit;
             openModalBtn.addEventListener("click", () => openRolesDeptsModal(uid));
             tdRolesDepts.appendChild(openModalBtn);
 
@@ -2838,7 +2936,7 @@
             banBtn.type = "button";
             banBtn.className = "btn btn-danger member-delete-btn";
             banBtn.textContent = "Sperren";
-            banBtn.disabled = currentRole !== "admin";
+            banBtn.disabled = !canEdit;
             banBtn.onclick = () => banMemberFromClub(uid, m, banBtn);
             actionsWrap.appendChild(banBtn);
             tdActions.appendChild(actionsWrap);
@@ -2878,7 +2976,20 @@
                 collapsedDepts.add(dept.id);
             }
             const deptRole = currentUser ? getDepartmentRole(currentUser.uid, dept.id, selfMember) : currentRole;
+
+            const canEditClub = hasMatrixPermission("dept_edit_club", deptRole);
+            const canViewClub = hasMatrixPermission("dept_view_club", deptRole);
+            const canSeeClub = canEditClub || canViewClub;
+
+            const canEditCal = hasMatrixPermission("dept_edit_calendar", deptRole);
+            const canViewCal = hasMatrixPermission("dept_view_calendar", deptRole);
+            const canSeeCal = canEditCal || canViewCal;
+
             const canSeeAdmin = hasMatrixPermission("dept_edit_admin", deptRole);
+
+            if (!canSeeClub && !canSeeCal && !canSeeAdmin) {
+                return;
+            }
 
             const group = document.createElement("div");
             group.className = "dept-group" + (collapsedDepts.has(dept.id) ? " collapsed" : "");
@@ -2902,31 +3013,36 @@
             const items = document.createElement("div");
             items.className = "dept-nav-items";
 
-            const goDept = (view) => {
-                const url = `sparte.html?club=${encodeURIComponent(clubId)}&dept=${encodeURIComponent(dept.id)}&view=${view}`;
+            const goDept = (view, mode) => {
+                const modeParam = mode ? `&mode=${mode}` : "";
+                const url = `sparte.html?club=${encodeURIComponent(clubId)}&dept=${encodeURIComponent(dept.id)}&view=${view}${modeParam}`;
                 window.location.href = url;
             };
 
-            const bClub = document.createElement("button");
-            bClub.type = "button";
-            bClub.className = "nav-item";
-            bClub.textContent = "Mein Verein";
-            bClub.onclick = () => goDept("club");
+            if (canSeeClub) {
+                const bClub = document.createElement("button");
+                bClub.type = "button";
+                bClub.className = "nav-item";
+                bClub.textContent = "Mein Verein";
+                bClub.onclick = () => goDept("club", canEditClub ? "edit" : "read");
+                items.appendChild(bClub);
+            }
 
-            const bCal = document.createElement("button");
-            bCal.type = "button";
-            bCal.className = "nav-item";
-            bCal.textContent = "Termine";
-            bCal.onclick = () => goDept("calendar");
-
-            items.append(bClub, bCal);
+            if (canSeeCal) {
+                const bCal = document.createElement("button");
+                bCal.type = "button";
+                bCal.className = "nav-item";
+                bCal.textContent = "Termine";
+                bCal.onclick = () => goDept("calendar", canEditCal ? "edit" : "read");
+                items.appendChild(bCal);
+            }
 
             if (canSeeAdmin) {
                 const bAdm = document.createElement("button");
                 bAdm.type = "button";
                 bAdm.className = "nav-item";
                 bAdm.textContent = "Administration";
-                bAdm.onclick = () => goDept("admin");
+                bAdm.onclick = () => goDept("admin", "edit");
                 items.appendChild(bAdm);
             }
 
@@ -2953,7 +3069,7 @@
     const editDeptIconPopover = document.getElementById("editDeptIconPopover");
 
     newDeptIconBtn.addEventListener("click", () => {
-        if (currentRole !== "admin") return;
+        if (!canAccessMgmtWithoutLedger()) return;
         editingIconDeptId = null;
         editDeptIconPopover.classList.add("hidden");
         const willOpen = newDeptIconPopover.classList.contains("hidden");
@@ -2985,13 +3101,13 @@
     }
 
     async function persistDepartmentOrder(list) {
-        if (!clubId) return;
+        if (!clubId || !canAccessMgmtWithoutLedger()) return;
         const ordered = sortDepartmentsWithDefaultFirst(list);
         departments = ordered;
         syncScheduleDepartmentOptions();
         renderDepartmentsManager();
         renderSidebarDepartments();
-        if (currentRole === "admin") renderMembers(membersMap);
+        if (canAccessMgmtWithoutLedger()) renderMembers(membersMap);
         if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
 
         const updates = {};
@@ -3019,7 +3135,7 @@
     }
 
     async function moveDepartmentById(deptId, delta) {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const fromIdx = departments.findIndex(d => d.id === deptId);
         if (fromIdx === -1) return;
         const toIdx = fromIdx + delta;
@@ -3033,7 +3149,7 @@
     }
 
     async function moveDepartmentBetweenIds(sourceId, targetId) {
-        if (currentRole !== "admin" || !clubId || !sourceId || !targetId || sourceId === targetId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId || !sourceId || !targetId || sourceId === targetId) return;
         const fromIdx = departments.findIndex(d => d.id === sourceId);
         const toIdx = departments.findIndex(d => d.id === targetId);
         if (fromIdx < 1 || toIdx < 1) return;
@@ -3047,12 +3163,13 @@
     function renderDepartmentsManager() {
         const listEl = document.getElementById("departmentsManageList");
         listEl.innerHTML = "";
+        const canEdit = canAccessMgmtWithoutLedger();
 
         departments.forEach((dept, idx) => {
             const li = document.createElement("li");
             li.className = "team-item";
             const isDefault = dept.id === DEFAULT_DEPARTMENT_ID || Boolean(dept.isDefault);
-            li.draggable = currentRole === "admin" && !isDefault;
+            li.draggable = canEdit && !isDefault;
 
             const nameSpan = document.createElement("span");
             nameSpan.className = "team-name";
@@ -3061,7 +3178,7 @@
             const actions = document.createElement("div");
             actions.className = "team-actions";
 
-            if (currentRole === "admin") {
+            if (canEdit) {
                 const iconBtn = document.createElement("button");
                 iconBtn.type = "button";
                 iconBtn.className = "btn team-move-btn";
@@ -3199,7 +3316,7 @@
 
     document.getElementById("createDeptForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         const input = document.getElementById("newDeptNameInput");
         const name = input.value.trim();
         if (!name) return;
@@ -3255,7 +3372,7 @@
 
     document.getElementById("logoFileInput").addEventListener("change", (e) => {
         const file = e.target.files?.[0];
-        if (!file || currentRole !== "admin" || !clubId) return;
+        if (!file || !canAccessMgmtWithoutLedger() || !clubId) return;
         const reader = new FileReader();
         reader.onload = () => {
             const img = new Image();
@@ -3280,7 +3397,7 @@
     });
 
     document.getElementById("removeLogoBtn").addEventListener("click", async () => {
-        if (currentRole !== "admin" || !clubId) return;
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
         try {
             await remove(ref(db, `clubs/${clubId}/logo`));
             document.getElementById("logoFeedback").textContent = "Vereinslogo entfernt.";
@@ -3316,7 +3433,6 @@
         const mSnap = await get(ref(db, `clubs/${clubId}/members/${user.uid}`));
         currentRole = normalizeRole(mSnap.val()?.role || memberships[clubId]?.role || uData.role || "reader");
         document.getElementById("roleBadge").textContent = roleLabels[currentRole] || "Leser";
-        applyAdminControlsState();
 
         try {
             const cached = localStorage.getItem(getThemeCacheKey(clubId));
@@ -3383,7 +3499,7 @@
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
             membersMap = snap.val() || {};
             renderSidebarDepartments();
-            if (currentRole === "admin") {
+            if (canAccessMgmtWithoutLedger()) {
                 renderMembers(membersMap);
                 renderPendingRequests();
             }
@@ -3392,7 +3508,7 @@
 
         onValue(joinRequestsRef, (snap) => {
             pendingRequestsMap = snap.val() || {};
-            if (currentRole === "admin") renderPendingRequests();
+            if (canAccessMgmtWithoutLedger()) renderPendingRequests();
         });
 
         onValue(bannedRef, async (snap) => {
@@ -3401,14 +3517,12 @@
                 await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`, guardState, stopGuard);
                 return;
             }
-            if (currentRole === "admin") renderBannedUsers(bannedUsersMap);
+            if (canAccessMgmtWithoutLedger()) renderBannedUsers(bannedUsersMap);
         });
 
         onValue(roleMatrixRef, (snap) => {
             roleMatrixState = normalizeRoleMatrix(snap.val());
-            renderRolePermissionsMatrix();
-            renderSidebarDepartments();
-            renderCashbook();
+            applyAdminControlsState();
         });
 
         onValue(refs.departmentsRef, async (snap) => {
@@ -3440,11 +3554,12 @@
             renderSidebarDepartments();
             renderDepartmentsManager();
             renderClubDocs();
-            if (currentRole === "admin") renderMembers(membersMap);
+            if (canAccessMgmtWithoutLedger()) renderMembers(membersMap);
             if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
         });
 
-        switchMgmtTab(params.get("tab") || "verwaltung");
+        activeMgmtTab = params.get("tab") || "verwaltung";
+        applyAdminControlsState();
     });
 </script>
 </body>
