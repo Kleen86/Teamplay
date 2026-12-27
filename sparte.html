@@ -628,7 +628,7 @@
                         <div class="club-page-header" style="margin-bottom:0.4rem;">
                             <div>
                                 <h2>Spielzeiten</h2>
-                                <p class="club-page-sub">Wettkampfstartzeiten pro Wochentag und Kategorie auf Basis der Trainingszeiten dieser Sparte.</p>
+                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie auf Basis der Trainingszeiten dieser Sparte.</p>
                             </div>
                             <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
                         </div>
@@ -747,7 +747,7 @@
                 </div>
             </div>
             <div class="form-group">
-                <label for="matchTimeInput">Wettkampfstart</label>
+                <label for="matchTimeInput">Heimspiel-Start</label>
                 <input type="time" id="matchTimeInput" value="19:30" required>
             </div>
             <div class="profile-feedback" id="matchTimeModalFeedback"></div>
@@ -1062,7 +1062,7 @@
     let teamCategoriesOrder = []; // ['Erwachsene', 'Jugend']
     let halls = [];
     let trainingSchedules = [];
-    let matchTimesList = []; // flache Liste aller gespeicherten Spielzeiten
+    let matchTimesList = []; // flache Liste aller gespeicherten Heimspiel-Startzeiten
     let trainingSessions = [];
     let events = [];
     let currentView = 'week';
@@ -1549,7 +1549,6 @@
             const wd = Number(val.weekday ?? wdKey);
             if (!Number.isInteger(wd) || wd < 0 || wd > 6) return;
 
-            // Legacy-Format direkt unter matchTimes/{wd}
             if (val.startTime) {
                 const cat = String(val.category || DEFAULT_CATEGORY_NAME).trim() || DEFAULT_CATEGORY_NAME;
                 list.push({
@@ -1565,7 +1564,6 @@
                 });
             }
 
-            // Neues Format unter matchTimes/{wd}/{categoryKey}
             Object.entries(val).forEach(([subKey, subVal]) => {
                 if (!subVal || typeof subVal !== 'object' || !subVal.startTime) return;
                 const cat = String(subVal.category || subKey || DEFAULT_CATEGORY_NAME).trim() || DEFAULT_CATEGORY_NAME;
@@ -2065,7 +2063,7 @@
         teamModal.classList.remove('open');
     });
 
-    /* --- Spielzeiten (Wettkampfstart strikt pro Wochentag & Kategorie) --- */
+    /* --- Spielzeiten (Heimspiel-Startzeiten strikt pro Wochentag & Kategorie) --- */
     function getDepartmentSchedules() {
         return trainingSchedules.filter((sch) => {
             if (!sch) return false;
@@ -2084,7 +2082,8 @@
         ) || null;
     }
 
-    function getMatchStartTimeForDate(isoDate, teamName = '') {
+    function getMatchStartTimeForDate(isoDate, teamName = '', eventType = 'Heim') {
+        if (eventType !== 'Heim') return DEFAULT_EVENT_START_TIME;
         if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return DEFAULT_EVENT_START_TIME;
         const [y, m, d] = isoDate.split('-').map(Number);
         const dateObj = new Date(y, m - 1, d);
@@ -2164,7 +2163,7 @@
             .sort((a, b) => (Number(a.weekday) - Number(b.weekday)) || String(a.category || '').localeCompare(String(b.category || '')));
 
         if (!entries.length) {
-            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.9rem;">Noch keine Wettkampfstartzeiten hinterlegt. Beim Anlegen neuer Termine wird standardmäßig 19:30 Uhr verwendet.</li>';
+            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.9rem;">Noch keine Heimspiel-Startzeiten hinterlegt. Beim Anlegen neuer Termine wird standardmäßig 19:30 Uhr verwendet.</li>';
             return;
         }
 
@@ -2174,13 +2173,13 @@
             const cat = entry.category || DEFAULT_CATEGORY_NAME;
             const trainingInfo = entry.trainingStartTime
                 ? `Basis: ${dayName} ${entry.trainingStartTime}${entry.trainingEndTime ? `–${entry.trainingEndTime}` : ''} Uhr${entry.hall ? ` · ${entry.hall}` : ''}`
-                : (entry.hall ? `Halle: ${entry.hall}` : 'Spartenbezogene Wettkampfzeit');
+                : (entry.hall ? `Halle: ${entry.hall}` : 'Spartenbezogene Heimspielzeit');
 
             const li = document.createElement('li');
             li.className = 'match-time-row';
             li.innerHTML = `
                 <div class="match-time-main">
-                    <span class="match-time-day">${escapeHtml(dayName)} · ${escapeHtml(cat)} · Wettkampfstart ${escapeHtml(entry.startTime)} Uhr</span>
+                    <span class="match-time-day">${escapeHtml(dayName)} · ${escapeHtml(cat)} · Heimspielstart ${escapeHtml(entry.startTime)} Uhr</span>
                     <span class="match-time-meta">${escapeHtml(trainingInfo)}</span>
                 </div>
             `;
@@ -2264,7 +2263,7 @@
         };
 
         await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${weekday}/${categoryKey}`), payload);
-        setFeedback('matchTimesFeedback', `Wettkampfstart für ${weekdayNames[weekday]} (${category}) auf ${startTime} Uhr gespeichert.`);
+        setFeedback('matchTimesFeedback', `Heimspielstart für ${weekdayNames[weekday]} (${category}) auf ${startTime} Uhr gespeichert.`);
         matchTimeModal.classList.remove('open');
     });
 
@@ -3256,16 +3255,23 @@
     const matchFields = document.getElementById('matchFields');
     const endTimeGroup = document.getElementById('endTimeGroup');
     const sperreWarning = document.getElementById('sperreWarning');
-    function syncEventFormFields() { const isSperre = eventTypeSelect.value === 'Sperre'; matchFields.style.display = isSperre ? 'none' : 'block'; endTimeGroup.style.display = isSperre ? 'block' : 'none'; }
-    eventTypeSelect.addEventListener('change', syncEventFormFields);
 
-    const syncEventStartTimeByTeamAndDate = () => {
+    const syncEventStartTimeBySelection = () => {
         if (document.getElementById('eventId').value) return;
-        if (eventTypeSelect.value === 'Sperre') return;
-        eventTimeInput.value = getMatchStartTimeForDate(eventDateInput.value, eventTeamSelect.value);
+        const type = eventTypeSelect.value;
+        if (type === 'Sperre') return;
+        eventTimeInput.value = getMatchStartTimeForDate(eventDateInput.value, eventTeamSelect.value, type);
     };
-    eventTeamSelect.addEventListener('change', syncEventStartTimeByTeamAndDate);
-    eventDateInput.addEventListener('change', syncEventStartTimeByTeamAndDate);
+
+    function syncEventFormFields() {
+        const isSperre = eventTypeSelect.value === 'Sperre';
+        matchFields.style.display = isSperre ? 'none' : 'block';
+        endTimeGroup.style.display = isSperre ? 'block' : 'none';
+        syncEventStartTimeBySelection();
+    }
+    eventTypeSelect.addEventListener('change', syncEventFormFields);
+    eventTeamSelect.addEventListener('change', syncEventStartTimeBySelection);
+    eventDateInput.addEventListener('change', syncEventStartTimeBySelection);
 
     function checkHallLock(dateStr, startTime, endTime = '') {
         const sMin = timeToMinutes(startTime); const eMin = endTime ? timeToMinutes(endTime) : sMin;
@@ -3278,7 +3284,7 @@
         document.getElementById('eventModalTitle').textContent = 'Neuen Termin anlegen'; document.getElementById('eventCreatorInfo').style.display = 'none';
         document.getElementById('eventId').value = ''; eventTypeSelect.value = 'Heim'; eventTeamSelect.value = defaultTeam;
         document.getElementById('eventOpponent').value = ''; eventDateInput.value = targetDate;
-        eventTimeInput.value = getMatchStartTimeForDate(targetDate, defaultTeam); document.getElementById('eventEndTime').value = '22:00'; document.getElementById('eventNote').value = '';
+        eventTimeInput.value = getMatchStartTimeForDate(targetDate, defaultTeam, 'Heim'); document.getElementById('eventEndTime').value = '22:00'; document.getElementById('eventNote').value = '';
         document.getElementById('deleteEventBtn').style.display = 'none'; sperreWarning.style.display = 'none'; syncEventFormFields(); eventModal.classList.add('open');
     }
     function openEditModal(ev) {
@@ -3290,7 +3296,11 @@
         eventTeamSelect.value = ev.team || (getTeamNames()[0] || ''); document.getElementById('eventOpponent').value = ev.opponent || '';
         eventDateInput.value = ev.date || ''; eventTimeInput.value = ev.time || '';
         document.getElementById('eventEndTime').value = ev.endTime || ''; document.getElementById('eventNote').value = ev.note || '';
-        document.getElementById('deleteEventBtn').style.display = 'inline-flex'; sperreWarning.style.display = 'none'; syncEventFormFields(); eventModal.classList.add('open');
+        document.getElementById('deleteEventBtn').style.display = 'inline-flex'; sperreWarning.style.display = 'none';
+        const isSperre = eventTypeSelect.value === 'Sperre';
+        matchFields.style.display = isSperre ? 'none' : 'block';
+        endTimeGroup.style.display = isSperre ? 'block' : 'none';
+        eventModal.classList.add('open');
     }
     document.getElementById('newEventBtn').addEventListener('click', () => openNewModal(formatDateISO(currentDate)));
     document.getElementById('closeEventModal').addEventListener('click', () => eventModal.classList.remove('open'));
