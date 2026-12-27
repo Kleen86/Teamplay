@@ -15,6 +15,7 @@
         body.access-pending header,
         body.access-pending #clubViewWrapper,
         body.access-pending #calendarViewWrapper,
+        body.access-pending #captainViewWrapper,
         body.access-pending #settingsViewWrapper,
         body.access-pending #adminViewWrapper,
         body.access-pending .sidebar,
@@ -68,6 +69,18 @@
             border-color: var(--crest-dark, #08437d);
         }
 
+        /* Dropdown neben Export im Kalender */
+        .calendar-team-filter {
+            padding: 0.42rem 0.65rem;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text-main, #0f172a);
+            font-size: 0.88rem;
+            font-weight: 600;
+            max-width: 210px;
+        }
+
         /* Sehr helle, transparente Terminfarben */
         :root {
             --heim-bg: rgba(22, 163, 74, 0.14);
@@ -79,6 +92,29 @@
             --sperre-bg: rgba(220, 38, 38, 0.14);
             --sperre-border: #dc2626;
             --sperre-text: #7f1d1d;
+            --captain-block-bg: #fef9c3;
+            --captain-block-border: #eab308;
+            --captain-block-text: #854d0e;
+        }
+
+        /* Gelbe Markierung für Tage mit Spieler-Sperrterminen bei gewählter Mannschaft */
+        .month-grid .day-cell.captain-blocked-day,
+        .week-row.captain-blocked-day,
+        .day-view.captain-blocked-day {
+            background: var(--captain-block-bg) !important;
+            border-color: var(--captain-block-border) !important;
+        }
+
+        /* Sperrtermin-Hinweiskarten in der Tagesansicht & im Tages-Modal */
+        .captain-block-banner {
+            padding: 0.45rem 0.65rem;
+            border-radius: 8px;
+            background: var(--captain-block-bg);
+            border: 1px solid var(--captain-block-border);
+            color: var(--captain-block-text);
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
         }
 
         /* Einstellungen: einheitliche Karten- und Feldoptik */
@@ -503,6 +539,9 @@
             <div class="toolbar-group">
                 <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
                 <button type="button" class="btn btn-primary" id="exportBtn">Export</button>
+                <select id="calendarTeamFilter" class="calendar-team-filter" title="Mannschaft für Sperrtermine wählen">
+                    <option value="__all__">Alle Mannschaften</option>
+                </select>
             </div>
             <div class="toolbar-group">
                 <button type="button" class="btn" id="prevBtn">◀</button>
@@ -521,6 +560,7 @@
             <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg); border-color:var(--heim-border);"></span>Heimspiel</span>
             <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg); border-color:var(--auswaerts-border);"></span>Auswärtsspiel</span>
             <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg); border-color:var(--sperre-border);"></span>Halle gesperrt</span>
+            <span class="legend-item hidden" id="legendCaptainBlock"><span class="legend-dot" style="background:var(--captain-block-bg); border-color:var(--captain-block-border);"></span>Sperrtermin (Spieler)</span>
         </div>
 
         <main>
@@ -529,6 +569,45 @@
             </div>
         </main>
     </section>
+</div>
+
+<!-- ANSICHT 1.5: KAPITÄN -->
+<div id="captainViewWrapper" class="hidden">
+    <nav class="mgmt-tabs-bar" aria-label="Bereiche Kapitän">
+        <div class="mgmt-tabs-scroll">
+            <button type="button" class="mgmt-tab-btn active" data-captain-tab="blocked" id="captainTabBlocked">Sperrtermine</button>
+        </div>
+    </nav>
+
+    <main>
+        <section id="captainBlockedPanel">
+            <div class="page-stack">
+                <div class="panel-card">
+                    <div class="club-page-header" style="margin-bottom:0.65rem;">
+                        <div>
+                            <h2>Sperrtermine</h2>
+                            <p class="club-page-sub">Verwalte Tage oder Zeiträume, an denen Spieler nicht eingesetzt werden können.</p>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="openCaptainBlockModalBtn">+ Sperrtermin anlegen</button>
+                    </div>
+                    <div class="profile-feedback" id="captainBlockedFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Mannschaft</th>
+                                    <th>Name</th>
+                                    <th>Angelegte Termine</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="captainBlockedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
 </div>
 
 <!-- ANSICHT 2: EINSTELLUNGEN -->
@@ -707,6 +786,48 @@
 </div>
 
 <!-- Modals -->
+<div class="modal-overlay" id="captainBlockModal">
+    <div class="modal">
+        <h2>Sperrtermin anlegen</h2>
+        <form id="captainBlockForm">
+            <div class="form-group">
+                <label for="cbTeamSelect">Mannschaft</label>
+                <select id="cbTeamSelect" required></select>
+            </div>
+            <div class="form-group">
+                <label for="cbPlayerSelect">Spieler</label>
+                <select id="cbPlayerSelect" required></select>
+            </div>
+            <div class="form-group hidden" id="cbCustomPlayerGroup">
+                <label for="cbCustomPlayerInput">Neuer Spielername</label>
+                <input type="text" id="cbCustomPlayerInput" placeholder="z. B. Max Mustermann">
+            </div>
+            <div class="form-group">
+                <label for="cbRangeMode">Art des Sperrtermins</label>
+                <select id="cbRangeMode">
+                    <option value="single">Einzelner Tag</option>
+                    <option value="range">Zeitraum (Von – Bis)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="cbStartDate" id="cbStartDateLabel">Datum</label>
+                    <input type="date" id="cbStartDate" required>
+                </div>
+                <div class="form-group hidden" id="cbEndDateGroup">
+                    <label for="cbEndDate">Bis (Datum)</label>
+                    <input type="date" id="cbEndDate">
+                </div>
+            </div>
+            <div class="profile-feedback" id="captainBlockModalFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeCaptainBlockModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="saveCaptainBlockBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal-overlay" id="teamModal">
     <div class="modal">
         <h2>Mannschaft anlegen</h2>
@@ -1004,6 +1125,7 @@
         dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_admin:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_captain:        { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
         dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
         dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
     };
@@ -1062,13 +1184,16 @@
     let teamCategoriesOrder = []; // ['Erwachsene', 'Jugend']
     let halls = [];
     let trainingSchedules = [];
-    let matchTimesList = []; // flache Liste aller gespeicherten Heimspiel-Startzeiten
+    let matchTimesList = [];
     let trainingSessions = [];
     let events = [];
+    let captainBlockedDates = []; // [{ id, team, playerName, startDate, endDate, createdAt, createdBy }]
+    let calendarSelectedTeam = '__all__';
     let currentView = 'week';
     let activeTab = 'club';
     let activeClubSubTab = 'training';
     let activeCalendarSubTab = 'upcoming';
+    let activeCaptainSubTab = 'blocked';
     let activeAdminSubTab = 'club';
     let currentDate = new Date();
     let draggedCategoryName = null;
@@ -1089,6 +1214,7 @@
     let schedulesRef = null;
     let sessionsRef = null;
     let eventsRef = null;
+    let captainBlockedRef = null;
     let logoRef = null;
     let themeRef = null;
     let downloadsRef = null;
@@ -1108,6 +1234,7 @@
     const sidebarOverlay = document.getElementById('sidebarOverlay');
     const clubViewWrapper = document.getElementById('clubViewWrapper');
     const calendarViewWrapper = document.getElementById('calendarViewWrapper');
+    const captainViewWrapper = document.getElementById('captainViewWrapper');
     const upcomingEventsPanel = document.getElementById('upcomingEventsPanel');
     const calendarGridPanel = document.getElementById('calendarGridPanel');
     const settingsViewWrapper = document.getElementById('settingsViewWrapper');
@@ -1119,9 +1246,26 @@
     const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
     const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
 
+    const captainBlockedPanel = document.getElementById('captainBlockedPanel');
+
     const adminClubPanel = document.getElementById('adminClubPanel');
     const adminMatchTimesPanel = document.getElementById('adminMatchTimesPanel');
     const adminPermissionsPanel = document.getElementById('adminPermissionsPanel');
+
+    const calendarTeamFilter = document.getElementById('calendarTeamFilter');
+    const legendCaptainBlock = document.getElementById('legendCaptainBlock');
+
+    const captainBlockModal = document.getElementById('captainBlockModal');
+    const captainBlockForm = document.getElementById('captainBlockForm');
+    const cbTeamSelect = document.getElementById('cbTeamSelect');
+    const cbPlayerSelect = document.getElementById('cbPlayerSelect');
+    const cbCustomPlayerGroup = document.getElementById('cbCustomPlayerGroup');
+    const cbCustomPlayerInput = document.getElementById('cbCustomPlayerInput');
+    const cbRangeMode = document.getElementById('cbRangeMode');
+    const cbStartDate = document.getElementById('cbStartDate');
+    const cbStartDateLabel = document.getElementById('cbStartDateLabel');
+    const cbEndDateGroup = document.getElementById('cbEndDateGroup');
+    const cbEndDate = document.getElementById('cbEndDate');
 
     const teamModal = document.getElementById('teamModal');
     const teamForm = document.getElementById('teamForm');
@@ -1291,19 +1435,34 @@
         return hasMatrixPermission('dept_edit_admin', currentRole);
     }
 
+    function canAccessCaptainArea(role = currentRole) {
+        return hasMatrixPermission('dept_captain', role);
+    }
+
     function syncRoleUi() {
+        const canCaptain = canAccessCaptainArea();
         document.getElementById('roleBadge').textContent = formatRoleLabel(currentRole);
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
         dayModalNewEventBtn.classList.toggle('hidden', !canEditEvents());
         document.getElementById('openUploadDownloadBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
         document.getElementById('openTeamModalBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
         document.getElementById('openMatchTimeModalBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
+
+        if (legendCaptainBlock) legendCaptainBlock.classList.toggle('hidden', !canCaptain);
+        if (calendarTeamFilter) calendarTeamFilter.classList.toggle('hidden', !canCaptain);
+
         if (activeTab === 'admin' && !canManageDepartmentPermissions()) {
             switchTab('club');
         }
+        if (activeTab === 'captain' && !canCaptain) {
+            switchTab('club');
+        }
+
         renderSidebarDepartments();
         renderTeams();
         renderMatchTimesList();
+        renderCaptainBlockedTable();
+        if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
     }
 
     function handleMissingDepartmentAccess() {
@@ -1360,6 +1519,13 @@
         return `${d}.${m}.${y}`;
     }
 
+    function formatBlockedRange(entry) {
+        if (!entry?.startDate) return '–';
+        const end = entry.endDate || entry.startDate;
+        if (end === entry.startDate) return formatDateDE(entry.startDate);
+        return `${formatDateDE(entry.startDate)} – ${formatDateDE(end)}`;
+    }
+
     function getMonday(d) {
         const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
         const diff = (date.getDay() + 6) % 7;
@@ -1410,6 +1576,9 @@
         }
         if (activeTab === 'calendar') {
             return activeCalendarSubTab === 'calendar' ? 'Kalender' : 'Anstehende Termine';
+        }
+        if (activeTab === 'captain') {
+            return 'Kapitän – Sperrtermine';
         }
         if (activeTab === 'admin') {
             if (activeAdminSubTab === 'matchtimes') return 'Spielzeiten';
@@ -1466,6 +1635,7 @@
             const isCurrentDept = activeTab !== 'settings' && dept.id === activeDepartmentId;
             const deptRole = currentUser ? resolveDepartmentRole(currentUser.uid, dept.id) : currentRole;
             const canSeeDeptAdmin = hasMatrixPermission('dept_edit_admin', deptRole);
+            const canSeeDeptCaptain = canAccessCaptainArea(deptRole);
 
             const group = document.createElement('div');
             group.className = 'dept-group' + (isCollapsed ? ' collapsed' : '');
@@ -1509,8 +1679,9 @@
 
             const bClub = mkBtn('Mein Verein', 'club', true);
             const bCal = mkBtn('Termine', 'calendar', true);
+            const bCap = mkBtn('Kapitän', 'captain', canSeeDeptCaptain);
             const bAdm = mkBtn('Administration', 'admin', canSeeDeptAdmin);
-            [bClub, bCal, bAdm].filter(Boolean).forEach(b => items.appendChild(b));
+            [bClub, bCal, bCap, bAdm].filter(Boolean).forEach(b => items.appendChild(b));
 
             group.append(toggleBtn, items);
             wrap.appendChild(group);
@@ -1591,6 +1762,7 @@
         teamCategoriesRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/teamCategoriesOrder`);
         sessionsRef = deptRefs.sessionsRef;
         eventsRef = deptRefs.eventsRef;
+        captainBlockedRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates`);
         downloadsRef = deptRefs.downloadsRef;
         pollsRef = deptRefs.pollsRef;
         matchTimesRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes`);
@@ -1602,6 +1774,7 @@
             onValue(teamsRef, (snapshot) => {
                 teams = normalizeTeamsData(snapshot.val());
                 renderTeams();
+                syncCalendarTeamFilter();
                 if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
                     renderMembers(membersMap);
                 }
@@ -1622,6 +1795,15 @@
                 events = data ? Object.values(data) : [];
                 render();
                 if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+            }),
+            onValue(captainBlockedRef, (snapshot) => {
+                const raw = snapshot.val() || {};
+                captainBlockedDates = Object.entries(raw)
+                    .map(([id, val]) => ({ id, ...(val || {}) }))
+                    .filter(x => x && x.playerName && x.startDate);
+                renderCaptainBlockedTable();
+                if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
+                if (activeDayModalIso && dayEventsModal.classList.contains('open')) openDayEventsModal(activeDayModalIso);
             }),
             onValue(matchTimesRef, (snapshot) => {
                 matchTimesList = parseMatchTimesSnapshot(snapshot.val() || {});
@@ -1696,6 +1878,15 @@
     }
     document.querySelectorAll('[data-calendar-tab]').forEach(btn => btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab)));
 
+    function switchCaptainSubTab(subTab) {
+        activeCaptainSubTab = subTab || 'blocked';
+        document.querySelectorAll('[data-captain-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.captainTab === activeCaptainSubTab));
+        captainBlockedPanel.classList.toggle('hidden', activeCaptainSubTab !== 'blocked');
+        updateHeaderTitle();
+        renderCaptainBlockedTable();
+    }
+    document.querySelectorAll('[data-captain-tab]').forEach(btn => btn.addEventListener('click', () => switchCaptainSubTab(btn.dataset.captainTab)));
+
     function switchAdminSubTab(subTab) {
         activeAdminSubTab = subTab === 'matchtimes' ? 'matchtimes' : (subTab === 'permissions' ? 'permissions' : 'club');
         document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.adminTab === activeAdminSubTab));
@@ -1714,10 +1905,12 @@
 
     function switchTab(tab) {
         if (tab === 'admin' && !canManageDepartmentPermissions()) tab = 'club';
+        if (tab === 'captain' && !canAccessCaptainArea()) tab = 'club';
         activeTab = tab;
 
         clubViewWrapper.classList.toggle('hidden', tab !== 'club');
         calendarViewWrapper.classList.toggle('hidden', tab !== 'calendar');
+        captainViewWrapper.classList.toggle('hidden', tab !== 'captain');
         settingsViewWrapper.classList.toggle('hidden', tab !== 'settings');
         adminViewWrapper.classList.toggle('hidden', tab !== 'admin');
         navSettings.classList.toggle('active', tab === 'settings');
@@ -1728,6 +1921,7 @@
 
         if (tab === 'club') switchClubSubTab(activeClubSubTab);
         else if (tab === 'calendar') switchCalendarSubTab(activeCalendarSubTab);
+        else if (tab === 'captain') switchCaptainSubTab(activeCaptainSubTab);
         else if (tab === 'admin') switchAdminSubTab(activeAdminSubTab);
     }
 
@@ -1740,6 +1934,221 @@
         await signOut(auth);
         window.location.href = 'index.html';
     });
+
+    /* --- Kapitän: Sperrtermine --- */
+    function getCaptainBlockedForDate(isoDate, teamFilter = '__all__') {
+        if (!canAccessCaptainArea() || !isoDate) return [];
+        return captainBlockedDates.filter((entry) => {
+            if (!entry?.startDate) return false;
+            const end = entry.endDate || entry.startDate;
+            if (isoDate < entry.startDate || isoDate > end) return false;
+            if (teamFilter && teamFilter !== '__all__' && entry.team !== teamFilter) return false;
+            return true;
+        });
+    }
+
+    function syncCalendarTeamFilter() {
+        if (!calendarTeamFilter) return;
+        const prev = calendarSelectedTeam || calendarTeamFilter.value || '__all__';
+        calendarTeamFilter.innerHTML = '';
+
+        const allOpt = document.createElement('option');
+        allOpt.value = '__all__';
+        allOpt.textContent = 'Alle Mannschaften';
+        calendarTeamFilter.appendChild(allOpt);
+
+        const names = getTeamNames();
+        names.forEach((teamName) => {
+            const opt = document.createElement('option');
+            opt.value = teamName;
+            opt.textContent = teamName;
+            calendarTeamFilter.appendChild(opt);
+        });
+
+        if (prev === '__all__' || names.includes(prev)) {
+            calendarSelectedTeam = prev;
+        } else {
+            calendarSelectedTeam = '__all__';
+        }
+        calendarTeamFilter.value = calendarSelectedTeam;
+    }
+
+    calendarTeamFilter.addEventListener('change', () => {
+        calendarSelectedTeam = calendarTeamFilter.value || '__all__';
+        render();
+    });
+
+    function populateCaptainPlayerSelect(teamName) {
+        cbPlayerSelect.innerHTML = '';
+        const deptMembers = getActiveDepartmentMembers();
+        const names = new Set();
+
+        deptMembers.forEach((m, uid) => {
+            if (!teamName || m?.team === teamName) {
+                const label = getMemberDisplayName(uid, m?.email || '');
+                if (label) names.add(label);
+            }
+        });
+
+        const sortedNames = Array.from(names).sort((a, b) => a.localeCompare(b, 'de'));
+        sortedNames.forEach((name) => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            cbPlayerSelect.appendChild(opt);
+        });
+
+        const customOpt = document.createElement('option');
+        customOpt.value = '__custom__';
+        customOpt.textContent = '+ Neuen Spieler frei anlegen…';
+        cbPlayerSelect.appendChild(customOpt);
+
+        if (sortedNames.length > 0) {
+            cbPlayerSelect.value = sortedNames[0];
+            cbCustomPlayerGroup.classList.add('hidden');
+            cbCustomPlayerInput.required = false;
+        } else {
+            cbPlayerSelect.value = '__custom__';
+            cbCustomPlayerGroup.classList.remove('hidden');
+            cbCustomPlayerInput.required = true;
+        }
+    }
+
+    function openCaptainBlockModal() {
+        if (!canAccessCaptainArea()) return;
+        setFeedback('captainBlockModalFeedback', '');
+        cbCustomPlayerInput.value = '';
+        cbRangeMode.value = 'single';
+        cbStartDateLabel.textContent = 'Datum';
+        cbEndDateGroup.classList.add('hidden');
+        cbEndDate.required = false;
+        const todayIso = formatDateISO(new Date());
+        cbStartDate.value = todayIso;
+        cbEndDate.value = todayIso;
+
+        cbTeamSelect.innerHTML = '';
+        const teamNames = getTeamNames();
+        if (!teamNames.length) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Keine Mannschaft angelegt';
+            cbTeamSelect.appendChild(opt);
+            cbTeamSelect.disabled = true;
+        } else {
+            cbTeamSelect.disabled = false;
+            teamNames.forEach((name) => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                cbTeamSelect.appendChild(opt);
+            });
+            if (calendarSelectedTeam && calendarSelectedTeam !== '__all__' && teamNames.includes(calendarSelectedTeam)) {
+                cbTeamSelect.value = calendarSelectedTeam;
+            }
+        }
+
+        populateCaptainPlayerSelect(cbTeamSelect.value);
+        captainBlockModal.classList.add('open');
+    }
+
+    document.getElementById('openCaptainBlockModalBtn').addEventListener('click', openCaptainBlockModal);
+    document.getElementById('closeCaptainBlockModal').addEventListener('click', () => captainBlockModal.classList.remove('open'));
+    cbTeamSelect.addEventListener('change', () => populateCaptainPlayerSelect(cbTeamSelect.value));
+    cbPlayerSelect.addEventListener('change', () => {
+        const isCustom = cbPlayerSelect.value === '__custom__';
+        cbCustomPlayerGroup.classList.toggle('hidden', !isCustom);
+        cbCustomPlayerInput.required = isCustom;
+        if (isCustom) cbCustomPlayerInput.focus();
+    });
+    cbRangeMode.addEventListener('change', () => {
+        const isRange = cbRangeMode.value === 'range';
+        cbStartDateLabel.textContent = isRange ? 'Von (Datum)' : 'Datum';
+        cbEndDateGroup.classList.toggle('hidden', !isRange);
+        cbEndDate.required = isRange;
+        if (isRange && (!cbEndDate.value || cbEndDate.value < cbStartDate.value)) {
+            cbEndDate.value = cbStartDate.value;
+        }
+    });
+
+    captainBlockForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!canAccessCaptainArea() || !clubId || !captainBlockedRef) return;
+
+        const team = cbTeamSelect.value;
+        if (!team) {
+            setFeedback('captainBlockModalFeedback', 'Bitte eine Mannschaft auswählen.', true);
+            return;
+        }
+
+        const playerName = cbPlayerSelect.value === '__custom__'
+            ? cbCustomPlayerInput.value.trim()
+            : cbPlayerSelect.value.trim();
+        if (!playerName) {
+            setFeedback('captainBlockModalFeedback', 'Bitte einen Spielernamen angeben.', true);
+            return;
+        }
+
+        const startDate = cbStartDate.value;
+        const isRange = cbRangeMode.value === 'range';
+        const endDate = isRange ? (cbEndDate.value || startDate) : startDate;
+        if (!startDate || endDate < startDate) {
+            setFeedback('captainBlockModalFeedback', 'Das Enddatum darf nicht vor dem Startdatum liegen.', true);
+            return;
+        }
+
+        const id = 'cb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates/${id}`), {
+            id,
+            team,
+            playerName,
+            startDate,
+            endDate,
+            createdAt: Date.now(),
+            createdBy: currentUser?.uid || ''
+        });
+
+        setFeedback('captainBlockedFeedback', `Sperrtermin für ${playerName} (${team}) gespeichert.`);
+        captainBlockModal.classList.remove('open');
+    });
+
+    function renderCaptainBlockedTable() {
+        const tbody = document.getElementById('captainBlockedTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        const sorted = captainBlockedDates
+            .slice()
+            .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '') || (a.team || '').localeCompare(b.team || ''));
+
+        if (!sorted.length) {
+            tbody.innerHTML = '<tr><td colspan="4">Noch keine Sperrtermine angelegt.</td></tr>';
+            return;
+        }
+
+        sorted.forEach((entry) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(entry.team || '–')}</td>
+                <td>${escapeHtml(entry.playerName || '–')}</td>
+                <td>${escapeHtml(formatBlockedRange(entry))}</td>
+            `;
+            const tdAct = document.createElement('td');
+            if (canAccessCaptainArea()) {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger member-delete-btn';
+                delBtn.textContent = 'Löschen';
+                delBtn.onclick = async () => {
+                    if (!confirm(`Sperrtermin für ${entry.playerName} (${formatBlockedRange(entry)}) wirklich löschen?`)) return;
+                    await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates/${entry.id}`));
+                    setFeedback('captainBlockedFeedback', 'Sperrtermin gelöscht.');
+                };
+                tdAct.appendChild(delBtn);
+            }
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        });
+    }
 
     /* --- Profil & Passwort --- */
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
@@ -1806,7 +2215,7 @@
         }
     }
 
-    /* --- Mannschaften & Kategorien (Modal + Gruppierung + Sortierung) --- */
+    /* --- Mannschaften & Kategorien --- */
     function syncEventTeamSelect() {
         const select = document.getElementById('eventTeam');
         if (!select) return;
@@ -1827,6 +2236,7 @@
     function renderTeams() {
         const container = document.getElementById('teamCategoriesContainer');
         syncEventTeamSelect();
+        syncCalendarTeamFilter();
         if (!container) return;
         container.innerHTML = '';
 
@@ -2063,7 +2473,7 @@
         teamModal.classList.remove('open');
     });
 
-    /* --- Spielzeiten (Heimspiel-Startzeiten strikt pro Wochentag & Kategorie) --- */
+    /* --- Spielzeiten --- */
     function getDepartmentSchedules() {
         return trainingSchedules.filter((sch) => {
             if (!sch) return false;
@@ -2267,7 +2677,7 @@
         matchTimeModal.classList.remove('open');
     });
 
-    /* --- Hallen (für Sondertraining & Club-Ansicht) --- */
+    /* --- Hallen --- */
     function renderHalls() {
         const trainingSelect = document.getElementById('trainingHall');
         trainingSelect.innerHTML = '';
@@ -2701,7 +3111,7 @@
         container.appendChild(ul);
     }
 
-    /* --- Downloads & Vorschau (inkl. zentraler Vereinsdokumente) --- */
+    /* --- Downloads & Vorschau --- */
     function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
     function closeDocPreview() {
         previewToken++; docPreviewModal.classList.remove('open'); docPreviewBody.innerHTML = ''; docPreviewBody.classList.remove('pdf-mode');
@@ -2802,7 +3212,7 @@
         });
     }
 
-    /* --- Berechtigungen (spartenbezogen, ohne Spartenzuteilung hier) --- */
+    /* --- Berechtigungen --- */
     function getActiveDepartmentMembers() {
         const merged = new Map();
         const deptMembers = deptMembersMap?.[activeDepartmentId] || {};
@@ -3142,10 +3552,28 @@
     function openDayEventsModal(isoDate) {
         activeDayModalIso = isoDate;
         const dayEvents = getEventsForDate(isoDate);
+        const dayBlocked = canAccessCaptainArea()
+            ? getCaptainBlockedForDate(isoDate, calendarSelectedTeam)
+            : [];
+
         dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
-        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}`;
+        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? 'Termin' : 'Termine'}${dayBlocked.length ? ` · ${dayBlocked.length} Sperrtermin${dayBlocked.length === 1 ? '' : 'e'}` : ''}`;
         dayModalNewEventBtn.classList.toggle('hidden', !canEditEvents());
-        dayEventsModalList.innerHTML = dayEvents.length ? '' : '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Termine für diesen Tag eingetragen.</p>';
+
+        dayEventsModalList.innerHTML = '';
+
+        dayBlocked.forEach((b) => {
+            const banner = document.createElement('div');
+            banner.className = 'captain-block-banner';
+            const teamSuffix = calendarSelectedTeam === '__all__' && b.team ? ` (${b.team})` : '';
+            banner.textContent = `Sperrtermin: ${b.playerName}${teamSuffix}`;
+            dayEventsModalList.appendChild(banner);
+        });
+
+        if (!dayEvents.length && !dayBlocked.length) {
+            dayEventsModalList.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Termine für diesen Tag eingetragen.</p>';
+        }
+
         dayEvents.forEach(ev => {
             const item = document.createElement('div'); item.className = 'day-modal-item ' + (ev.type === 'Heim' ? 'event-heim' : (ev.type === 'Auswärts' ? 'event-auswaerts' : 'event-sperre'));
             item.innerHTML = `<div class="day-modal-item-top"><span>${escapeHtml(ev.type === 'Sperre' ? formatBlockedHallLabel(ev) : formatFullMatchLabel(ev))}</span><span>${ev.type !== 'Sperre' && ev.time ? `${escapeHtml(ev.time)} Uhr` : ''}</span></div>${ev.note ? `<div class="day-modal-item-note">${escapeHtml(ev.note)}</div>` : ''}`;
@@ -3189,6 +3617,8 @@
         syncViewButtons();
         const container = document.getElementById('calendarContainer'); const label = document.getElementById('periodLabel'); container.innerHTML = '';
         const todayIso = formatDateISO(new Date());
+        const shouldHighlightBlocked = canAccessCaptainArea() && calendarSelectedTeam !== '__all__';
+
         if (currentView === 'month') {
             const year = currentDate.getFullYear(); const month = currentDate.getMonth();
             label.textContent = `${monthNames[month]} ${year}`;
@@ -3197,7 +3627,12 @@
             const start = getMonday(new Date(year, month, 1));
             for (let i = 0; i < 42; i++) {
                 const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); const iso = formatDateISO(d);
-                const cell = document.createElement('div'); cell.className = 'day-cell' + (d.getMonth() !== month ? ' other-month' : '') + (iso === todayIso ? ' today' : '');
+                const isBlockedHighlight = shouldHighlightBlocked && getCaptainBlockedForDate(iso, calendarSelectedTeam).length > 0;
+                const cell = document.createElement('div');
+                cell.className = 'day-cell'
+                    + (d.getMonth() !== month ? ' other-month' : '')
+                    + (iso === todayIso ? ' today' : '')
+                    + (isBlockedHighlight ? ' captain-blocked-day' : '');
                 cell.innerHTML = `<div class="day-number">${d.getDate()}</div>`;
                 const dayEvents = getEventsForDate(iso);
                 if (dayEvents.length) {
@@ -3222,7 +3657,9 @@
             const list = document.createElement('div'); list.className = 'week-list';
             for (let i = 0; i < 7; i++) {
                 const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); const iso = formatDateISO(d);
-                const row = document.createElement('div'); row.className = 'week-row' + (iso === todayIso ? ' today' : '');
+                const isBlockedHighlight = shouldHighlightBlocked && getCaptainBlockedForDate(iso, calendarSelectedTeam).length > 0;
+                const row = document.createElement('div');
+                row.className = 'week-row' + (iso === todayIso ? ' today' : '') + (isBlockedHighlight ? ' captain-blocked-day' : '');
                 row.innerHTML = `<div class="week-day-label"><strong>${weekdayNames[d.getDay()]}</strong><span>${formatDateDE(iso)}</span></div>`;
                 const evWrap = document.createElement('div'); evWrap.className = 'week-row-events';
                 getEventsForDate(iso).forEach(ev => evWrap.appendChild(createEventTicket(ev)));
@@ -3231,12 +3668,26 @@
             container.appendChild(list);
         } else {
             const iso = formatDateISO(currentDate); label.textContent = `${weekdayNames[currentDate.getDay()]}, ${formatDateDE(iso)}`;
-            const view = document.createElement('div'); view.className = 'day-view';
+            const dayBlocked = canAccessCaptainArea() ? getCaptainBlockedForDate(iso, calendarSelectedTeam) : [];
+            const isBlockedHighlight = shouldHighlightBlocked && dayBlocked.length > 0;
+
+            const view = document.createElement('div');
+            view.className = 'day-view' + (isBlockedHighlight ? ' captain-blocked-day' : '');
             view.innerHTML = `<div class="day-view-header"><strong>${weekdayNames[currentDate.getDay()]}</strong> · ${formatDateDE(iso)}</div>`;
+
             const evWrap = document.createElement('div'); evWrap.className = 'day-view-events';
+            dayBlocked.forEach((b) => {
+                const banner = document.createElement('div');
+                banner.className = 'captain-block-banner';
+                const teamSuffix = calendarSelectedTeam === '__all__' && b.team ? ` (${b.team})` : '';
+                banner.textContent = `Sperrtermin: ${b.playerName}${teamSuffix}`;
+                evWrap.appendChild(banner);
+            });
+
             const dayEvs = getEventsForDate(iso);
-            if (!dayEvs.length) evWrap.innerHTML = '<p style="color:var(--text-muted);">Keine Termine an diesem Tag.</p>';
+            if (!dayEvs.length && !dayBlocked.length) evWrap.innerHTML = '<p style="color:var(--text-muted);">Keine Termine an diesem Tag.</p>';
             else dayEvs.forEach(ev => evWrap.appendChild(createEventTicket(ev)));
+
             view.appendChild(evWrap); view.onclick = () => openDayEventsModal(iso); container.appendChild(view);
         }
     }
@@ -3731,7 +4182,7 @@
         const requestedView = params.get('view');
         const requestedTab = params.get('tab');
         if (requestedTab === 'settings') switchTab('settings');
-        else if (requestedView === 'calendar' || requestedView === 'admin' || requestedView === 'club') switchTab(requestedView);
+        else if (requestedView === 'calendar' || requestedView === 'admin' || requestedView === 'club' || requestedView === 'captain') switchTab(requestedView);
         else switchTab('club');
 
         releaseAccessGate();
