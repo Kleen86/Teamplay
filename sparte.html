@@ -622,7 +622,7 @@
                     <h2>Links</h2>
                     <p class="club-page-sub">Nützliche Webseiten und Portale der Sparte (neueste zuerst).</p>
                 </div>
-                <button type="button" class="btn btn-link-create" id="openCreateLinkBtn">+ Links anlegen</button>
+                <button type="button" class="btn btn-link-create hidden" id="openCreateLinkBtn">+ Links anlegen</button>
             </div>
             <div class="links-list" id="linksListContainer"></div>
         </section>
@@ -1262,9 +1262,11 @@
         dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_admin:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_edit_links:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_captain:        { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
         dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
-        dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
+        dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
+        dept_view_links:     { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
     };
 
     function cloneDefaultRoleMatrix() {
@@ -1580,12 +1582,22 @@
         return hasMatrixPermission('dept_edit_admin', currentRole);
     }
 
+    function canViewLinks() {
+        return hasMatrixPermission('dept_view_links', currentRole) || hasMatrixPermission('dept_edit_links', currentRole);
+    }
+
+    function canEditLinks() {
+        return hasMatrixPermission('dept_edit_links', currentRole);
+    }
+
     function canAccessCaptainArea(role = currentRole) {
         return hasMatrixPermission('dept_captain', role);
     }
 
     function syncRoleUi() {
         const canCaptain = canAccessCaptainArea();
+        const linksAllowed = canViewLinks();
+        const linksEditAllowed = canEditLinks();
         document.getElementById('roleBadge').textContent = formatRoleLabel(currentRole);
         document.getElementById('newEventBtn').classList.toggle('hidden', !canEditEvents());
         dayModalNewEventBtn.classList.toggle('hidden', !canEditEvents());
@@ -1593,9 +1605,17 @@
         document.getElementById('openTeamModalBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
         document.getElementById('openMatchTimeModalBtn').classList.toggle('hidden', !canManageDepartmentPermissions());
 
+        const linksTabBtn = document.getElementById('clubTabLinks');
+        if (linksTabBtn) linksTabBtn.classList.toggle('hidden', !linksAllowed);
+        const createLinkBtn = document.getElementById('openCreateLinkBtn');
+        if (createLinkBtn) createLinkBtn.classList.toggle('hidden', !linksEditAllowed);
+
         if (calendarTeamFilterWrap) calendarTeamFilterWrap.classList.toggle('hidden', !canCaptain);
         renderCalendarTeamFilterState();
 
+        if (activeTab === 'club' && activeClubSubTab === 'links' && !linksAllowed) {
+            switchClubSubTab('training');
+        }
         if (activeTab === 'admin' && !canManageDepartmentPermissions()) {
             switchTab('club');
         }
@@ -1607,7 +1627,7 @@
         renderTeams();
         renderMatchTimesList();
         renderCaptainBlockedTable();
-        renderLinksTab();
+        if (linksAllowed) renderLinksTab();
         if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
     }
 
@@ -1966,7 +1986,7 @@
             onValue(linksRef, (snapshot) => {
                 const raw = snapshot.val() || {};
                 linksList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links') renderLinksTab();
+                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
             }),
             onValue(pollsRef, async (snapshot) => {
                 pollsList = Object.values(snapshot.val() || {});
@@ -1984,7 +2004,7 @@
             renderBannedUsers(bannedUsersMap);
         }
         if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-        if (activeTab === 'club' && activeClubSubTab === 'links') renderLinksTab();
+        if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
     }
 
     function updateHeaderTitle() {
@@ -2008,6 +2028,7 @@
     sidebarOverlay.addEventListener('click', () => toggleSidebar(false));
 
     function switchClubSubTab(subTab) {
+        if (subTab === 'links' && !canViewLinks()) subTab = 'training';
         activeClubSubTab = subTab;
         document.querySelectorAll('[data-club-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.clubTab === subTab));
         clubTrainingPanel.classList.toggle('hidden', subTab !== 'training');
@@ -2109,6 +2130,7 @@
     }
 
     document.getElementById('openCreateLinkBtn').addEventListener('click', () => {
+        if (!canEditLinks()) return;
         setFeedback('linkFeedback', '');
         linkCreateForm.reset();
         linkCreateModal.classList.add('open');
@@ -2118,7 +2140,7 @@
 
     linkCreateForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!currentUser || !clubId || !linksRef) return;
+        if (!currentUser || !clubId || !linksRef || !canEditLinks()) return;
         const description = linkDescriptionInput.value.trim();
         const url = normalizeWebUrl(linkUrlInput.value);
         if (!description) {
@@ -2158,6 +2180,11 @@
         if (!container) return;
         container.innerHTML = '';
 
+        if (!canViewLinks()) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Keine Berechtigung zum Anzeigen von Links.</p></div>';
+            return;
+        }
+
         const sorted = linksList
             .slice()
             .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
@@ -2166,6 +2193,8 @@
             container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Links angelegt.</p></div>';
             return;
         }
+
+        const canDelete = canEditLinks();
 
         sorted.forEach((item) => {
             const safeUrl = normalizeWebUrl(item.url);
@@ -2185,7 +2214,7 @@
             main.appendChild(linkEl);
             card.appendChild(main);
 
-            if (canEditClub() || canManageDepartmentPermissions() || item.createdBy === currentUser?.uid) {
+            if (canDelete) {
                 const actions = document.createElement('div');
                 actions.className = 'link-card-actions';
                 const delBtn = document.createElement('button');
@@ -4379,7 +4408,7 @@
                 renderBannedUsers(bannedUsersMap);
             }
             if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-            if (activeTab === 'club' && activeClubSubTab === 'links') renderLinksTab();
+            if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
             if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
             if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
         });
