@@ -259,8 +259,8 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.65rem 0.85rem;
+            gap: 0.5rem;
+            padding: 0.65rem 0.75rem;
             border-radius: 10px;
             border: 1px solid var(--crest-border, #c6d8ec);
             background: var(--crest-soft, #eef4fa);
@@ -269,14 +269,36 @@
             display: flex;
             flex-direction: column;
             gap: 0.15rem;
+            min-width: 0;
+            flex: 1 1 auto;
         }
         .match-time-day {
             font-weight: 700;
             color: var(--text-main, #0f172a);
+            overflow-wrap: anywhere;
         }
         .match-time-meta {
             font-size: 0.84rem;
             color: var(--text-muted, #64748b);
+            overflow-wrap: anywhere;
+        }
+        .match-time-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            flex-shrink: 0;
+        }
+        .match-time-icon-btn {
+            width: 32px;
+            height: 32px;
+            padding: 0 !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            line-height: 1;
+            border-radius: 7px !important;
+            flex-shrink: 0;
         }
 
         /* Seitenumbruch ohne leere Zwischenseiten im PDF-Monatsreport */
@@ -1736,7 +1758,7 @@
             const dayName = weekdayNames[wd] || `Tag ${wd}`;
             const trainingInfo = entry.trainingStartTime
                 ? `Basis: ${dayName} ${entry.trainingStartTime}${entry.trainingEndTime ? `–${entry.trainingEndTime}` : ''} Uhr${entry.hall ? ` · ${entry.hall}` : ''}`
-                : (entry.hall ? `Halle: ${entry.hall}` : 'Sparenbezogene Wettkampfzeit');
+                : (entry.hall ? `Halle: ${entry.hall}` : 'Spartenbezogene Wettkampfzeit');
 
             const li = document.createElement('li');
             li.className = 'match-time-row';
@@ -1749,19 +1771,22 @@
 
             if (canManageDepartmentPermissions()) {
                 const actions = document.createElement('div');
-                actions.style.display = 'flex';
-                actions.style.gap = '0.4rem';
+                actions.className = 'match-time-actions';
 
                 const editBtn = document.createElement('button');
                 editBtn.type = 'button';
-                editBtn.className = 'btn';
-                editBtn.textContent = 'Bearbeiten';
+                editBtn.className = 'btn match-time-icon-btn';
+                editBtn.textContent = '✎';
+                editBtn.title = 'Bearbeiten';
+                editBtn.setAttribute('aria-label', `Spielzeit für ${dayName} bearbeiten`);
                 editBtn.onclick = () => openMatchTimeModal(wd);
 
                 const delBtn = document.createElement('button');
                 delBtn.type = 'button';
-                delBtn.className = 'btn btn-danger';
-                delBtn.textContent = 'Löschen';
+                delBtn.className = 'btn btn-danger match-time-icon-btn';
+                delBtn.textContent = '✕';
+                delBtn.title = 'Löschen';
+                delBtn.setAttribute('aria-label', `Spielzeit für ${dayName} löschen`);
                 delBtn.onclick = async () => {
                     if (!matchTimesRef || !confirm(`Spielzeit für ${dayName} wirklich löschen?`)) return;
                     await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${wd}`));
