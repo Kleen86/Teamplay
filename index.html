@@ -310,7 +310,6 @@
                 <label for="regScope">Bereich / Sparte</label>
                 <select id="regScope" required>
                     <option value="verwaltung">Verwaltung (Verein / Vorstand)</option>
-                    <option value="sparte">Sparte (Sportbetrieb &amp; Teams)</option>
                 </select>
                 <span class="hint" id="regScopeHint">Wähle zuerst einen Verein, um alle angelegten Sparten zu laden. Deine Anfrage landet auf der passenden Freigabeliste.</span>
             </div>
@@ -598,7 +597,7 @@
         return String(value || '').replace(/^dept:/, '').trim();
     }
 
-    function normalizeScope(value, fallback = 'sparte') {
+    function normalizeScope(value, fallback = 'verwaltung') {
         const raw = String(value || '').trim();
         if (isDepartmentValue(raw)) {
             return `dept:${extractDepartmentId(raw)}`;
@@ -661,11 +660,12 @@
         regScope.appendChild(verwaltungOpt);
 
         if (isNewClub) {
-            const sparteOpt = document.createElement('option');
-            sparteOpt.value = 'sparte';
-            sparteOpt.textContent = 'Sparte (Sportbetrieb & Teams)';
-            regScope.appendChild(sparteOpt);
-        } else if (departments.length) {
+            regScope.value = 'verwaltung';
+            regScopeHint.textContent = 'Für einen neuen Verein steht nur die Verwaltung zur Verfügung.';
+            return;
+        }
+
+        if (departments.length) {
             const group = document.createElement('optgroup');
             group.label = 'Sparten des Vereins';
             departments.forEach((dept) => {
@@ -678,24 +678,20 @@
         } else {
             const fallbackOpt = document.createElement('option');
             fallbackOpt.value = 'dept:sparte';
-            fallbackOpt.textContent = 'Sparte (Allgemein)';
+            fallbackOpt.textContent = 'Sparte (Standardsparte)';
             regScope.appendChild(fallbackOpt);
         }
 
         const exists = Array.from(regScope.options).some(o => o.value === prevValue);
         if (exists) {
             regScope.value = prevValue;
-        } else if (isNewClub) {
-            regScope.value = 'verwaltung';
         } else if (departments.length) {
             regScope.value = `dept:${departments[0].id}`;
         } else {
             regScope.value = 'dept:sparte';
         }
 
-        regScopeHint.textContent = isNewClub
-            ? 'Für einen neuen Verein wird standardmäßig die Verwaltung beantragt.'
-            : 'Wähle Verwaltung oder eine angelegte Sparte. Deine Anfrage landet auf der passenden Freigabeliste.';
+        regScopeHint.textContent = 'Wähle Verwaltung oder eine angelegte Sparte. Deine Anfrage landet auf der passenden Freigabeliste.';
     }
 
     async function loadDepartmentsForClub(clubId) {
@@ -706,29 +702,30 @@
             return;
         }
 
-        const cachedRaw = clubsRaw?.[clubId]?.departments;
-        if (cachedRaw && typeof cachedRaw === 'object') {
-            currentClubDepartments = normalizeDepartmentsMap(cachedRaw);
-            populateScopeDropdown(currentClubDepartments);
-        }
+        const dirDepts = normalizeDepartmentsMap(directoryRaw?.[clubId]?.departments);
+        const cachedDepts = normalizeDepartmentsMap(clubsRaw?.[clubId]?.departments);
+        const initialList = dirDepts.length ? dirDepts : cachedDepts;
+
+        currentClubDepartments = initialList;
+        populateScopeDropdown(initialList);
 
         try {
             const snap = await get(ref(db, `clubs/${clubId}/departments`));
             if (seq !== departmentLoadSeq) return;
-            const list = normalizeDepartmentsMap(snap.exists() ? snap.val() : null);
-            currentClubDepartments = list;
-            populateScopeDropdown(list);
-        } catch (_) {
-            if (seq !== departmentLoadSeq) return;
-            if (!currentClubDepartments.length) {
-                populateScopeDropdown([]);
+            if (snap.exists()) {
+                const list = normalizeDepartmentsMap(snap.val());
+                currentClubDepartments = list;
+                populateScopeDropdown(list);
             }
+        } catch (_) {
+            // Für nicht eingeloggte Nutzer ist clubs/{clubId}/departments ggf. geschützt;
+            // dann greift directoryRaw[clubId].departments oder der Fallback.
         }
     }
 
     function normalizeScopeRoleMap(rawMap, fallbackScope, fallbackRole) {
         const baseRole = normalizeRole(fallbackRole, DEFAULT_MEMBER_ROLE);
-        const activeScope = normalizeScope(fallbackScope, 'sparte');
+        const activeScope = normalizeScope(fallbackScope, 'verwaltung');
         const out = {
             sparte: DEFAULT_MEMBER_ROLE,
             verwaltung: DEFAULT_MEMBER_ROLE,
@@ -742,7 +739,7 @@
                 if (k.startsWith('dept:')) out[k] = normalizeRole(v, DEFAULT_MEMBER_ROLE);
             });
         }
-        const bucketKey = isDepartmentValue(activeScope) ? activeScope : (SUB_SCOPES.includes(activeScope) ? activeScope : 'sparte');
+        const bucketKey = isDepartmentValue(activeScope) ? activeScope : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
         if (!rawMap?.[bucketKey]) {
             out[bucketKey] = baseRole;
         }
@@ -751,7 +748,7 @@
 
     function normalizeScopeStatusMap(rawMap, fallbackScope, fallbackStatus) {
         const baseStatus = fallbackStatus || 'pending';
-        const activeScope = normalizeScope(fallbackScope, 'sparte');
+        const activeScope = normalizeScope(fallbackScope, 'verwaltung');
         const out = {
             sparte: 'pending',
             verwaltung: 'pending',
@@ -765,7 +762,7 @@
                 if (k.startsWith('dept:')) out[k] = String(v);
             });
         }
-        const bucketKey = isDepartmentValue(activeScope) ? activeScope : (SUB_SCOPES.includes(activeScope) ? activeScope : 'sparte');
+        const bucketKey = isDepartmentValue(activeScope) ? activeScope : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
         if (!rawMap?.[bucketKey]) {
             out[bucketKey] = baseStatus;
         }
@@ -773,7 +770,7 @@
     }
 
     function resolveRoleForScope(record, membershipRecord, userRecord, scope) {
-        const normScope = normalizeScope(scope, 'sparte');
+        const normScope = normalizeScope(scope, 'verwaltung');
         return normalizeRole(
             record?.scopes?.[normScope]?.role ||
             record?.roles?.[normScope] ||
@@ -789,7 +786,7 @@
     }
 
     function resolveStatusForScope(record, membershipRecord, scope) {
-        const normScope = normalizeScope(scope, 'sparte');
+        const normScope = normalizeScope(scope, 'verwaltung');
         return (
             record?.scopes?.[normScope]?.status ||
             record?.statuses?.[normScope] ||
@@ -809,7 +806,7 @@
         source,
         existingRecord = null
     }) {
-        const normScope = normalizeScope(scope, 'sparte');
+        const normScope = normalizeScope(scope, 'verwaltung');
         const normRole = normalizeRole(role, DEFAULT_MEMBER_ROLE);
         const normStatus = status || 'pending';
         const nowIso = timestamp || new Date().toISOString();
@@ -1098,9 +1095,10 @@
                 regExistingClub.value = '';
                 currentClubDepartments = [];
                 populateScopeDropdown([]);
-            } else if (clubsRaw?.[prevSelected]?.departments) {
-                currentClubDepartments = normalizeDepartmentsMap(clubsRaw[prevSelected].departments);
-                populateScopeDropdown(currentClubDepartments);
+            } else {
+                const depts = normalizeDepartmentsMap(clubsRaw?.[prevSelected]?.departments || directoryRaw?.[prevSelected]?.departments);
+                currentClubDepartments = depts;
+                populateScopeDropdown(depts);
             }
         } else if (regExistingClubSearch.value.trim()) {
             const typed = regExistingClubSearch.value.trim().toLowerCase();
@@ -1585,10 +1583,10 @@
             memberData?.scope ||
             permData?.scope ||
             uData.scope,
-            'sparte'
+            'verwaltung'
         );
 
-        const activeScope = requestedScope || 'sparte';
+        const activeScope = requestedScope || 'verwaltung';
         let activeRole = resolveRoleForScope(memberData || permData, membershipData, uData, activeScope);
 
         if (!permData && !memberData) {
@@ -1733,7 +1731,7 @@
             const email = document.getElementById('regEmail').value.trim();
             const password = document.getElementById('regPassword').value;
             const isNewClub = regClubMode.value === '__new__';
-            const selectedScope = normalizeScope(regScope.value, isNewClub ? 'verwaltung' : 'dept:sparte');
+            const selectedScope = isNewClub ? 'verwaltung' : normalizeScope(regScope.value, 'dept:sparte');
             const selectedDeptId = isDepartmentValue(selectedScope) ? extractDepartmentId(selectedScope) : '';
 
             let targetClubId = '';
