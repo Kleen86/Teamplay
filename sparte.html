@@ -69,12 +69,35 @@
             border-color: var(--crest-dark, #08437d);
         }
 
-        /* Kompaktes Dropdown neben Export im Kalender */
+        /* Kompaktes Dropdown neben Export im Kalender + Hover-Hinweis */
         .calendar-team-filter-wrap {
+            position: relative;
             display: inline-flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 0.25rem;
+            align-items: center;
+        }
+        .calendar-team-filter-wrap::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            left: 50%;
+            top: calc(100% + 6px);
+            transform: translateX(-50%) translateY(-2px);
+            padding: 0.28rem 0.55rem;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 50;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+            transition: opacity 0.14s ease, transform 0.14s ease;
+        }
+        .calendar-team-filter-wrap:hover::after,
+        .calendar-team-filter-wrap:focus-within::after {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
         }
         .calendar-team-filter {
             padding: 0.42rem 0.65rem;
@@ -93,27 +116,6 @@
             background: var(--captain-block-bg, #fef9c3);
             border-color: var(--captain-block-border, #eab308);
             color: var(--captain-block-text, #854d0e);
-        }
-        .calendar-team-blocked-list {
-            display: flex;
-            flex-direction: column;
-            gap: 0.15rem;
-            padding: 0.35rem 0.55rem;
-            border-radius: 8px;
-            background: var(--captain-block-bg, #fef9c3);
-            border: 1px solid var(--captain-block-border, #eab308);
-            color: var(--captain-block-text, #854d0e);
-            font-size: 0.78rem;
-            line-height: 1.3;
-            max-width: 340px;
-        }
-        .calendar-team-blocked-title {
-            font-weight: 700;
-        }
-        .calendar-team-blocked-item {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
 
         /* Sehr helle, transparente Terminfarben */
@@ -574,11 +576,10 @@
             <div class="toolbar-group">
                 <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
                 <button type="button" class="btn btn-primary" id="exportBtn">Export</button>
-                <div class="calendar-team-filter-wrap" id="calendarTeamFilterWrap">
-                    <select id="calendarTeamFilter" class="calendar-team-filter" title="Mannschaft für Sperrtermine wählen">
+                <div class="calendar-team-filter-wrap" id="calendarTeamFilterWrap" data-tooltip="Sperrtermine in gelb">
+                    <select id="calendarTeamFilter" class="calendar-team-filter" title="Sperrtermine in gelb" aria-label="Mannschaft für Sperrtermine wählen (Sperrtermine in gelb)">
                         <option value="__all__">Alle</option>
                     </select>
-                    <div class="calendar-team-blocked-list hidden" id="calendarTeamBlockedList"></div>
                 </div>
             </div>
             <div class="toolbar-group">
@@ -1291,7 +1292,6 @@
 
     const calendarTeamFilterWrap = document.getElementById('calendarTeamFilterWrap');
     const calendarTeamFilter = document.getElementById('calendarTeamFilter');
-    const calendarTeamBlockedList = document.getElementById('calendarTeamBlockedList');
 
     const captainBlockModal = document.getElementById('captainBlockModal');
     const captainBlockForm = document.getElementById('captainBlockForm');
@@ -1987,42 +1987,13 @@
     }
 
     function renderCalendarTeamFilterState() {
-        if (!calendarTeamFilter || !calendarTeamBlockedList) return;
+        if (!calendarTeamFilter) return;
         const isFiltered = canAccessCaptainArea() && calendarSelectedTeam && calendarSelectedTeam !== '__all__';
         calendarTeamFilter.classList.toggle('is-filtered', Boolean(isFiltered));
-
-        if (!isFiltered) {
-            calendarTeamBlockedList.classList.add('hidden');
-            calendarTeamBlockedList.innerHTML = '';
-            return;
+        calendarTeamFilter.title = 'Sperrtermine in gelb';
+        if (calendarTeamFilterWrap) {
+            calendarTeamFilterWrap.setAttribute('data-tooltip', 'Sperrtermine in gelb');
         }
-
-        const teamEntries = captainBlockedDates
-            .filter(entry => entry?.team === calendarSelectedTeam)
-            .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '') || (a.playerName || '').localeCompare(b.playerName || ''));
-
-        calendarTeamBlockedList.classList.remove('hidden');
-        if (!teamEntries.length) {
-            calendarTeamBlockedList.innerHTML = `
-                <div class="calendar-team-blocked-title">Sperrtermine (${escapeHtml(calendarSelectedTeam)})</div>
-                <div class="calendar-team-blocked-item">Keine Sperrtermine eingetragen.</div>
-            `;
-            return;
-        }
-
-        const itemsHtml = teamEntries
-            .slice(0, 6)
-            .map(entry => `<div class="calendar-team-blocked-item">${escapeHtml(entry.playerName)}: ${escapeHtml(formatBlockedRange(entry))}</div>`)
-            .join('');
-        const moreHtml = teamEntries.length > 6
-            ? `<div class="calendar-team-blocked-item">+ ${teamEntries.length - 6} weitere</div>`
-            : '';
-
-        calendarTeamBlockedList.innerHTML = `
-            <div class="calendar-team-blocked-title">Sperrtermine (${escapeHtml(calendarSelectedTeam)})</div>
-            ${itemsHtml}
-            ${moreHtml}
-        `;
     }
 
     function syncCalendarTeamFilter() {
