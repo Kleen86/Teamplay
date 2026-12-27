@@ -865,6 +865,7 @@
             items: [
                 { key: "dept_edit_club", label: "Mein Verein" },
                 { key: "dept_edit_calendar", label: "Termine" },
+                { key: "dept_edit_captain", label: "Kapitän" },
                 { key: "dept_edit_admin", label: "Administration" }
             ]
         },
@@ -883,6 +884,7 @@
         ledger:              { admin: true, vorstand: true, kassenwart: true,  spartenleiter: false, captain: false, reader: false },
         dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
+        dept_edit_captain:   { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
         dept_edit_admin:     { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_view_club:      { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  },
         dept_view_calendar:  { admin: true, vorstand: true, kassenwart: true,  spartenleiter: true,  captain: true,  reader: true  }
@@ -3015,9 +3017,10 @@
             const canViewCal = hasMatrixPermission("dept_view_calendar", deptRole);
             const canSeeCal = canEditCal || canViewCal;
 
+            const canSeeCaptain = hasMatrixPermission("dept_edit_captain", deptRole);
             const canSeeAdmin = hasMatrixPermission("dept_edit_admin", deptRole);
 
-            if (!canSeeClub && !canSeeCal && !canSeeAdmin) {
+            if (!canSeeClub && !canSeeCal && !canSeeCaptain && !canSeeAdmin) {
                 return;
             }
 
@@ -3065,6 +3068,15 @@
                 bCal.textContent = "Termine";
                 bCal.onclick = () => goDept("calendar", canEditCal ? "edit" : "read");
                 items.appendChild(bCal);
+            }
+
+            if (canSeeCaptain) {
+                const bCap = document.createElement("button");
+                bCap.type = "button";
+                bCap.className = "nav-item";
+                bCap.textContent = "Kapitän";
+                bCap.onclick = () => goDept("captain", "edit");
+                items.appendChild(bCap);
             }
 
             if (canSeeAdmin) {
