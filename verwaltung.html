@@ -997,15 +997,25 @@
         return normalizeRole(member?.role || "reader");
     }
 
+    function isDepartmentAssignedToUser(uid, deptId, member) {
+        if (!uid || !deptId || deptId === VIRTUAL_ADMIN_DEPT_ID) return false;
+        if (rawDepartmentsMap?.[deptId]?.members?.[uid]) return true;
+        const assignedIds = getValidAssignedDepartmentIds(member);
+        if (assignedIds.includes(deptId)) return true;
+        if (member?.departmentRoles?.[deptId]) return true;
+        return false;
+    }
+
     function getDepartmentRole(uid, deptId, member) {
         const deptMemberRole = rawDepartmentsMap?.[deptId]?.members?.[uid]?.role;
         if (deptMemberRole) return normalizeRole(deptMemberRole);
         const mappedRole = member?.departmentRoles?.[deptId];
         if (mappedRole) return normalizeRole(mappedRole);
-        return getClubRole(member);
+        return null;
     }
 
     function hasMatrixPermission(permissionKey, role) {
+        if (!role) return false;
         const normalized = normalizeRole(role);
         if (typeof roleMatrixState?.[permissionKey]?.[normalized] === "boolean") {
             return roleMatrixState[permissionKey][normalized];
@@ -2381,7 +2391,7 @@
         const email = member?.email || uid;
         const currentAssigned = new Set(getValidAssignedDepartmentIds(member));
         const previousAssigned = currentAssigned.has(deptId);
-        const previousRole = previousAssigned ? getDepartmentRole(uid, deptId, member) : "__NONE__";
+        const previousRole = previousAssigned ? (getDepartmentRole(uid, deptId, member) || "__NONE__") : "__NONE__";
 
         if (selectEl) selectEl.disabled = true;
 
@@ -2968,14 +2978,25 @@
     function renderSidebarDepartments() {
         const wrap = document.getElementById("sidebarDepartmentsContainer");
         wrap.innerHTML = "";
-        const selfMember = membersMap?.[currentUser?.uid] || {};
+        const uid = currentUser?.uid;
+        if (!uid) return;
+        const selfMember = membersMap?.[uid] || {};
 
         departments.forEach(dept => {
+            /* Sparte nicht anzeigen, wenn sie dem Nutzer nicht zugewiesen ist */
+            if (!isDepartmentAssignedToUser(uid, dept.id, selfMember)) {
+                return;
+            }
+
             if (!knownDeptIds.has(dept.id)) {
                 knownDeptIds.add(dept.id);
                 collapsedDepts.add(dept.id);
             }
-            const deptRole = currentUser ? getDepartmentRole(currentUser.uid, dept.id, selfMember) : currentRole;
+
+            const deptRole = getDepartmentRole(uid, dept.id, selfMember);
+            if (!deptRole) {
+                return;
+            }
 
             const canEditClub = hasMatrixPermission("dept_edit_club", deptRole);
             const canViewClub = hasMatrixPermission("dept_view_club", deptRole);
