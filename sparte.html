@@ -69,6 +69,73 @@
             border-color: var(--crest-dark, #08437d);
         }
 
+        /* Button "Links anlegen" mit Farbverlauf Dunkelblau -> Hellblau */
+        .btn-link-create {
+            background: linear-gradient(135deg, #072f5f 0%, #1266b8 55%, #5aa9f5 100%);
+            color: #ffffff;
+            border: 1px solid #0b4a86;
+            box-shadow: 0 2px 8px rgba(7, 47, 95, 0.22);
+        }
+        .btn-link-create:hover {
+            background: linear-gradient(135deg, #06254b 0%, #0e579f 55%, #469be8 100%);
+            color: #ffffff;
+        }
+
+        /* Links-Liste unter "Links anlegen" */
+        .links-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+        .link-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.85rem;
+            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+        .link-card-main {
+            display: flex;
+            flex-direction: column;
+            gap: 0.22rem;
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .link-card-desc {
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+            overflow-wrap: anywhere;
+        }
+        .link-card-url {
+            font-size: 0.88rem;
+            color: var(--crest-dark, #08437d);
+            text-decoration: underline;
+            overflow-wrap: anywhere;
+        }
+        .link-card-meta {
+            font-size: 0.78rem;
+            color: var(--text-muted, #64748b);
+        }
+        .link-card-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-shrink: 0;
+        }
+        @media (max-width: 640px) {
+            .link-card {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .link-card-actions {
+                justify-content: flex-end;
+            }
+        }
+
         /* Kompaktes Dropdown neben Export im Kalender + Hover-Hinweis */
         .calendar-team-filter-wrap {
             position: relative;
@@ -498,6 +565,7 @@
             <button type="button" class="mgmt-tab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
             <button type="button" class="mgmt-tab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
             <button type="button" class="mgmt-tab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
+            <button type="button" class="mgmt-tab-btn" data-club-tab="links" id="clubTabLinks">Links</button>
         </div>
     </nav>
 
@@ -549,6 +617,17 @@
                     <div class="download-list" id="downloadsListContainer"></div>
                 </div>
             </div>
+        </section>
+
+        <section id="clubLinksPanel" class="hidden">
+            <div class="club-page-header">
+                <div>
+                    <h2>Links</h2>
+                    <p class="club-page-sub">Nützliche Webseiten und Portale der Sparte (neueste zuerst).</p>
+                </div>
+                <button type="button" class="btn btn-link-create" id="openCreateLinkBtn">+ Links anlegen</button>
+            </div>
+            <div class="links-list" id="linksListContainer"></div>
         </section>
     </main>
 </div>
@@ -745,7 +824,7 @@
                         <div class="club-page-header" style="margin-bottom:0.4rem;">
                             <div>
                                 <h2>Spielzeiten</h2>
-                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie auf Basis der Trainingszeiten dieser Sparte.</p>
+                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie (absteigend sortiert nach Wochentag und Uhrzeit).</p>
                             </div>
                             <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
                         </div>
@@ -824,6 +903,29 @@
 </div>
 
 <!-- Modals -->
+<div class="modal-overlay" id="linkCreateModal">
+    <div class="modal">
+        <h2>Link anlegen</h2>
+        <form id="linkCreateForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="linkDescriptionInput">Beschreibung</label>
+                    <input type="text" id="linkDescriptionInput" placeholder="z. B. Spielbetrieb Portal" required>
+                </div>
+                <div class="form-group">
+                    <label for="linkUrlInput">Web-URL</label>
+                    <input type="text" id="linkUrlInput" placeholder="https://beispiel.de" required>
+                </div>
+            </div>
+            <div class="profile-feedback" id="linkFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeLinkCreateModal">Abbrechen</button>
+                <button type="submit" class="btn btn-link-create" id="saveLinkBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal-overlay" id="captainBlockModal">
     <div class="modal">
         <h2>Sperrtermin anlegen</h2>
@@ -1216,16 +1318,17 @@
     let deptBannedUsersMap = {};
     let downloadsList = [];
     let clubDocumentsList = [];
+    let linksList = [];
     let pollsList = [];
     let pollOptionCount = POLL_DEFAULT_OPTIONS;
-    let teams = []; // [{ name: '1. Herren', category: 'Erwachsene' }]
-    let teamCategoriesOrder = []; // ['Erwachsene', 'Jugend']
+    let teams = [];
+    let teamCategoriesOrder = [];
     let halls = [];
     let trainingSchedules = [];
     let matchTimesList = [];
     let trainingSessions = [];
     let events = [];
-    let captainBlockedDates = []; // [{ id, team, playerName, startDate, endDate, createdAt, createdBy }]
+    let captainBlockedDates = [];
     let calendarSelectedTeam = '__all__';
     let currentView = 'week';
     let activeTab = 'club';
@@ -1256,6 +1359,7 @@
     let logoRef = null;
     let themeRef = null;
     let downloadsRef = null;
+    let linksRef = null;
     let pollsRef = null;
     let matchTimesRef = null;
     let joinRequestsRef = null;
@@ -1283,6 +1387,12 @@
     const clubPollsPanel = document.getElementById('clubPollsPanel');
     const clubBirthdaysPanel = document.getElementById('clubBirthdaysPanel');
     const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
+    const clubLinksPanel = document.getElementById('clubLinksPanel');
+
+    const linkCreateModal = document.getElementById('linkCreateModal');
+    const linkCreateForm = document.getElementById('linkCreateForm');
+    const linkDescriptionInput = document.getElementById('linkDescriptionInput');
+    const linkUrlInput = document.getElementById('linkUrlInput');
 
     const captainBlockedPanel = document.getElementById('captainBlockedPanel');
 
@@ -1500,6 +1610,7 @@
         renderTeams();
         renderMatchTimesList();
         renderCaptainBlockedTable();
+        renderLinksTab();
         if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
     }
 
@@ -1610,6 +1721,7 @@
             if (activeClubSubTab === 'polls') return 'Umfragen';
             if (activeClubSubTab === 'birthdays') return 'Geburtstage';
             if (activeClubSubTab === 'downloads') return 'Downloads';
+            if (activeClubSubTab === 'links') return 'Links';
             return 'Training';
         }
         if (activeTab === 'calendar') {
@@ -1802,6 +1914,7 @@
         eventsRef = deptRefs.eventsRef;
         captainBlockedRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates`);
         downloadsRef = deptRefs.downloadsRef;
+        linksRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/links`);
         pollsRef = deptRefs.pollsRef;
         matchTimesRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes`);
 
@@ -1853,6 +1966,11 @@
                 await cleanupExpiredDownloads();
                 if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
             }),
+            onValue(linksRef, (snapshot) => {
+                const raw = snapshot.val() || {};
+                linksList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links') renderLinksTab();
+            }),
             onValue(pollsRef, async (snapshot) => {
                 pollsList = Object.values(snapshot.val() || {});
                 await cleanupExpiredPolls();
@@ -1869,6 +1987,7 @@
             renderBannedUsers(bannedUsersMap);
         }
         if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+        if (activeTab === 'club' && activeClubSubTab === 'links') renderLinksTab();
     }
 
     function updateHeaderTitle() {
@@ -1898,11 +2017,13 @@
         clubPollsPanel.classList.toggle('hidden', subTab !== 'polls');
         clubBirthdaysPanel.classList.toggle('hidden', subTab !== 'birthdays');
         clubDownloadsPanel.classList.toggle('hidden', subTab !== 'downloads');
+        clubLinksPanel.classList.toggle('hidden', subTab !== 'links');
         updateHeaderTitle();
         if (subTab === 'training') renderClubView();
         else if (subTab === 'polls') renderPollsTab();
         else if (subTab === 'birthdays') renderBirthdaysTab();
         else if (subTab === 'downloads') renderDownloadsTab();
+        else if (subTab === 'links') renderLinksTab();
     }
     document.querySelectorAll('[data-club-tab]').forEach(btn => btn.addEventListener('click', () => switchClubSubTab(btn.dataset.clubTab)));
 
@@ -1973,6 +2094,129 @@
         await signOut(auth);
         window.location.href = 'index.html';
     });
+
+    /* --- Mein Verein: Links --- */
+    function normalizeWebUrl(rawUrl) {
+        const trimmed = String(rawUrl || '').trim();
+        if (!trimmed) return '';
+        const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+        try {
+            const parsed = new URL(withProtocol);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                return parsed.toString();
+            }
+            return '';
+        } catch (_) {
+            return '';
+        }
+    }
+
+    document.getElementById('openCreateLinkBtn').addEventListener('click', () => {
+        setFeedback('linkFeedback', '');
+        linkCreateForm.reset();
+        linkCreateModal.classList.add('open');
+        linkDescriptionInput.focus();
+    });
+    document.getElementById('closeLinkCreateModal').addEventListener('click', () => linkCreateModal.classList.remove('open'));
+
+    linkCreateForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser || !clubId || !linksRef) return;
+        const description = linkDescriptionInput.value.trim();
+        const url = normalizeWebUrl(linkUrlInput.value);
+        if (!description) {
+            setFeedback('linkFeedback', 'Bitte eine Beschreibung eingeben.', true);
+            return;
+        }
+        if (!url) {
+            setFeedback('linkFeedback', 'Bitte eine gültige Web-URL eingeben.', true);
+            return;
+        }
+
+        const btn = document.getElementById('saveLinkBtn');
+        btn.disabled = true;
+        setFeedback('linkFeedback', 'Wird gespeichert…');
+        try {
+            const id = 'lnk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/links/${id}`), {
+                id,
+                description,
+                url,
+                createdAt: Date.now(),
+                createdBy: currentUser.uid,
+                createdByName: getCurrentUserDisplayName()
+            });
+            linkCreateModal.classList.remove('open');
+            linkCreateForm.reset();
+        } catch (err) {
+            console.error(err);
+            setFeedback('linkFeedback', 'Link konnte nicht gespeichert werden.', true);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    function renderLinksTab() {
+        const container = document.getElementById('linksListContainer');
+        if (!container) return;
+        container.innerHTML = '';
+
+        const sorted = linksList
+            .slice()
+            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+        if (!sorted.length) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Links angelegt.</p></div>';
+            return;
+        }
+
+        sorted.forEach((item) => {
+            const safeUrl = normalizeWebUrl(item.url);
+            const card = document.createElement('div');
+            card.className = 'link-card';
+
+            const main = document.createElement('div');
+            main.className = 'link-card-main';
+
+            const descEl = document.createElement('div');
+            descEl.className = 'link-card-desc';
+            descEl.textContent = item.description || item.url || 'Link';
+
+            const linkEl = document.createElement('a');
+            linkEl.className = 'link-card-url';
+            linkEl.href = safeUrl || '#';
+            linkEl.target = '_blank';
+            linkEl.rel = 'noopener noreferrer';
+            linkEl.textContent = safeUrl || item.url || '';
+
+            const dateLabel = item.createdAt
+                ? new Date(Number(item.createdAt)).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+                : '';
+            const metaEl = document.createElement('div');
+            metaEl.className = 'link-card-meta';
+            metaEl.textContent = `Angelegt: ${dateLabel || '–'}${item.createdByName ? ` · ${item.createdByName}` : ''}`;
+
+            main.append(descEl, linkEl, metaEl);
+            card.appendChild(main);
+
+            if (canEditClub() || canManageDepartmentPermissions() || item.createdBy === currentUser?.uid) {
+                const actions = document.createElement('div');
+                actions.className = 'link-card-actions';
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger';
+                delBtn.textContent = 'Löschen';
+                delBtn.onclick = async () => {
+                    if (!confirm(`Link „${item.description || item.url}“ wirklich löschen?`)) return;
+                    await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/links/${item.id}`));
+                };
+                actions.appendChild(delBtn);
+                card.appendChild(actions);
+            }
+
+            container.appendChild(card);
+        });
+    }
 
     /* --- Kapitän: Sperrtermine --- */
     function getCaptainBlockedForDate(isoDate, teamFilter = '__all__') {
@@ -2573,7 +2817,7 @@
     function populateMatchTrainingSelect(selectedWeekday = null, selectedCategory = null) {
         const deptSchedules = getDepartmentSchedules()
             .slice()
-            .sort((a, b) => (Number(a.weekday) - Number(b.weekday)) || String(a.startTime || '').localeCompare(String(b.startTime || '')));
+            .sort((a, b) => (Number(b.weekday) - Number(a.weekday)) || String(b.startTime || '').localeCompare(String(a.startTime || '')));
 
         matchTrainingSelect.innerHTML = '';
         if (!deptSchedules.length) {
@@ -2621,7 +2865,11 @@
 
         const entries = matchTimesList
             .slice()
-            .sort((a, b) => (Number(a.weekday) - Number(b.weekday)) || String(a.category || '').localeCompare(String(b.category || '')));
+            .sort((a, b) =>
+                (Number(b.weekday) - Number(a.weekday))
+                || String(b.startTime || '').localeCompare(String(a.startTime || ''))
+                || String(a.category || '').localeCompare(String(b.category || ''))
+            );
 
         if (!entries.length) {
             list.innerHTML = '<li style="color:var(--text-muted); font-size:0.9rem;">Noch keine Heimspiel-Startzeiten hinterlegt. Beim Anlegen neuer Termine wird standardmäßig 19:30 Uhr verwendet.</li>';
@@ -4143,6 +4391,7 @@
                 renderBannedUsers(bannedUsersMap);
             }
             if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+            if (activeTab === 'club' && activeClubSubTab === 'links') renderLinksTab();
             if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
             if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
         });
