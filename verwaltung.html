@@ -951,6 +951,20 @@
     const docPreviewBody = document.getElementById("docPreviewBody");
     const previewDownloadBtn = document.getElementById("previewDownloadBtn");
 
+    /**
+     * Erzeugt den öffentlichen Spiegel-Eintrag für clubDirectory/{clubId}/departments/{deptId}.
+     * Bewusst OHNE members, damit die .validate-Regel greift.
+     */
+    function buildDepartmentDirectoryEntry(deptId, data = {}, fallbackOrder = 0) {
+        const id = String(data?.id || deptId || "").trim();
+        const isDefault = id === DEFAULT_DEPARTMENT_ID || Boolean(data?.isDefault);
+        const rawName = typeof data?.name === "string" ? data.name.trim() : "";
+        const name = rawName || (isDefault ? DEFAULT_DEPARTMENT_NAME : id);
+        const icon = String(data?.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON;
+        const order = Number.isFinite(Number(data?.order)) ? Number(data.order) : fallbackOrder;
+        return { id, name, icon, order, isDefault };
+    }
+
     function normalizeRole(role) {
         const r = String(role || "reader").toLowerCase().trim();
         if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
@@ -2981,8 +2995,16 @@
         if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
 
         const updates = {};
+        const nowIso = new Date().toISOString();
         ordered.forEach((d, idx) => {
+            const existing = rawDepartmentsMap?.[d.id] || {};
             updates[`clubs/${clubId}/departments/${d.id}/order`] = idx;
+            updates[`clubs/${clubId}/departments/${d.id}/updatedAt`] = nowIso;
+            updates[`clubDirectory/${clubId}/departments/${d.id}`] = buildDepartmentDirectoryEntry(
+                d.id,
+                { ...existing, ...d, id: d.id, order: idx },
+                idx
+            );
         });
 
         isPersistingOrder = true;
@@ -3056,7 +3078,17 @@
                     editDeptIconPopover.classList.remove("hidden");
                     buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, async (chosen) => {
                         try {
-                            await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { icon: chosen });
+                            const existing = rawDepartmentsMap?.[dept.id] || {};
+                            const nowIso = new Date().toISOString();
+                            await update(ref(db), {
+                                [`clubs/${clubId}/departments/${dept.id}/icon`]: chosen,
+                                [`clubs/${clubId}/departments/${dept.id}/updatedAt`]: nowIso,
+                                [`clubDirectory/${clubId}/departments/${dept.id}`]: buildDepartmentDirectoryEntry(
+                                    dept.id,
+                                    { ...existing, ...dept, icon: chosen },
+                                    dept.order ?? idx
+                                )
+                            });
                             editingIconDeptId = null;
                             editDeptIconPopover.classList.add("hidden");
                             document.getElementById("deptFeedback").textContent = `Icon für „${dept.name}“ aktualisiert.`;
@@ -3077,7 +3109,17 @@
                     const trimmed = nextName.trim();
                     if (!trimmed || trimmed === dept.name) return;
                     try {
-                        await update(ref(db, `clubs/${clubId}/departments/${dept.id}`), { name: trimmed });
+                        const existing = rawDepartmentsMap?.[dept.id] || {};
+                        const nowIso = new Date().toISOString();
+                        await update(ref(db), {
+                            [`clubs/${clubId}/departments/${dept.id}/name`]: trimmed,
+                            [`clubs/${clubId}/departments/${dept.id}/updatedAt`]: nowIso,
+                            [`clubDirectory/${clubId}/departments/${dept.id}`]: buildDepartmentDirectoryEntry(
+                                dept.id,
+                                { ...existing, ...dept, name: trimmed },
+                                dept.order ?? idx
+                            )
+                        });
                         document.getElementById("deptFeedback").textContent = `Sparte umbenannt in „${trimmed}“.`;
                     } catch (err) {
                         document.getElementById("deptFeedback").textContent = `Fehler beim Umbenennen: ${err?.message || err}`;
@@ -3112,7 +3154,10 @@
                     delBtn.onclick = async () => {
                         if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
                         try {
-                            await remove(ref(db, `clubs/${clubId}/departments/${dept.id}`));
+                            await update(ref(db), {
+                                [`clubs/${clubId}/departments/${dept.id}`]: null,
+                                [`clubDirectory/${clubId}/departments/${dept.id}`]: null
+                            });
                             document.getElementById("deptFeedback").textContent = `Sparte „${dept.name}“ gelöscht.`;
                         } catch (err) {
                             document.getElementById("deptFeedback").textContent = `Fehler beim Löschen: ${err?.message || err}`;
@@ -3165,15 +3210,24 @@
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "") || "sparte";
         const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
+        const nowIso = new Date().toISOString();
+        const icon = selectedNewIcon || DEFAULT_DEPARTMENT_ICON;
+        const order = departments.length;
+
+        const record = {
+            id,
+            name,
+            icon,
+            order,
+            isDefault: false,
+            createdAt: nowIso,
+            updatedAt: nowIso
+        };
 
         try {
-            await set(ref(db, `clubs/${clubId}/departments/${id}`), {
-                id,
-                name,
-                icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON,
-                order: departments.length,
-                isDefault: false,
-                createdAt: new Date().toISOString()
+            await update(ref(db), {
+                [`clubs/${clubId}/departments/${id}`]: record,
+                [`clubDirectory/${clubId}/departments/${id}`]: buildDepartmentDirectoryEntry(id, record, order)
             });
 
             input.value = "";
@@ -3363,12 +3417,23 @@
             rawDepartmentsMap = raw;
             departments = sortDepartmentsWithDefaultFirst(raw);
             if (!raw || !raw[DEFAULT_DEPARTMENT_ID]) {
-                await set(ref(db, `clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`), {
+                const nowIso = new Date().toISOString();
+                const defaultRecord = {
                     id: DEFAULT_DEPARTMENT_ID,
                     name: DEFAULT_DEPARTMENT_NAME,
                     icon: DEFAULT_DEPARTMENT_ICON,
                     order: 0,
-                    isDefault: true
+                    isDefault: true,
+                    createdAt: nowIso,
+                    updatedAt: nowIso
+                };
+                await update(ref(db), {
+                    [`clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`]: defaultRecord,
+                    [`clubDirectory/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`]: buildDepartmentDirectoryEntry(
+                        DEFAULT_DEPARTMENT_ID,
+                        defaultRecord,
+                        0
+                    )
                 }).catch(() => {});
             }
             syncScheduleDepartmentOptions();
