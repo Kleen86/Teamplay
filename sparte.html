@@ -246,6 +246,39 @@
             vertical-align: middle;
         }
 
+        /* Spielzeiten-Liste in Administration */
+        .match-times-list {
+            list-style: none;
+            padding: 0;
+            margin: 0.85rem 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .match-time-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.65rem 0.85rem;
+            border-radius: 10px;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            background: var(--crest-soft, #eef4fa);
+        }
+        .match-time-main {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+        .match-time-day {
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+        }
+        .match-time-meta {
+            font-size: 0.84rem;
+            color: var(--text-muted, #64748b);
+        }
+
         /* Seitenumbruch ohne leere Zwischenseiten im PDF-Monatsreport */
         .pdf-export-sheet .pdf-page {
             box-sizing: border-box;
@@ -501,6 +534,7 @@
     <nav class="mgmt-tabs-bar" aria-label="Bereiche Administration">
         <div class="mgmt-tabs-scroll">
             <button type="button" class="mgmt-tab-btn active" data-admin-tab="club" id="adminTabClub">Mannschaften</button>
+            <button type="button" class="mgmt-tab-btn" data-admin-tab="matchtimes" id="adminTabMatchTimes">Spielzeiten</button>
             <button type="button" class="mgmt-tab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
         </div>
     </nav>
@@ -516,6 +550,22 @@
                             <button type="button" class="btn btn-primary" id="addTeamBtn">Add</button>
                         </div>
                         <ul class="team-list" id="teamList"></ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="adminMatchTimesPanel" class="hidden">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <div class="club-page-header" style="margin-bottom:0.4rem;">
+                            <div>
+                                <h2>Spielzeiten</h2>
+                                <p class="club-page-sub">Wettkampfstartzeiten pro Wochentag auf Basis der Trainingszeiten dieser Sparte.</p>
+                            </div>
+                            <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
+                        </div>
+                        <div class="profile-feedback" id="matchTimesFeedback"></div>
+                        <ul class="match-times-list" id="matchTimesList"></ul>
                     </div>
                 </div>
             </section>
@@ -589,6 +639,29 @@
 </div>
 
 <!-- Modals -->
+<div class="modal-overlay" id="matchTimeModal">
+    <div class="modal">
+        <h2>Spielzeit festlegen</h2>
+        <form id="matchTimeForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="matchTrainingSelect">Trainingszeit der Sparte</label>
+                    <select id="matchTrainingSelect" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="matchTimeInput">Wettkampfstart</label>
+                    <input type="time" id="matchTimeInput" value="19:30" required>
+                </div>
+            </div>
+            <div class="profile-feedback" id="matchTimeModalFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeMatchTimeModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="saveMatchTimeBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal-overlay" id="downloadUploadModal">
     <div class="modal">
         <h2>Dokument hochladen</h2>
@@ -824,6 +897,7 @@
     const POLL_DEFAULT_OPTIONS = 3;
     const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
     const VIRTUAL_ADMIN_DEPT_ID = '__verwaltung__';
+    const DEFAULT_EVENT_START_TIME = '19:30';
 
     const MATRIX_ROLES = ['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'reader'];
     const DEFAULT_ROLE_MATRIX = {
@@ -889,6 +963,7 @@
     let teams = [];
     let halls = [];
     let trainingSchedules = [];
+    let matchTimesByWeekday = {};
     let trainingSessions = [];
     let events = [];
     let currentView = 'week';
@@ -918,6 +993,7 @@
     let themeRef = null;
     let downloadsRef = null;
     let pollsRef = null;
+    let matchTimesRef = null;
     let joinRequestsRef = null;
     let bannedRef = null;
 
@@ -944,7 +1020,13 @@
     const clubDownloadsPanel = document.getElementById('clubDownloadsPanel');
 
     const adminClubPanel = document.getElementById('adminClubPanel');
+    const adminMatchTimesPanel = document.getElementById('adminMatchTimesPanel');
     const adminPermissionsPanel = document.getElementById('adminPermissionsPanel');
+
+    const matchTimeModal = document.getElementById('matchTimeModal');
+    const matchTimeForm = document.getElementById('matchTimeForm');
+    const matchTrainingSelect = document.getElementById('matchTrainingSelect');
+    const matchTimeInput = document.getElementById('matchTimeInput');
 
     const downloadUploadModal = document.getElementById('downloadUploadModal');
     const pollCreateModal = document.getElementById('pollCreateModal');
@@ -1061,6 +1143,7 @@
         }
         renderSidebarDepartments();
         renderTeams();
+        renderMatchTimesList();
     }
 
     function handleMissingDepartmentAccess() {
@@ -1169,6 +1252,7 @@
             return activeCalendarSubTab === 'calendar' ? 'Kalender' : 'Anstehende Termine';
         }
         if (activeTab === 'admin') {
+            if (activeAdminSubTab === 'matchtimes') return 'Spielzeiten';
             if (activeAdminSubTab === 'permissions') return 'Berechtigungen';
             return 'Mannschaften';
         }
@@ -1291,6 +1375,7 @@
             const data = snapshot.val();
             trainingSchedules = data ? Object.values(data) : [];
             if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+            if (matchTimeModal.classList.contains('open')) populateMatchTrainingSelect();
             renderAttendeesModal();
         });
     }
@@ -1303,6 +1388,7 @@
         eventsRef = deptRefs.eventsRef;
         downloadsRef = deptRefs.downloadsRef;
         pollsRef = deptRefs.pollsRef;
+        matchTimesRef = ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes`);
 
         refreshCurrentUserDepartmentRole();
         syncRoleUi();
@@ -1327,6 +1413,28 @@
                 events = data ? Object.values(data) : [];
                 render();
                 if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+            }),
+            onValue(matchTimesRef, (snapshot) => {
+                const raw = snapshot.val() || {};
+                const normalized = {};
+                if (raw && typeof raw === 'object') {
+                    Object.entries(raw).forEach(([key, val]) => {
+                        if (!val || typeof val !== 'object') return;
+                        const wd = Number(val.weekday ?? key);
+                        if (!Number.isInteger(wd) || wd < 0 || wd > 6) return;
+                        if (!val.startTime) return;
+                        normalized[wd] = {
+                            weekday: wd,
+                            startTime: String(val.startTime),
+                            scheduleId: val.scheduleId || '',
+                            hall: val.hall || '',
+                            trainingStartTime: val.trainingStartTime || '',
+                            trainingEndTime: val.trainingEndTime || ''
+                        };
+                    });
+                }
+                matchTimesByWeekday = normalized;
+                renderMatchTimesList();
             }),
             onValue(downloadsRef, async (snapshot) => {
                 downloadsList = Object.values(snapshot.val() || {});
@@ -1398,11 +1506,13 @@
     document.querySelectorAll('[data-calendar-tab]').forEach(btn => btn.addEventListener('click', () => switchCalendarSubTab(btn.dataset.calendarTab)));
 
     function switchAdminSubTab(subTab) {
-        activeAdminSubTab = subTab === 'permissions' ? 'permissions' : 'club';
+        activeAdminSubTab = subTab === 'matchtimes' ? 'matchtimes' : (subTab === 'permissions' ? 'permissions' : 'club');
         document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.adminTab === activeAdminSubTab));
         adminClubPanel.classList.toggle('hidden', activeAdminSubTab !== 'club');
+        adminMatchTimesPanel.classList.toggle('hidden', activeAdminSubTab !== 'matchtimes');
         adminPermissionsPanel.classList.toggle('hidden', activeAdminSubTab !== 'permissions');
         updateHeaderTitle();
+        if (activeAdminSubTab === 'matchtimes') renderMatchTimesList();
         if (activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
             renderMembers(membersMap);
             renderPendingRequests();
@@ -1547,6 +1657,169 @@
         await set(teamsRef, teams.filter((_, i) => i !== idx));
     }
 
+    /* --- Spielzeiten (Wettkampfstart pro Wochentag) --- */
+    function getDepartmentSchedules() {
+        return trainingSchedules.filter((sch) => {
+            if (!sch) return false;
+            const schDeptId = sch.departmentId || DEFAULT_DEPARTMENT_ID;
+            return schDeptId === activeDepartmentId;
+        });
+    }
+
+    function getMatchStartTimeForDate(isoDate) {
+        if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return DEFAULT_EVENT_START_TIME;
+        const [y, m, d] = isoDate.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        if (Number.isNaN(dateObj.getTime())) return DEFAULT_EVENT_START_TIME;
+        const weekday = dateObj.getDay();
+        const entry = matchTimesByWeekday?.[weekday];
+        return entry?.startTime || DEFAULT_EVENT_START_TIME;
+    }
+
+    function populateMatchTrainingSelect(selectedWeekday = null) {
+        const deptSchedules = getDepartmentSchedules()
+            .slice()
+            .sort((a, b) => (Number(a.weekday) - Number(b.weekday)) || String(a.startTime || '').localeCompare(String(b.startTime || '')));
+
+        matchTrainingSelect.innerHTML = '';
+        if (!deptSchedules.length) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Keine Trainingszeiten der Sparte hinterlegt';
+            matchTrainingSelect.appendChild(opt);
+            matchTrainingSelect.disabled = true;
+            return;
+        }
+
+        matchTrainingSelect.disabled = false;
+        deptSchedules.forEach((sch, idx) => {
+            const wd = Number(sch.weekday);
+            const dayName = weekdayNames[wd] || `Tag ${wd}`;
+            const timeRange = sch.endTime ? `${sch.startTime}–${sch.endTime} Uhr` : `${sch.startTime} Uhr`;
+            const hallPart = sch.hall ? ` · ${sch.hall}` : '';
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            opt.dataset.weekday = String(wd);
+            opt.dataset.scheduleId = sch.id || '';
+            opt.dataset.hall = sch.hall || '';
+            opt.dataset.startTime = sch.startTime || '';
+            opt.dataset.endTime = sch.endTime || '';
+            opt.textContent = `${dayName} · ${timeRange}${hallPart}`;
+            matchTrainingSelect.appendChild(opt);
+        });
+
+        if (selectedWeekday !== null) {
+            const matchIdx = deptSchedules.findIndex(sch => Number(sch.weekday) === Number(selectedWeekday));
+            if (matchIdx >= 0) matchTrainingSelect.value = String(matchIdx);
+        }
+
+        const currentWd = Number(matchTrainingSelect.selectedOptions?.[0]?.dataset?.weekday);
+        const existing = matchTimesByWeekday?.[currentWd];
+        matchTimeInput.value = existing?.startTime || DEFAULT_EVENT_START_TIME;
+    }
+
+    function renderMatchTimesList() {
+        const list = document.getElementById('matchTimesList');
+        if (!list) return;
+        list.innerHTML = '';
+
+        const entries = Object.values(matchTimesByWeekday || {})
+            .sort((a, b) => Number(a.weekday) - Number(b.weekday));
+
+        if (!entries.length) {
+            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.9rem;">Noch keine Wettkampfstartzeiten hinterlegt. Beim Anlegen neuer Termine wird standardmäßig 19:30 Uhr verwendet.</li>';
+            return;
+        }
+
+        entries.forEach((entry) => {
+            const wd = Number(entry.weekday);
+            const dayName = weekdayNames[wd] || `Tag ${wd}`;
+            const trainingInfo = entry.trainingStartTime
+                ? `Basis: ${dayName} ${entry.trainingStartTime}${entry.trainingEndTime ? `–${entry.trainingEndTime}` : ''} Uhr${entry.hall ? ` · ${entry.hall}` : ''}`
+                : (entry.hall ? `Halle: ${entry.hall}` : 'Sparenbezogene Wettkampfzeit');
+
+            const li = document.createElement('li');
+            li.className = 'match-time-row';
+            li.innerHTML = `
+                <div class="match-time-main">
+                    <span class="match-time-day">${escapeHtml(dayName)} · Wettkampfstart ${escapeHtml(entry.startTime)} Uhr</span>
+                    <span class="match-time-meta">${escapeHtml(trainingInfo)}</span>
+                </div>
+            `;
+
+            if (canManageDepartmentPermissions()) {
+                const actions = document.createElement('div');
+                actions.style.display = 'flex';
+                actions.style.gap = '0.4rem';
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'btn';
+                editBtn.textContent = 'Bearbeiten';
+                editBtn.onclick = () => openMatchTimeModal(wd);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger';
+                delBtn.textContent = 'Löschen';
+                delBtn.onclick = async () => {
+                    if (!matchTimesRef || !confirm(`Spielzeit für ${dayName} wirklich löschen?`)) return;
+                    await remove(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${wd}`));
+                    setFeedback('matchTimesFeedback', `Spielzeit für ${dayName} gelöscht.`);
+                };
+
+                actions.append(editBtn, delBtn);
+                li.appendChild(actions);
+            }
+
+            list.appendChild(li);
+        });
+    }
+
+    function openMatchTimeModal(selectedWeekday = null) {
+        if (!canManageDepartmentPermissions()) return;
+        setFeedback('matchTimeModalFeedback', '');
+        populateMatchTrainingSelect(selectedWeekday);
+        matchTimeModal.classList.add('open');
+    }
+
+    document.getElementById('openMatchTimeModalBtn').addEventListener('click', () => openMatchTimeModal(null));
+    document.getElementById('closeMatchTimeModal').addEventListener('click', () => matchTimeModal.classList.remove('open'));
+    matchTrainingSelect.addEventListener('change', () => {
+        const wd = Number(matchTrainingSelect.selectedOptions?.[0]?.dataset?.weekday);
+        const existing = matchTimesByWeekday?.[wd];
+        if (existing?.startTime) matchTimeInput.value = existing.startTime;
+    });
+
+    matchTimeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!canManageDepartmentPermissions() || !clubId || !matchTimesRef) return;
+        const opt = matchTrainingSelect.selectedOptions?.[0];
+        const weekday = Number(opt?.dataset?.weekday);
+        const startTime = matchTimeInput.value;
+        if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || !startTime) {
+            setFeedback('matchTimeModalFeedback', 'Bitte eine Trainingszeit und Uhrzeit auswählen.', true);
+            return;
+        }
+
+        const payload = {
+            weekday,
+            startTime,
+            scheduleId: opt.dataset.scheduleId || '',
+            hall: opt.dataset.hall || '',
+            trainingStartTime: opt.dataset.startTime || '',
+            trainingEndTime: opt.dataset.endTime || '',
+            updatedAt: Date.now(),
+            updatedBy: currentUser?.uid || ''
+        };
+
+        await set(ref(db, `clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${weekday}`), payload);
+        matchTimesByWeekday[weekday] = payload;
+        renderMatchTimesList();
+        setFeedback('matchTimesFeedback', `Wettkampfstart für ${weekdayNames[weekday]} auf ${startTime} Uhr gespeichert.`);
+        matchTimeModal.classList.remove('open');
+    });
+
     /* --- Hallen (für Sondertraining & Club-Ansicht) --- */
     function renderHalls() {
         const trainingSelect = document.getElementById('trainingHall');
@@ -1589,13 +1862,6 @@
         return Array.from({ length: 7 }, (_, i) => {
             const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
             return { date: d, iso: formatDateISO(d) };
-        });
-    }
-    function getDepartmentSchedules() {
-        return trainingSchedules.filter((sch) => {
-            if (!sch) return false;
-            const schDeptId = sch.departmentId || DEFAULT_DEPARTMENT_ID;
-            return schDeptId === activeDepartmentId;
         });
     }
     function buildSessionsForRange(days) {
@@ -2547,10 +2813,11 @@
     }
     function openNewModal(isoDate) {
         if (!canEditEvents()) return;
+        const targetDate = isoDate || formatDateISO(currentDate);
         document.getElementById('eventModalTitle').textContent = 'Neuen Termin anlegen'; document.getElementById('eventCreatorInfo').style.display = 'none';
         document.getElementById('eventId').value = ''; eventTypeSelect.value = 'Heim'; document.getElementById('eventTeam').value = teams[0] || '';
-        document.getElementById('eventOpponent').value = ''; document.getElementById('eventDate').value = isoDate || formatDateISO(currentDate);
-        document.getElementById('eventTime').value = '19:30'; document.getElementById('eventEndTime').value = '22:00'; document.getElementById('eventNote').value = '';
+        document.getElementById('eventOpponent').value = ''; document.getElementById('eventDate').value = targetDate;
+        document.getElementById('eventTime').value = getMatchStartTimeForDate(targetDate); document.getElementById('eventEndTime').value = '22:00'; document.getElementById('eventNote').value = '';
         document.getElementById('deleteEventBtn').style.display = 'none'; sperreWarning.style.display = 'none'; syncEventFormFields(); eventModal.classList.add('open');
     }
     function openEditModal(ev) {
