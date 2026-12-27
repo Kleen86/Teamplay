@@ -675,23 +675,14 @@
                 group.appendChild(opt);
             });
             regScope.appendChild(group);
-        } else {
-            const fallbackOpt = document.createElement('option');
-            fallbackOpt.value = 'dept:sparte';
-            fallbackOpt.textContent = 'Sparte (Standardsparte)';
-            regScope.appendChild(fallbackOpt);
-        }
 
-        const exists = Array.from(regScope.options).some(o => o.value === prevValue);
-        if (exists) {
-            regScope.value = prevValue;
-        } else if (departments.length) {
-            regScope.value = `dept:${departments[0].id}`;
+            const exists = Array.from(regScope.options).some(o => o.value === prevValue);
+            regScope.value = exists ? prevValue : `dept:${departments[0].id}`;
+            regScopeHint.textContent = 'Wähle Verwaltung oder eine angelegte Sparte des Vereins.';
         } else {
-            regScope.value = 'dept:sparte';
+            regScope.value = 'verwaltung';
+            regScopeHint.textContent = 'Für diesen Verein sind aktuell keine Sparten hinterlegt (nur Verwaltung).';
         }
-
-        regScopeHint.textContent = 'Wähle Verwaltung oder eine angelegte Sparte. Deine Anfrage landet auf der passenden Freigabeliste.';
     }
 
     async function loadDepartmentsForClub(clubId) {
@@ -719,7 +710,7 @@
             }
         } catch (_) {
             // Für nicht eingeloggte Nutzer ist clubs/{clubId}/departments ggf. geschützt;
-            // dann greift directoryRaw[clubId].departments oder der Fallback.
+            // dann greift directoryRaw[clubId].departments.
         }
     }
 
@@ -902,7 +893,7 @@
         clubPendingInfoView.classList.add('active');
     }
 
-    function showPendingMemberInfoPage(clubName, scope = 'sparte') {
+    function showPendingMemberInfoPage(clubName, scope = 'verwaltung') {
         pendingMemberClubNameDisplay.textContent = clubName || 'diesen Verein';
         pendingMemberScopeDisplay.textContent = getScopeLabel(scope);
         authMainView.style.display = 'none';
@@ -1731,7 +1722,7 @@
             const email = document.getElementById('regEmail').value.trim();
             const password = document.getElementById('regPassword').value;
             const isNewClub = regClubMode.value === '__new__';
-            const selectedScope = isNewClub ? 'verwaltung' : normalizeScope(regScope.value, 'dept:sparte');
+            const selectedScope = isNewClub ? 'verwaltung' : normalizeScope(regScope.value, 'verwaltung');
             const selectedDeptId = isDepartmentValue(selectedScope) ? extractDepartmentId(selectedScope) : '';
 
             let targetClubId = '';
