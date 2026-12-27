@@ -700,7 +700,6 @@
         currentClubDepartments = initialList;
         populateScopeDropdown(initialList);
 
-        // Nur wenn bereits ein Auth-Nutzer vorhanden ist, ggf. den Live-Stand aus clubs/ abgleichen
         if (!auth.currentUser) return;
 
         try {
@@ -714,7 +713,40 @@
         }
     }
 
-    function normalizeScopeRoleMap(rawMap, fallbackScope, fallbackRole) {
+    function getAssignedDepartmentIds(record, membershipRecord) {
+        const ids = new Set();
+        const sources = [
+            record?.departmentIds,
+            membershipRecord?.departmentIds
+        ];
+        sources.forEach((src) => {
+            if (Array.isArray(src)) {
+                src.forEach((id) => {
+                    if (typeof id === 'string' && id.trim()) ids.add(id.trim());
+                });
+            } else if (src && typeof src === 'object') {
+                Object.entries(src).forEach(([k, v]) => {
+                    if (v === true && k.trim()) ids.add(k.trim());
+                });
+            }
+        });
+
+        const roleMaps = [
+            record?.departmentRoles,
+            membershipRecord?.departmentRoles
+        ];
+        roleMaps.forEach((map) => {
+            if (map && typeof map === 'object') {
+                Object.entries(map).forEach(([deptId, roleVal]) => {
+                    if (deptId && roleVal) ids.add(String(deptId).trim());
+                });
+            }
+        });
+
+        return ids;
+    }
+
+    function normalizeScopeRoleMap(rawMap, fallbackScope, fallbackRole, assignedDeptIds = null) {
         const baseRole = normalizeRole(fallbackRole, DEFAULT_MEMBER_ROLE);
         const activeScope = normalizeScope(fallbackScope, 'verwaltung');
         const out = {
@@ -727,17 +759,23 @@
                 if (rawMap[sc]) out[sc] = normalizeRole(rawMap[sc], out[sc]);
             });
             Object.entries(rawMap).forEach(([k, v]) => {
-                if (k.startsWith('dept:')) out[k] = normalizeRole(v, DEFAULT_MEMBER_ROLE);
+                if (!k.startsWith('dept:')) return;
+                const deptId = extractDepartmentId(k);
+                if (!assignedDeptIds || assignedDeptIds.has(deptId)) {
+                    out[k] = normalizeRole(v, DEFAULT_MEMBER_ROLE);
+                }
             });
         }
-        const bucketKey = isDepartmentValue(activeScope) ? activeScope : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
-        if (!rawMap?.[bucketKey]) {
+        const bucketKey = isDepartmentValue(activeScope)
+            ? activeScope
+            : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
+        if (!isDepartmentValue(bucketKey) && !rawMap?.[bucketKey]) {
             out[bucketKey] = baseRole;
         }
         return out;
     }
 
-    function normalizeScopeStatusMap(rawMap, fallbackScope, fallbackStatus) {
+    function normalizeScopeStatusMap(rawMap, fallbackScope, fallbackStatus, assignedDeptIds = null) {
         const baseStatus = fallbackStatus || 'pending';
         const activeScope = normalizeScope(fallbackScope, 'verwaltung');
         const out = {
@@ -750,18 +788,53 @@
                 if (rawMap[sc]) out[sc] = String(rawMap[sc]);
             });
             Object.entries(rawMap).forEach(([k, v]) => {
-                if (k.startsWith('dept:')) out[k] = String(v);
+                if (!k.startsWith('dept:')) return;
+                const deptId = extractDepartmentId(k);
+                if (!assignedDeptIds || assignedDeptIds.has(deptId)) {
+                    out[k] = String(v);
+                }
             });
         }
-        const bucketKey = isDepartmentValue(activeScope) ? activeScope : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
-        if (!rawMap?.[bucketKey]) {
+        const bucketKey = isDepartmentValue(activeScope)
+            ? activeScope
+            : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
+        if (!isDepartmentValue(bucketKey) && !rawMap?.[bucketKey]) {
             out[bucketKey] = baseStatus;
         }
         return out;
     }
 
-    function resolveRoleForScope(record, membershipRecord, userRecord, scope) {
+    function sanitizeScopesObject(rawScopes, assignedDeptIds = null) {
+        const nowIso = new Date().toISOString();
+        const prevScopes = rawScopes && typeof rawScopes === 'object' ? rawScopes : {};
+        const nextScopes = {
+            sparte: prevScopes.sparte || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
+            verwaltung: prevScopes.verwaltung || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
+            kasse: prevScopes.kasse || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso }
+        };
+        Object.entries(prevScopes).forEach(([key, val]) => {
+            if (!key.startsWith('dept:')) return;
+            const deptId = extractDepartmentId(key);
+            if (!assignedDeptIds || assignedDeptIds.has(deptId)) {
+                nextScopes[key] = val;
+            }
+        });
+        return nextScopes;
+    }
+
+    function resolveRoleForScope(record, membershipRecord, userRecord, scope, isDeptAssigned = true) {
         const normScope = normalizeScope(scope, 'verwaltung');
+        if (isDepartmentValue(normScope)) {
+            if (!isDeptAssigned) return DEFAULT_MEMBER_ROLE;
+            const deptId = extractDepartmentId(normScope);
+            const explicitDeptRole =
+                record?.departmentRoles?.[deptId] ||
+                membershipRecord?.departmentRoles?.[deptId] ||
+                record?.scopes?.[normScope]?.role ||
+                record?.roles?.[normScope] ||
+                membershipRecord?.roles?.[normScope];
+            return normalizeRole(explicitDeptRole, DEFAULT_MEMBER_ROLE);
+        }
         return normalizeRole(
             record?.scopes?.[normScope]?.role ||
             record?.roles?.[normScope] ||
@@ -795,23 +868,15 @@
         status,
         timestamp,
         source,
-        existingRecord = null
+        existingRecord = null,
+        assignedDeptIds = null
     }) {
         const normScope = normalizeScope(scope, 'verwaltung');
         const normRole = normalizeRole(role, DEFAULT_MEMBER_ROLE);
         const normStatus = status || 'pending';
         const nowIso = timestamp || new Date().toISOString();
 
-        const prevScopes = existingRecord?.scopes && typeof existingRecord.scopes === 'object'
-            ? existingRecord.scopes
-            : {};
-
-        const nextScopes = {
-            ...prevScopes,
-            sparte: prevScopes.sparte || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
-            verwaltung: prevScopes.verwaltung || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
-            kasse: prevScopes.kasse || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso }
-        };
+        const nextScopes = sanitizeScopesObject(existingRecord?.scopes, assignedDeptIds);
 
         nextScopes[normScope] = {
             role: normRole,
@@ -820,21 +885,17 @@
         };
 
         const roles = normalizeScopeRoleMap(
-            {
-                ...(existingRecord?.roles || {}),
-                ...Object.fromEntries(Object.entries(nextScopes).map(([k, v]) => [k, v.role]))
-            },
+            Object.fromEntries(Object.entries(nextScopes).map(([k, v]) => [k, v.role])),
             normScope,
-            normRole
+            normRole,
+            assignedDeptIds
         );
 
         const statuses = normalizeScopeStatusMap(
-            {
-                ...(existingRecord?.statuses || {}),
-                ...Object.fromEntries(Object.entries(nextScopes).map(([k, v]) => [k, v.status]))
-            },
+            Object.fromEntries(Object.entries(nextScopes).map(([k, v]) => [k, v.status])),
             normScope,
-            normStatus
+            normStatus,
+            assignedDeptIds
         );
 
         return {
@@ -1569,8 +1630,9 @@
         const permData = permSnap?.val() || null;
         const memberData = memberSnap?.val() || null;
         const membershipData = uData.memberships?.[activeClubId] || {};
+        const assignedDeptIds = getAssignedDepartmentIds(memberData || permData, membershipData);
 
-        const requestedScope = normalizeScope(
+        let requestedScope = normalizeScope(
             sessionStorage.getItem(SCOPE_STORAGE_KEY) ||
             membershipData.scope ||
             memberData?.scope ||
@@ -1579,8 +1641,23 @@
             'verwaltung'
         );
 
+        let isDeptAssigned = true;
+        if (isDepartmentValue(requestedScope)) {
+            const deptId = extractDepartmentId(requestedScope);
+            const deptMemberSnap = await get(
+                ref(db, `clubs/${activeClubId}/departments/${deptId}/members/${user.uid}`)
+            ).catch(() => null);
+            isDeptAssigned = deptMemberSnap?.exists() || assignedDeptIds.has(deptId);
+
+            if (!isDeptAssigned) {
+                requestedScope = 'verwaltung';
+                sessionStorage.removeItem(SCOPE_STORAGE_KEY);
+                isDeptAssigned = true;
+            }
+        }
+
         const activeScope = requestedScope || 'verwaltung';
-        let activeRole = resolveRoleForScope(memberData || permData, membershipData, uData, activeScope);
+        let activeRole = resolveRoleForScope(memberData || permData, membershipData, uData, activeScope, isDeptAssigned);
 
         if (!permData && !memberData) {
             const nowIso = new Date().toISOString();
@@ -1590,7 +1667,8 @@
                 role: DEFAULT_MEMBER_ROLE,
                 status: 'approved',
                 timestamp: nowIso,
-                source: 'login-bootstrap'
+                source: 'login-bootstrap',
+                assignedDeptIds
             });
             await update(ref(db), {
                 [`clubs/${activeClubId}/permissions/${user.uid}`]: initialPerm,
@@ -1633,7 +1711,8 @@
                 [activeScope]: activeRole
             },
             activeScope,
-            activeRole
+            activeRole,
+            assignedDeptIds
         );
 
         const mergedStatuses = normalizeScopeStatusMap(
@@ -1644,22 +1723,38 @@
                 [activeScope]: 'approved'
             },
             activeScope,
-            'approved'
+            'approved',
+            assignedDeptIds
         );
+
+        const cleanedDeptRoles = {};
+        if (memberData?.departmentRoles && typeof memberData.departmentRoles === 'object') {
+            Object.entries(memberData.departmentRoles).forEach(([deptId, roleVal]) => {
+                if (assignedDeptIds.has(deptId) && roleVal) {
+                    cleanedDeptRoles[deptId] = normalizeRole(roleVal, DEFAULT_MEMBER_ROLE);
+                }
+            });
+        }
+
+        const nextUserScope = isDepartmentValue(uData.scope) && !assignedDeptIds.has(extractDepartmentId(uData.scope))
+            ? activeScope
+            : (uData.scope || activeScope);
 
         await safeUpdate(`users/${user.uid}`, {
             email: user.email,
             clubId: activeClubId,
             clubName: activeClubName || activeClubId,
             role: activeRole,
-            scope: activeScope,
-            department: activeScope,
+            scope: nextUserScope,
+            department: nextUserScope,
             [`memberships/${activeClubId}`]: {
                 clubId: activeClubId,
                 clubName: activeClubName || activeClubId,
                 role: activeRole,
                 roles: mergedRoles,
                 statuses: mergedStatuses,
+                departmentIds: Array.from(assignedDeptIds),
+                departmentRoles: cleanedDeptRoles,
                 scope: activeScope,
                 department: activeScope,
                 area: activeScope,
