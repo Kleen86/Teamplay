@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vereinskalender</title>
+    <title>Sparten des Vereins</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -147,6 +147,13 @@
         .training-btn-compact.btn-danger {
             padding: 0.18rem 0.34rem !important;
             min-width: 22px;
+        }
+
+        /* Wochentag- und Datumsfelder im Reiter Training weiß hinterlegen */
+        .hall-day-label {
+            background: #ffffff !important;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
         }
 
         /* Festes, kompaktes Monatsraster */
@@ -397,7 +404,7 @@
         <div class="toolbar">
             <div class="toolbar-group">
                 <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
-                <button type="button" class="btn" id="exportBtn">Export</button>
+                <button type="button" class="btn btn-primary" id="exportBtn">Export</button>
             </div>
             <div class="toolbar-group">
                 <button type="button" class="btn" id="prevBtn">◀</button>
@@ -559,7 +566,7 @@
                     <div class="panel-card">
                         <h2 id="bannedHeading">Sperrliste</h2>
                         <p class="admin-note" id="bannedScopeNote">
-                            Zeigt gesperrte Nutzer für diesen Verein und diese Sparte. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder aufgenommen (Rolle: <strong>Leser</strong>); andere Sparten und Vereine bleiben eigenständig und unverändert.
+                            Zeigt gesperrte Nutzer dieser Sparte. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder aufgenommen (Rolle: <strong>Leser</strong>).
                         </p>
                         <div class="profile-feedback" id="bannedFeedback"></div>
                         <div class="table-wrap">
@@ -774,13 +781,13 @@
     <div class="modal" style="max-width:400px;">
         <h2>Exportieren</h2>
         <div style="display:flex; flex-direction:column; gap:0.7rem;">
-            <button type="button" class="btn btn-primary" id="exportExcelAllBtn">📊 Report 1: Alle Spieltermine (Excel)</button>
+            <button type="button" class="btn" id="exportExcelAllBtn">📊 Report 1: Alle Spieltermine (Excel)</button>
             <div class="export-hint">Enthält alle Heim- und Auswärtsspiele ohne Hallensperrungen.</div>
-            <button type="button" class="btn" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
+            <button type="button" class="btn btn-primary" id="exportPdfBtn">📄 Report 2: Monatsübersicht (PDF)</button>
             <div class="export-hint">Öffnet alle Monatsübersichten ab dem aktuellen Monat bis zum letzten Termin in der Vorschau.</div>
-            <button type="button" class="btn" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
+            <button type="button" class="btn btn-primary" id="exportTeamPdfBtn">📄 Report 3: Meine Mannschaft (PDF)</button>
             <div class="export-hint" id="exportTeamHint">Öffnet den Spielplan deiner Mannschaft in der Vorschau mit Download-Button.</div>
-            <button type="button" class="btn" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
+            <button type="button" class="btn btn-primary" id="closeExportModal" style="margin-top:0.35rem;">Schließen</button>
         </div>
     </div>
 </div>
@@ -1759,7 +1766,7 @@
 
                     const joinBtn = document.createElement('button');
                     joinBtn.type = 'button';
-                    joinBtn.className = (isJoined ? 'btn' : 'btn btn-success') + ' training-btn-compact';
+                    joinBtn.className = (isJoined ? 'btn btn-danger' : 'btn btn-success') + ' training-btn-compact';
                     joinBtn.textContent = isJoined ? 'Abmelden' : 'Teilnehmen';
                     joinBtn.onclick = () => toggleTrainingAttendance(s);
 
@@ -2067,7 +2074,7 @@
             const badgeHtml = item._origin === 'club' ? '<span class="doc-origin-pill">Gesamtverein</span>' : '';
             row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}${badgeHtml}</div><div class="download-meta">${escapeHtml(item.fileName || '')} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
             const actions = document.createElement('div'); actions.className = 'download-actions';
-            const openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.className = 'btn'; openBtn.textContent = 'Öffnen'; openBtn.onclick = () => openDownloadPreview(item);
+            const openBtn = document.createElement('button'); openBtn.type = 'button'; openBtn.className = 'btn btn-primary'; openBtn.textContent = 'Öffnen'; openBtn.onclick = () => openDownloadPreview(item);
             actions.appendChild(openBtn);
             if (item._origin === 'department' && canManageDepartmentPermissions()) {
                 const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'Löschen';
