@@ -1695,9 +1695,8 @@
             document.getElementById(id)?.classList.toggle("hidden", id !== panelIds[safeTab]);
         });
 
-        const sectionLabel = activeMgmtSection === "mitglieder" ? "Mitglieder" : "Verein";
         const tabLabel = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${safeTab}"]`)?.textContent || "Verwaltung";
-        document.getElementById("headerSubtitle").textContent = `${sectionLabel} · ${tabLabel}`;
+        document.getElementById("headerSubtitle").textContent = tabLabel;
 
         renderSidebarClubs();
 
