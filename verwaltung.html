@@ -63,6 +63,7 @@
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="trainingszeiten" data-mgmt-section="verein">Trainingszeiten</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="dokumente" data-mgmt-section="verein">Dokumente</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen" data-mgmt-section="mitglieder">Berechtigungen</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="rechte" data-mgmt-section="mitglieder">Rechte</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="kassenbuch" data-mgmt-section="mitglieder">Kassenbuch</button>
     </div>
 </nav>
@@ -250,32 +251,34 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </section>
 
-                <div class="panel-card">
-                    <h2>Rollen-Rechte-Matrix</h2>
-                    <p class="admin-note">
-                        Es sind ausschließlich die Bereiche sichtbar und nutzbar, deren Klickbox aktiviert ist. <strong>Verwaltung</strong> und <strong>Sparten bearbeiten</strong> umfassen Lese- und Schreibrechte, <strong>Sparten lesen</strong> umfasst ausschließlich Leserechte.
-                    </p>
-                    <div class="table-wrap">
-                        <table class="matrix-table" id="rolePermissionsMatrixTable">
-                            <thead>
-                                <tr>
-                                    <th>Bereich / Recht</th>
-                                    <th>Admin</th>
-                                    <th>Vorstand</th>
-                                    <th>Kassenwart</th>
-                                    <th>Spartenleiter</th>
-                                    <th>Captain</th>
-                                    <th>Leser</th>
-                                </tr>
-                            </thead>
-                            <tbody id="rolePermissionsMatrixBody"></tbody>
-                        </table>
-                    </div>
-                    <div class="matrix-footer-actions">
-                        <div class="profile-feedback" id="roleMatrixFeedback"></div>
-                        <button type="button" class="btn" id="resetRoleMatrixBtn">Standardwerte wiederherstellen</button>
-                    </div>
+        <section id="tabPanelRechte" class="hidden">
+            <div class="panel-card">
+                <h2>Rollen-Rechte-Matrix</h2>
+                <p class="admin-note">
+                    Es sind ausschließlich die Bereiche sichtbar und nutzbar, deren Klickbox aktiviert ist. <strong>Verwaltung</strong> und <strong>Sparten bearbeiten</strong> umfassen Lese- und Schreibrechte, <strong>Sparten lesen</strong> umfasst ausschließlich Leserechte.
+                </p>
+                <div class="table-wrap">
+                    <table class="matrix-table" id="rolePermissionsMatrixTable">
+                        <thead>
+                            <tr>
+                                <th>Bereich / Recht</th>
+                                <th>Admin</th>
+                                <th>Vorstand</th>
+                                <th>Kassenwart</th>
+                                <th>Spartenleiter</th>
+                                <th>Captain</th>
+                                <th>Leser</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rolePermissionsMatrixBody"></tbody>
+                    </table>
+                </div>
+                <div class="matrix-footer-actions">
+                    <div class="profile-feedback" id="roleMatrixFeedback"></div>
+                    <button type="button" class="btn" id="resetRoleMatrixBtn">Standardwerte wiederherstellen</button>
                 </div>
             </div>
         </section>
@@ -560,12 +563,13 @@
         "sportstaetten",
         "trainingszeiten",
         "berechtigungen",
+        "rechte",
         "dokumente"
     ];
 
     const MGMT_SECTIONS = {
         verein: ["verwaltung", "sparten", "sportstaetten", "trainingszeiten", "dokumente"],
-        mitglieder: ["berechtigungen", "kassenbuch"]
+        mitglieder: ["berechtigungen", "rechte", "kassenbuch"]
     };
 
     function getSectionForTab(tabKey) {
@@ -632,6 +636,7 @@
         "sportstaetten",
         "trainingszeiten",
         "berechtigungen",
+        "rechte",
         "dokumente",
         "kassenbuch"
     ]);
@@ -1666,6 +1671,7 @@
             sportstaetten: "tabPanelSportstaetten",
             trainingszeiten: "tabPanelTrainingszeiten",
             berechtigungen: "tabPanelBerechtigungen",
+            rechte: "tabPanelRechte",
             dokumente: "tabPanelDokumente",
             kassenbuch: "tabPanelKassenbuch"
         };
@@ -1704,6 +1710,7 @@
             renderMembers(membersMap);
             renderPendingRequests();
             renderBannedUsers(bannedUsersMap);
+        } else if (safeTab === "rechte" && canAccessMgmtWithoutLedger()) {
             renderRolePermissionsMatrix();
         } else if (safeTab === "dokumente" && canAccessMgmtWithoutLedger()) {
             renderClubDocs();
@@ -2710,7 +2717,7 @@
 
             const goClubSection = (sectionKey) => {
                 const defaultTab = sectionKey === "mitglieder"
-                    ? (isTabAllowed("berechtigungen") ? "berechtigungen" : "kassenbuch")
+                    ? (isTabAllowed("berechtigungen") ? "berechtigungen" : (isTabAllowed("rechte") ? "rechte" : "kassenbuch"))
                     : "verwaltung";
 
                 if (isCurrentClub) {
