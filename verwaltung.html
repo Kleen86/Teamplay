@@ -302,7 +302,7 @@
 
         <section id="tabPanelBerechtigungen" class="hidden">
             <div class="page-stack">
-                <div class="panel-card">
+                <div class="panel-card" id="membersCard">
                     <div class="cashbook-header">
                         <div>
                             <h2 style="margin:0;">Mitgliederverwaltung</h2>
@@ -337,10 +337,10 @@
                     </div>
                 </div>
 
-                <div class="panel-card">
+                <div class="panel-card" id="pendingRequestsCard">
                     <h2>Offene Beitrittsanfragen</h2>
                     <p class="admin-note">
-                        Neue Vereins- oder Spartenanfragen prüfen und <strong>Freigeben</strong> (Startrolle: <strong>Leser</strong>) oder <strong>Ablehnen</strong>.
+                        Neue Vereins- oder Spartenanfragen prüfen und <strong>Freigeben</strong> (Startrolle: <strong>Leser</strong>) oder <strong>Ablehnen</strong>. Bei Freigabe wird der Nutzer gleichzeitig in die Mitgliederlisten des Vereins und der Sparte aufgenommen und aus allen offenen Beitrittsanfragen entfernt.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -357,7 +357,7 @@
                     </div>
                 </div>
 
-                <div class="panel-card">
+                <div class="panel-card" id="bannedUsersCard">
                     <h2>Sperrliste</h2>
                     <p class="admin-note">
                         Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen (Rolle: <strong>Leser</strong>); andere Vereine bleiben eigenständig und unverändert.
@@ -790,7 +790,8 @@
             accessMode: "Lese- & Schreibrechte",
             items: [
                 { key: "mgmt_without_ledger", label: "Vereinsverwaltung ohne Kassenbuch" },
-                { key: "ledger", label: "Kassenbuch" }
+                { key: "ledger", label: "Kassenbuch" },
+                { key: "user_approval", label: "Nutzerfreigabe", mode: "Offene Beitrittsanfragen freigeben & ablehnen" }
             ]
         },
         {
@@ -818,6 +819,7 @@
     const DEFAULT_ROLE_MATRIX = {
         mgmt_without_ledger: { admin: true, vorstand: true, kassenwart: false, spartenleiter: false, captain: false, reader: false },
         ledger:              { admin: true, vorstand: true, kassenwart: true,  spartenleiter: false, captain: false, reader: false },
+        user_approval:       { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_club:      { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_calendar:  { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: false, reader: false },
         dept_edit_captain:   { admin: true, vorstand: true, kassenwart: false, spartenleiter: true,  captain: true,  reader: false },
@@ -1008,8 +1010,13 @@
         return hasMatrixPermission("ledger", currentRole);
     }
 
+    function canApproveUsers() {
+        return hasMatrixPermission("user_approval", currentRole);
+    }
+
     function isTabAllowed(tabKey) {
         if (tabKey === "kassenbuch") return canAccessLedger();
+        if (tabKey === "berechtigungen") return canAccessMgmtWithoutLedger() || canApproveUsers();
         if (MGMT_TABS_WITHOUT_LEDGER.includes(tabKey)) return canAccessMgmtWithoutLedger();
         return false;
     }
@@ -2380,6 +2387,7 @@
                             renderSidebarClubs();
                             renderSidebarDepartments();
                             renderCashbook();
+                            renderPendingRequests();
                             setFeedback(
                                 "roleMatrixFeedback",
                                 `Recht „${item.label}“ für ${role.label} ${nextVal ? "aktiviert" : "deaktiviert"}.`
@@ -2422,6 +2430,7 @@
             renderSidebarClubs();
             renderSidebarDepartments();
             renderCashbook();
+            renderPendingRequests();
             setFeedback("roleMatrixFeedback", "Standardwerte für die Rollen-Rechte-Matrix wiederhergestellt.");
         } catch (err) {
             console.error("Reset role matrix error:", err);
@@ -2453,6 +2462,12 @@
     function applyTabVisibilityAndAccess() {
         const tabsBar = document.querySelector(".mgmt-tabs-bar");
         const allowedAll = getAllowedMgmtTabs();
+
+        const membersCard = document.getElementById("membersCard");
+        const bannedUsersCard = document.getElementById("bannedUsersCard");
+        const onlyApprovalAccess = canApproveUsers() && !canAccessMgmtWithoutLedger();
+        if (membersCard) membersCard.classList.toggle("hidden", onlyApprovalAccess);
+        if (bannedUsersCard) bannedUsersCard.classList.toggle("hidden", onlyApprovalAccess);
 
         if (!allowedAll.length) {
             if (tabsBar) tabsBar.classList.add("hidden");
@@ -2538,10 +2553,12 @@
 
         renderSidebarClubs();
 
-        if (safeTab === "berechtigungen" && canAccessMgmtWithoutLedger()) {
-            renderMembers(membersMap);
+        if (safeTab === "berechtigungen" && (canAccessMgmtWithoutLedger() || canApproveUsers())) {
+            if (canAccessMgmtWithoutLedger()) {
+                renderMembers(membersMap);
+                renderBannedUsers(bannedUsersMap);
+            }
             renderPendingRequests();
-            renderBannedUsers(bannedUsersMap);
         } else if (safeTab === "rechte" && canAccessMgmtWithoutLedger()) {
             renderRolePermissionsMatrix();
         } else if (safeTab === "beitragsmodelle" && canAccessMgmtWithoutLedger()) {
@@ -2595,6 +2612,7 @@
         renderFeeModels();
         renderClubDocs();
         renderCashbook();
+        renderPendingRequests();
         renderSidebarClubs();
         renderSidebarDepartments();
     }
@@ -2894,6 +2912,7 @@
 
         pushSource(member.departmentIds);
         pushSource(member.departments);
+        pushSource(member.targetDepartmentId);
         pushSource(member.departmentId);
         pushSource(member.department);
 
@@ -3044,49 +3063,81 @@
     function getCombinedPendingRequests() {
         const combined = new Map();
 
+        const mergeEntry = (uid, entry, deptIdFromSource = "") => {
+            if (!uid || !entry || typeof entry !== "object") return;
+            const status = String(entry.status || "pending").toLowerCase();
+            if (status !== "pending" && status !== "ausstehend" && entry.status) return;
+
+            const existing = combined.get(uid) || {};
+            const deptSet = new Set([
+                ...extractRawDepartmentIds(existing),
+                ...extractRawDepartmentIds(entry)
+            ]);
+            if (deptIdFromSource && deptIdFromSource !== VIRTUAL_ADMIN_DEPT_ID) {
+                deptSet.add(deptIdFromSource);
+            }
+
+            combined.set(uid, {
+                ...existing,
+                ...entry,
+                uid,
+                departmentIds: Array.from(deptSet),
+                targetDepartmentId: entry.targetDepartmentId || existing.targetDepartmentId || deptIdFromSource || ""
+            });
+        };
+
+        // 1. Offene Einträge aus clubs/{clubId}/members
         Object.entries(membersMap || {}).forEach(([uid, entry]) => {
             if (isPendingMemberEntry(entry)) {
-                combined.set(uid, { source: "members", uid, ...(entry || {}) });
+                mergeEntry(uid, entry);
             }
         });
 
+        // 2. Zentrale Anfragen aus clubs/{clubId}/joinRequests
         Object.entries(pendingRequestsMap || {}).forEach(([uid, entry]) => {
-            const status = String(entry?.status || "pending").toLowerCase();
-            if (status === "pending" || status === "ausstehend" || !entry?.status) {
-                const existing = combined.get(uid) || {};
-                combined.set(uid, {
-                    ...existing,
-                    ...(entry || {}),
-                    source: existing.source === "members" ? "both" : "joinRequests",
-                    uid
-                });
-            }
+            mergeEntry(uid, entry);
+        });
+
+        // 3. Sparten-Anfragen aus clubs/{clubId}/departments/{deptId}/joinRequests
+        Object.entries(rawDepartmentsMap || {}).forEach(([deptId, deptData]) => {
+            if (!deptData || typeof deptData !== "object") return;
+            const deptRequests = deptData.joinRequests || {};
+            Object.entries(deptRequests).forEach(([uid, entry]) => {
+                mergeEntry(uid, entry, deptId);
+            });
         });
 
         return Array.from(combined.entries());
     }
 
     async function approveJoinRequest(uid, reqEntry, btn) {
-        if (!canAccessMgmtWithoutLedger() || !clubId) return;
+        if (!canApproveUsers() || !clubId) {
+            setFeedback("pendingFeedback", "Keine Berechtigung zur Nutzerfreigabe.", true);
+            return;
+        }
         const email = reqEntry?.email || uid;
         btn.disabled = true;
-        setFeedback("pendingFeedback", `Gebe Zugang für ${email} als Leser frei …`);
+        setFeedback("pendingFeedback", `Gebe Zugang für ${email} im Verein und in der Sparte als Leser frei …`);
 
         try {
             const nowIso = new Date().toISOString();
             const nowMs = Date.now();
             const role = "reader";
             const team = reqEntry?.team || "";
-            const initialDepts = extractRawDepartmentIds(reqEntry);
+            const initialDepts = extractRawDepartmentIds(reqEntry).filter(dId => dId && dId !== VIRTUAL_ADMIN_DEPT_ID);
             const fallbackFirstDept = departments[0]?.id ? [departments[0].id] : [DEFAULT_DEPARTMENT_ID];
-            const departmentIds = initialDepts.length ? initialDepts : fallbackFirstDept;
+            const departmentIds = initialDepts.length ? Array.from(new Set(initialDepts)) : fallbackFirstDept;
 
             const departmentRoles = {};
             departmentIds.forEach((dId) => {
-                if (dId !== VIRTUAL_ADMIN_DEPT_ID) departmentRoles[dId] = role;
+                departmentRoles[dId] = role;
             });
 
-            await update(ref(db, `clubs/${clubId}/members/${uid}`), {
+            const updates = {};
+
+            // 1. In der Vereins-Mitgliederliste aufnehmen (approved)
+            updates[`clubs/${clubId}/members/${uid}`] = {
+                ...(membersMap?.[uid] || {}),
                 uid,
                 email,
                 role,
@@ -3102,33 +3153,56 @@
                 departmentIds,
                 approvedBy: currentUser.uid,
                 approvedAt: nowIso
+            };
+
+            // 2. Gleichzeitig in allen zugeordneten Sparten-Mitgliederlisten aufnehmen
+            departmentIds.forEach((dId) => {
+                updates[`clubs/${clubId}/departments/${dId}/members/${uid}`] = {
+                    uid,
+                    email,
+                    role,
+                    status: "approved",
+                    approved: true,
+                    team,
+                    firstName: reqEntry?.firstName || "",
+                    lastName: reqEntry?.lastName || "",
+                    departmentId: dId,
+                    approvedBy: currentUser.uid,
+                    joinedAt: nowMs
+                };
             });
 
-            for (const dId of departmentIds) {
-                if (dId !== VIRTUAL_ADMIN_DEPT_ID) {
-                    await set(ref(db, `clubs/${clubId}/departments/${dId}/members/${uid}`), {
-                        uid,
-                        email,
-                        role,
-                        team,
-                        firstName: reqEntry?.firstName || "",
-                        lastName: reqEntry?.lastName || "",
-                        departmentId: dId,
-                        approvedBy: currentUser.uid,
-                        joinedAt: nowMs
-                    }).catch(() => {});
-                }
+            // 3. Aus ALLEN offenen Beitrittsanfragen entfernen (Verein + alle Sparten)
+            updates[`clubs/${clubId}/joinRequests/${uid}`] = null;
+            Object.keys(rawDepartmentsMap || {}).forEach((dId) => {
+                updates[`clubs/${clubId}/departments/${dId}/joinRequests/${uid}`] = null;
+            });
+
+            // 4. Permissions-Status aktualisieren (falls vorhanden)
+            const permSnap = await get(ref(db, `clubs/${clubId}/permissions/${uid}`)).catch(() => null);
+            if (permSnap?.exists()) {
+                updates[`clubs/${clubId}/permissions/${uid}/role`] = role;
+                updates[`clubs/${clubId}/permissions/${uid}/status`] = "approved";
+                updates[`clubs/${clubId}/permissions/${uid}/approved`] = true;
+                departmentIds.forEach((dId) => {
+                    updates[`clubs/${clubId}/permissions/${uid}/roles/dept:${dId}`] = role;
+                    updates[`clubs/${clubId}/permissions/${uid}/statuses/dept:${dId}`] = "approved";
+                });
             }
 
-            await set(ref(db, `users/${uid}/memberships/${clubId}`), {
+            // 5. Membership beim User-Profil speichern
+            updates[`users/${uid}/memberships/${clubId}`] = {
                 clubId,
                 clubName,
                 role,
+                status: "approved",
                 departmentRoles,
                 team,
                 departmentIds,
-                pendingRole: role
-            });
+                pendingRole: null
+            };
+
+            await update(ref(db), updates);
 
             let targetUserData = {};
             try {
@@ -3153,15 +3227,14 @@
             await push(ref(db, `clubs/${clubId}/roleAudit`), {
                 targetUid: uid,
                 targetEmail: email,
-                action: "central_approve_reader",
+                action: "approve_club_and_department_reader",
                 role,
                 departmentIds,
                 actorUid: currentUser.uid,
                 createdAt: nowMs
             }).catch(() => {});
 
-            await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`)).catch(() => {});
-            setFeedback("pendingFeedback", `${email} wurde für „${clubName}“ als Leser freigegeben.`);
+            setFeedback("pendingFeedback", `${email} wurde gleichzeitig im Verein und in der Sparte als Leser aufgenommen.`);
         } catch (err) {
             console.error("Approve join request error:", err);
             setFeedback("pendingFeedback", `Freigabe fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
@@ -3170,7 +3243,10 @@
     }
 
     async function rejectJoinRequest(uid, reqEntry, btn) {
-        if (!canAccessMgmtWithoutLedger() || !clubId) return;
+        if (!canApproveUsers() || !clubId) {
+            setFeedback("pendingFeedback", "Keine Berechtigung zur Nutzerfreigabe.", true);
+            return;
+        }
         const email = reqEntry?.email || uid;
         if (!confirm(`Beitrittsanfrage von ${email} für „${clubName}“ ablehnen?`)) return;
 
@@ -3178,11 +3254,16 @@
         setFeedback("pendingFeedback", `Lehne Anfrage von ${email} ab …`);
 
         try {
-            await remove(ref(db, `clubs/${clubId}/joinRequests/${uid}`)).catch(() => {});
-            if (reqEntry?.source === "members" || reqEntry?.source === "both" || isPendingMemberEntry(membersMap?.[uid])) {
-                await remove(ref(db, `clubs/${clubId}/members/${uid}`));
+            const updates = {};
+            updates[`clubs/${clubId}/joinRequests/${uid}`] = null;
+            Object.keys(rawDepartmentsMap || {}).forEach((dId) => {
+                updates[`clubs/${clubId}/departments/${dId}/joinRequests/${uid}`] = null;
+            });
+            if (isPendingMemberEntry(membersMap?.[uid])) {
+                updates[`clubs/${clubId}/members/${uid}`] = null;
             }
-            setFeedback("pendingFeedback", `Anfrage von ${email} wurde abgelehnt.`);
+            await update(ref(db), updates);
+            setFeedback("pendingFeedback", `Anfrage von ${email} wurde in allen Listen abgelehnt und entfernt.`);
         } catch (err) {
             console.error("Reject join request error:", err);
             setFeedback("pendingFeedback", `Ablehnen fehlgeschlagen: ${err?.code || err?.message || "Firebase-Regeln prüfen"}`, true);
@@ -3195,6 +3276,7 @@
         if (!tbody) return;
         tbody.innerHTML = "";
 
+        const canApprove = canApproveUsers();
         const entries = getCombinedPendingRequests();
         if (!entries.length) {
             const tr = document.createElement("tr");
@@ -3217,11 +3299,13 @@
             else tdUser.textContent = uid;
 
             const tdStatus = document.createElement("td");
-            const targetDept = entry?.targetDepartmentId || entry?.departmentId || entry?.registrationType || "";
-            const targetLabel = targetDept ? ` · ${getDepartmentLabel(targetDept)}` : "";
+            const deptIds = extractRawDepartmentIds(entry).filter(dId => dId && dId !== VIRTUAL_ADMIN_DEPT_ID);
+            const targetLabel = deptIds.length
+                ? ` · ${deptIds.map(id => getDepartmentLabel(id)).join(", ")}`
+                : "";
             const pill = document.createElement("span");
             pill.className = "status-pending";
-            pill.textContent = `Ausstehend${targetLabel} · Leser`;
+            pill.textContent = `Ausstehend (Verein${targetLabel ? " & Sparte" : ""})${targetLabel} · Leser`;
             tdStatus.appendChild(pill);
 
             const tdActions = document.createElement("td");
@@ -3232,12 +3316,16 @@
             approveBtn.type = "button";
             approveBtn.className = "btn btn-success member-delete-btn";
             approveBtn.textContent = "Freigeben";
+            approveBtn.disabled = !canApprove;
+            approveBtn.title = canApprove ? "Im Verein und in der Sparte freigeben" : "Kein Recht: Nutzerfreigabe";
             approveBtn.onclick = () => approveJoinRequest(uid, entry || {}, approveBtn);
 
             const rejectBtn = document.createElement("button");
             rejectBtn.type = "button";
             rejectBtn.className = "btn btn-danger member-delete-btn";
             rejectBtn.textContent = "Ablehnen";
+            rejectBtn.disabled = !canApprove;
+            rejectBtn.title = canApprove ? "Anfrage in Verein und Sparte ablehnen" : "Kein Recht: Nutzerfreigabe";
             rejectBtn.onclick = () => rejectJoinRequest(uid, entry || {}, rejectBtn);
 
             wrap.append(approveBtn, rejectBtn);
@@ -4270,6 +4358,8 @@
             renderSidebarDepartments();
             if (canAccessMgmtWithoutLedger()) {
                 renderMembers(membersMap);
+            }
+            if (canAccessMgmtWithoutLedger() || canApproveUsers()) {
                 renderPendingRequests();
             }
             if (editingMemberUid || isCreatingNewMember) {
@@ -4280,7 +4370,7 @@
 
         onValue(joinRequestsRef, (snap) => {
             pendingRequestsMap = snap.val() || {};
-            if (canAccessMgmtWithoutLedger()) renderPendingRequests();
+            if (canAccessMgmtWithoutLedger() || canApproveUsers()) renderPendingRequests();
         });
 
         onValue(bannedRef, async (snap) => {
@@ -4328,6 +4418,7 @@
             renderDepartmentsManager();
             renderClubDocs();
             if (canAccessMgmtWithoutLedger()) renderMembers(membersMap);
+            if (canAccessMgmtWithoutLedger() || canApproveUsers()) renderPendingRequests();
             if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
         });
 
