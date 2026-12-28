@@ -95,14 +95,14 @@ header {
     margin-bottom: 0.35rem;
 }
 
-/* Vereins-Untermenü (analog zu Sparten-Akkordeon) */
+/* Vereins-Untermenü (ohne äußeren Rahmen) */
 aside.sidebar .club-nav-group {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
-    border: 1px solid var(--crest-border);
+    border: none;
     border-radius: 10px;
-    background: #ffffff;
+    background: transparent;
     overflow: hidden;
 }
 aside.sidebar .club-nav-group .club-chevron {
@@ -120,7 +120,7 @@ aside.sidebar .club-subnav-items {
     gap: 0.22rem;
     padding: 0.35rem 0.65rem 0.65rem 1.15rem;
     background: #ffffff;
-    border-top: none;
+    border: none;
 }
 aside.sidebar .club-nav-group.collapsed .club-subnav-items {
     display: none;
@@ -158,11 +158,11 @@ aside.sidebar .club-subnav-items .nav-item.active {
     color: #ffffff;
 }
 
-/* Sparten-Akkordeon (identische Struktur & erhöhte Spezifität) */
+/* Sparten-Akkordeon (ohne äußeren Rahmen) */
 aside.sidebar #sidebarDepartmentsContainer .dept-group {
-    border: 1px solid var(--crest-border);
+    border: none;
     border-radius: 10px;
-    background: #ffffff;
+    background: transparent;
     margin-bottom: 0.45rem;
     overflow: hidden;
 }
@@ -213,7 +213,7 @@ aside.sidebar #sidebarDepartmentsContainer .dept-nav-items {
     gap: 0.22rem;
     padding: 0.35rem 0.65rem 0.65rem 1.15rem;
     background: #ffffff;
-    border-top: none;
+    border: none;
 }
 aside.sidebar #sidebarDepartmentsContainer .dept-group.collapsed .dept-nav-items {
     display: none;
