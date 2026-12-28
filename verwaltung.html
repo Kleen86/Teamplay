@@ -13,15 +13,6 @@
             min-width: 105px;
             max-width: 155px;
         }
-        .btn-navy-gradient {
-            background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #93c5fd 100%);
-            color: #ffffff;
-            border: 1px solid rgba(15, 23, 42, 0.22);
-            font-weight: 700;
-        }
-        .btn-navy-gradient:hover:not(:disabled) {
-            filter: brightness(1.06);
-        }
         .member-edit-btn {
             padding: 0.25rem 0.5rem;
             font-size: 0.85rem;
@@ -94,7 +85,6 @@
     <div id="sidebarDepartmentsContainer"></div>
 
     <div class="sidebar-spacer"></div>
-    <button type="button" class="settings-nav-btn" id="navSettings">Einstellungen</button>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
@@ -245,14 +235,14 @@
                                 Hier werden die Stammdaten und Berechtigungen der Mitglieder des Vereins verwaltet. Über das Stiftsymbol vor einem Mitglied lassen sich die persönlichen Daten und das Beitragsmodell erfassen; über <strong>Rollen &amp; Sparten</strong> werden getrennte Vereins- und Spartenrollen vergeben.
                             </p>
                         </div>
-                        <button type="button" class="btn btn-navy-gradient" id="openNewMemberModalBtn">+Mitglied erfassen</button>
+                        <button type="button" class="btn btn-primary" id="openNewMemberModalBtn">+ Mitglied erfassen</button>
                     </div>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
                         <table class="members-table">
                             <thead>
                                 <tr>
-                                    <th>Mitglied</th>
+                                    <th>Bearbeiten</th>
                                     <th>Nachname</th>
                                     <th>Vorname</th>
                                     <th>E-Mailadresse</th>
@@ -352,7 +342,7 @@
                             Beitragsmodelle anlegen und verwalten. Die Bezeichnungen stehen anschließend im Mitglieder-Bearbeitungsfenster zur Auswahl.
                         </p>
                     </div>
-                    <button type="button" class="btn btn-navy-gradient" id="openFeeModelModalBtn">+ Beitragsmodell anlegen</button>
+                    <button type="button" class="btn btn-primary" id="openFeeModelModalBtn">+ Beitragsmodell anlegen</button>
                 </div>
                 <div class="profile-feedback" id="feeModelsFeedback"></div>
                 <div class="fee-models-list" id="feeModelsListContainer"></div>
@@ -524,7 +514,7 @@
         </form>
         <div class="modal-footer">
             <button type="button" class="btn" id="cancelFeeModelModalBtn">Abbrechen</button>
-            <button type="submit" form="feeModelForm" class="btn btn-navy-gradient" id="saveFeeModelBtn">Speichern</button>
+            <button type="submit" form="feeModelForm" class="btn btn-primary" id="saveFeeModelBtn">Speichern</button>
         </div>
     </div>
 </div>
@@ -2045,16 +2035,6 @@
         window.location.href = "index.html";
     });
 
-    document.getElementById("navSettings").addEventListener("click", async () => {
-        if (!currentUser || !clubId) return;
-        await update(ref(db, `users/${currentUser.uid}`), {
-            clubId,
-            clubName,
-            activeDepartmentId: departments[0]?.id || DEFAULT_DEPARTMENT_ID
-        });
-        window.location.href = "sparte.html?tab=settings";
-    });
-
     function applyTabVisibilityAndAccess() {
         const tabsBar = document.querySelector(".mgmt-tabs-bar");
         const allowedAll = getAllowedMgmtTabs();
@@ -3136,11 +3116,7 @@
             editBtn.disabled = !canEdit;
             editBtn.addEventListener("click", () => openMemberDetailsModal(uid));
 
-            const badgeSpan = document.createElement("span");
-            badgeSpan.textContent = m.manualEntry ? "Manuell" : "Account";
-            badgeSpan.style.fontSize = "0.78rem";
-            badgeSpan.style.color = "var(--text-muted)";
-            nameWrap.append(editBtn, badgeSpan);
+            nameWrap.append(editBtn);
             tdEdit.appendChild(nameWrap);
 
             const tdLastName = document.createElement("td");
