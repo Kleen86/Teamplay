@@ -120,7 +120,7 @@ aside.sidebar .club-subnav-items {
     gap: 0.22rem;
     padding: 0.35rem 0.65rem 0.65rem 1.15rem;
     background: #ffffff;
-    border-top: 1px solid rgba(197, 220, 242, 0.7);
+    border-top: none;
 }
 aside.sidebar .club-nav-group.collapsed .club-subnav-items {
     display: none;
@@ -213,7 +213,7 @@ aside.sidebar #sidebarDepartmentsContainer .dept-nav-items {
     gap: 0.22rem;
     padding: 0.35rem 0.65rem 0.65rem 1.15rem;
     background: #ffffff;
-    border-top: 1px solid rgba(197, 220, 242, 0.7);
+    border-top: none;
 }
 aside.sidebar #sidebarDepartmentsContainer .dept-group.collapsed .dept-nav-items {
     display: none;
