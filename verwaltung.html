@@ -7,394 +7,11 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        /* Header: Rollenanzeige um 20% verkleinert in der Zeile unter dem Verein, rechts neben dem Logo */
-        .header-subtitle-row {
-            display: flex;
-            align-items: center;
-            gap: 0.45rem;
-            margin-top: 0.08rem;
-        }
-        .header-right--subrow {
-            align-items: flex-end;
-        }
-        .role-pill--subrow {
-            font-size: 0.72rem;
-            padding: 0.14rem 0.52rem;
-            line-height: 1.15;
-            transform: scale(0.8);
-            transform-origin: right center;
-            white-space: nowrap;
-        }
-
-        /* Sidebar Untermenü für Vereine (analog zu Sparten) */
-        .club-nav-group {
-            display: flex;
-            flex-direction: column;
-            gap: 0.2rem;
-        }
-        .club-nav-group.collapsed .club-subnav-items {
-            display: none;
-        }
-        .club-nav-group .club-chevron {
-            transition: transform 0.18s ease;
-            display: inline-block;
-            font-size: 0.85rem;
-        }
-        .club-nav-group.collapsed .club-chevron {
-            transform: rotate(-90deg);
-        }
-        .club-subnav-items {
-            display: flex;
-            flex-direction: column;
-            gap: 0.18rem;
-            padding-left: 0.75rem;
-            margin-bottom: 0.25rem;
-        }
-        .club-subnav-items .nav-item.active-subnav {
-            background: var(--crest-soft, #eef4fa);
-            color: var(--crest-dark, #08437d);
-            font-weight: 700;
-        }
-
-        /* Kompaktes Mannschafts-/Zielgruppen-Dropdown */
-        .schedule-form-grid {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-end;
-            gap: 0.65rem;
-        }
+        /* Nur kompakte Feldbreiten, die nicht im allgemeinen Grid stecken */
         #scheduleTargetMode {
             width: auto;
             min-width: 105px;
             max-width: 155px;
-        }
-
-        .matrix-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.85rem;
-        }
-        .matrix-table th,
-        .matrix-table td {
-            border: 1px solid var(--crest-border, #c6d8ec);
-            padding: 0.45rem 0.55rem;
-            vertical-align: middle;
-        }
-        .matrix-table thead th {
-            background: var(--crest-soft, #eef4fa);
-            color: var(--crest-dark, #08437d);
-            font-weight: 700;
-            text-align: center;
-            white-space: nowrap;
-        }
-        .matrix-table thead th:first-child {
-            text-align: left;
-        }
-        .matrix-group-row td {
-            background: rgba(8, 67, 125, 0.08);
-            color: var(--crest-dark, #08437d);
-            font-weight: 700;
-            font-size: 0.82rem;
-            letter-spacing: 0.02em;
-            padding: 0.5rem 0.6rem;
-        }
-        .matrix-perm-label {
-            display: flex;
-            flex-direction: column;
-            gap: 0.1rem;
-        }
-        .matrix-perm-mode {
-            font-size: 0.72rem;
-            color: var(--text-muted, #64748b);
-        }
-        .matrix-check-cell {
-            text-align: center;
-        }
-        .matrix-check-cell input[type="checkbox"] {
-            width: 17px;
-            height: 17px;
-            cursor: pointer;
-            accent-color: var(--crest-dark, #08437d);
-        }
-        .matrix-check-cell input[type="checkbox"]:disabled {
-            cursor: not-allowed;
-            opacity: 0.65;
-        }
-        .matrix-footer-actions {
-            margin-top: 0.75rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.6rem;
-            flex-wrap: wrap;
-        }
-
-        /* Rollen & Sparten Modal-Tabelle */
-        .roles-depts-modal-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.88rem;
-        }
-        .roles-depts-modal-table th,
-        .roles-depts-modal-table td {
-            border: 1px solid var(--crest-border, #c6d8ec);
-            padding: 0.55rem 0.7rem;
-            vertical-align: middle;
-        }
-        .roles-depts-modal-table thead th {
-            background: var(--crest-soft, #eef4fa);
-            color: var(--crest-dark, #08437d);
-            font-weight: 800;
-            text-align: left;
-        }
-        .dept-role-select {
-            width: 100%;
-            padding: 0.38rem 0.55rem;
-            border-radius: 7px;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            background: #fff;
-            font-size: 0.86rem;
-            color: var(--text);
-        }
-        .dept-sub-hint {
-            display: block;
-            font-size: 0.74rem;
-            color: var(--text-muted);
-            margin-top: 0.12rem;
-            font-weight: 400;
-        }
-
-        /* Kassenbuch */
-        .cashbook-header {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-            margin-bottom: 0.65rem;
-        }
-        .cashbook-filter-bar {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            flex-wrap: wrap;
-            padding: 0.35rem 0.55rem;
-            border-radius: 8px;
-            background: var(--crest-soft, #eef4fa);
-            border: 1px solid var(--crest-border, #c6d8ec);
-            margin-bottom: 0.6rem;
-        }
-        .cashbook-filter-field {
-            display: flex;
-            align-items: center;
-            gap: 0.3rem;
-        }
-        .cashbook-filter-field label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: var(--crest-dark, #08437d);
-        }
-        .cashbook-filter-field input[type="date"] {
-            width: 112px;
-            padding: 0.2rem 0.35rem;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            border-radius: 6px;
-            background: #fff;
-            font-size: 0.76rem;
-        }
-        .cashbook-filter-bar .btn {
-            padding: 0.22rem 0.5rem;
-            font-size: 0.76rem;
-        }
-        .cashbook-summary {
-            display: flex;
-            gap: 0.5rem;
-            flex-wrap: wrap;
-            margin-bottom: 0.65rem;
-        }
-        .cashbook-kpi {
-            background: var(--crest-soft, #eef4fa);
-            border: 1px solid var(--crest-border, #c6d8ec);
-            border-radius: 8px;
-            padding: 0.3rem 0.55rem;
-            min-width: 95px;
-        }
-        .cashbook-kpi-label {
-            font-size: 0.68rem;
-            color: var(--text-muted, #64748b);
-            line-height: 1.1;
-        }
-        .cashbook-kpi-value {
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: var(--crest-dark, #08437d);
-            margin-top: 0.08rem;
-            line-height: 1.15;
-        }
-        .cashbook-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.88rem;
-        }
-        .cashbook-table th,
-        .cashbook-table td {
-            border: 1px solid var(--crest-border, #c6d8ec);
-            padding: 0.5rem 0.65rem;
-            vertical-align: middle;
-        }
-        .cashbook-table thead th {
-            background: var(--crest-soft, #eef4fa);
-            color: var(--crest-dark, #08437d);
-            font-weight: 700;
-            text-align: left;
-            white-space: nowrap;
-        }
-        .cashbook-table th.num,
-        .cashbook-table td.num {
-            text-align: right;
-            white-space: nowrap;
-            font-variant-numeric: tabular-nums;
-        }
-        .cashbook-table th.center,
-        .cashbook-table td.center {
-            text-align: center;
-            white-space: nowrap;
-        }
-        .doc-icon-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-            padding: 0.25rem 0.5rem;
-            border-radius: 7px;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            background: #fff;
-            color: var(--crest-dark, #08437d);
-            font-size: 0.82rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .doc-icon-btn:hover {
-            background: var(--crest-soft, #eef4fa);
-        }
-        .doc-icon-btn.pdf {
-            color: #b91c1c;
-            border-color: #fecaca;
-            background: #fef2f2;
-        }
-        .doc-icon-btn.pdf:hover {
-            background: #fee2e2;
-        }
-
-        /* Zentrale Dokumente */
-        .doc-scope-pill {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.16rem 0.48rem;
-            border-radius: 999px;
-            font-size: 0.72rem;
-            font-weight: 700;
-            background: var(--crest-soft, #eef4fa);
-            color: var(--crest-dark, #08437d);
-            border: 1px solid var(--crest-border, #c6d8ec);
-            margin-right: 0.25rem;
-            margin-bottom: 0.18rem;
-        }
-        .doc-depts-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.45rem 0.75rem;
-            padding: 0.55rem 0.65rem;
-            border-radius: 8px;
-            background: var(--crest-soft, #eef4fa);
-            border: 1px solid var(--crest-border, #c6d8ec);
-        }
-        .doc-depts-grid label {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-            font-size: 0.84rem;
-            cursor: pointer;
-        }
-
-        /* Modal: Kassenbuchung, Dokument & Rollen/Sparten */
-        .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.55);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-            z-index: 2000;
-        }
-        .modal-backdrop.hidden {
-            display: none;
-        }
-        .modal-card {
-            width: 100%;
-            max-width: 560px;
-            max-height: 90vh;
-            background: #fff;
-            border-radius: 14px;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        .modal-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.85rem 1.1rem;
-            background: var(--crest-soft, #eef4fa);
-            border-bottom: 1px solid var(--crest-border, #c6d8ec);
-        }
-        .modal-header h3 {
-            margin: 0;
-            font-size: 1rem;
-            color: var(--crest-dark, #08437d);
-        }
-        .modal-body {
-            padding: 1rem 1.1rem;
-            overflow: auto;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 0.85rem;
-        }
-        .modal-footer {
-            padding: 0.75rem 1.1rem;
-            border-top: 1px solid var(--crest-border, #c6d8ec);
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 0.5rem;
-            background: #f8fafc;
-        }
-        .form-grid-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.75rem;
-        }
-        @media (max-width: 600px) {
-            .form-grid-2 {
-                grid-template-columns: 1fr;
-            }
-        }
-        .doc-drop-box {
-            border: 1.5px dashed var(--crest-border, #94a3b8);
-            border-radius: 10px;
-            padding: 0.85rem;
-            background: var(--crest-soft, #eef4fa);
-            display: flex;
-            flex-direction: column;
-            gap: 0.35rem;
-        }
-
-        .hidden {
-            display: none !important;
         }
     </style>
 </head>
@@ -946,7 +563,6 @@
         "dokumente"
     ];
 
-    /* Neue thematische Gruppierung für die beiden Untermenüpunkte */
     const MGMT_SECTIONS = {
         verein: ["verwaltung", "sparten", "sportstaetten", "trainingszeiten", "dokumente"],
         mitglieder: ["berechtigungen", "kassenbuch"]
@@ -1129,7 +745,6 @@
             .replace(/"/g, "&quot;");
     }
 
-    /* --- ZUSATZFENSTER: ROLLEN & SPARTEN --- */
     function openRolesDeptsModal(uid) {
         if (!canAccessMgmtWithoutLedger()) return;
         const member = membersMap?.[uid];
@@ -1236,7 +851,6 @@
         });
     }
 
-    /* --- ZENTRALE DOKUMENTE --- */
     const clubDocModalBackdrop = document.getElementById("clubDocModalBackdrop");
     const clubDocForm = document.getElementById("clubDocForm");
     const clubDocFileInput = document.getElementById("clubDocFileInput");
@@ -1463,7 +1077,6 @@
         });
     }
 
-    /* --- KASSENBUCH --- */
     const cashbookModalBackdrop = document.getElementById("cashbookModalBackdrop");
     const cashbookForm = document.getElementById("cashbookForm");
     const cbDocInput = document.getElementById("cbDocInput");
@@ -1609,7 +1222,6 @@
         }
     });
 
-    /* --- DOKUMENTENVORSCHAU --- */
     function clearPreviewBlobUrl() {
         if (activePreviewBlobUrl) {
             URL.revokeObjectURL(activePreviewBlobUrl);
@@ -2012,7 +1624,6 @@
             return;
         }
 
-        // Sicherstellen, dass activeMgmtSection mindestens einen erlaubten Reiter hat
         let sectionAllowed = getAllowedTabsForSection(activeMgmtSection);
         if (!sectionAllowed.length) {
             activeMgmtSection = activeMgmtSection === "verein" ? "mitglieder" : "verein";
@@ -2181,7 +1792,6 @@
         }
     }
 
-    /* --- SPORTSTÄTTEN (Hallen) --- */
     function renderHalls() {
         const list = document.getElementById("hallList");
         const schedSelect = document.getElementById("scheduleHall");
@@ -2258,7 +1868,6 @@
         }
     });
 
-    /* --- TRAININGSZEITEN (Trainingstage) --- */
     scheduleTargetMode.addEventListener("change", () => {
         const isCustom = scheduleTargetMode.value === "__CUSTOM__";
         scheduleCustomWrap.classList.toggle("hidden", !isCustom);
@@ -2396,7 +2005,6 @@
         }
     });
 
-    /* --- ZENTRALE BERECHTIGUNGEN, GETRENNTE ROLLENZUWEISUNG, FREIGABEN & SPERRLISTE --- */
     function isPendingMemberEntry(entry) {
         if (!entry || typeof entry !== "object") return false;
         const status = String(entry.status || "").toLowerCase();
@@ -3081,7 +2689,7 @@
         entries.forEach(([id, info]) => {
             if (!knownClubIds.has(id)) {
                 knownClubIds.add(id);
-                collapsedClubs.add(id); // Standardmäßig geschlossen
+                collapsedClubs.add(id);
             }
 
             const isCurrentClub = id === clubId;
