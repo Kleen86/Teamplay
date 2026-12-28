@@ -24,20 +24,18 @@
             gap: 0.45rem;
             white-space: nowrap;
         }
-        .fee-models-list {
-            display: grid;
-            gap: 0.55rem;
+        .fee-models-table-wrap {
             margin-top: 0.75rem;
         }
-        .fee-model-card {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.65rem 0.85rem;
-            border: 1px solid var(--crest-border);
-            border-radius: 10px;
-            background: var(--crest-soft);
+        .fee-models-table th.num,
+        .fee-models-table td.num {
+            text-align: right;
+            white-space: nowrap;
+        }
+        .fee-models-table th.center,
+        .fee-models-table td.center {
+            text-align: center;
+            white-space: nowrap;
         }
         .fee-model-title {
             font-weight: 700;
@@ -345,7 +343,19 @@
                     <button type="button" class="btn btn-primary" id="openFeeModelModalBtn">+ Beitragsmodell anlegen</button>
                 </div>
                 <div class="profile-feedback" id="feeModelsFeedback"></div>
-                <div class="fee-models-list" id="feeModelsListContainer"></div>
+                <div class="table-wrap fee-models-table-wrap">
+                    <table class="members-table fee-models-table">
+                        <thead>
+                            <tr>
+                                <th>Modell</th>
+                                <th class="num">Monatsbeitrag</th>
+                                <th class="num">Jahresbeitrag</th>
+                                <th class="center">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feeModelsTableBody"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
@@ -506,9 +516,15 @@
                 <label for="feeModelName">Bezeichnung</label>
                 <input type="text" id="feeModelName" placeholder="z. B. Erwachsene Aktiv" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             </div>
-            <div class="field-group">
-                <label for="feeModelAmount">Betrag (€)</label>
-                <input type="number" id="feeModelAmount" step="0.01" placeholder="z. B. 120.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="feeModelMonthly">Monatsbeitrag (€)</label>
+                    <input type="number" id="feeModelMonthly" step="0.01" placeholder="z. B. 10.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="feeModelYearly">Jahresbeitrag (€)</label>
+                    <input type="number" id="feeModelYearly" step="0.01" placeholder="z. B. 120.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
             </div>
             <div class="profile-feedback" id="feeModelFormFeedback"></div>
         </form>
@@ -760,6 +776,7 @@
     let bannedUsersMap = {};
     let feeModelsList = [];
     let feeModelsRef = null;
+    let isSyncingFeeAmounts = false;
     let editingMemberUid = null;
     let isCreatingNewMember = false;
     let roleMatrixState = cloneDefaultRoleMatrix();
@@ -819,6 +836,8 @@
     const memberDetailsForm = document.getElementById("memberDetailsForm");
     const feeModelModalBackdrop = document.getElementById("feeModelModalBackdrop");
     const feeModelForm = document.getElementById("feeModelForm");
+    const feeModelMonthlyInput = document.getElementById("feeModelMonthly");
+    const feeModelYearlyInput = document.getElementById("feeModelYearly");
 
     const rolesDeptsModalBackdrop = document.getElementById("rolesDeptsModalBackdrop");
     const rolesDeptsModalTableBody = document.getElementById("rolesDeptsModalTableBody");
@@ -905,6 +924,33 @@
     function formatEur(val) {
         const num = Number(val) || 0;
         return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(num);
+    }
+
+    function roundTwo(val) {
+        return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+    }
+
+    function getFeeModelAmounts(model) {
+        const hasMonthly = model?.monthlyAmount !== undefined && model?.monthlyAmount !== null && model?.monthlyAmount !== "";
+        const hasYearly = model?.yearlyAmount !== undefined && model?.yearlyAmount !== null && model?.yearlyAmount !== "";
+        const legacyAmount = Number(model?.amount);
+
+        let monthly = hasMonthly ? Number(model.monthlyAmount) : NaN;
+        let yearly = hasYearly ? Number(model.yearlyAmount) : NaN;
+
+        if (Number.isNaN(monthly) && !Number.isNaN(yearly)) {
+            monthly = roundTwo(yearly / 12);
+        } else if (Number.isNaN(yearly) && !Number.isNaN(monthly)) {
+            yearly = roundTwo(monthly * 12);
+        } else if (Number.isNaN(monthly) && Number.isNaN(yearly) && !Number.isNaN(legacyAmount)) {
+            yearly = roundTwo(legacyAmount);
+            monthly = roundTwo(yearly / 12);
+        }
+
+        return {
+            monthlyAmount: Number.isNaN(monthly) ? 0 : roundTwo(monthly),
+            yearlyAmount: Number.isNaN(yearly) ? 0 : roundTwo(yearly)
+        };
     }
 
     function formatDateDe(isoDate) {
@@ -1066,6 +1112,34 @@
         }
     });
 
+    feeModelMonthlyInput.addEventListener("input", () => {
+        if (isSyncingFeeAmounts) return;
+        isSyncingFeeAmounts = true;
+        if (feeModelMonthlyInput.value === "") {
+            feeModelYearlyInput.value = "";
+        } else {
+            const monthly = Number(feeModelMonthlyInput.value);
+            if (!Number.isNaN(monthly)) {
+                feeModelYearlyInput.value = (roundTwo(monthly * 12)).toFixed(2);
+            }
+        }
+        isSyncingFeeAmounts = false;
+    });
+
+    feeModelYearlyInput.addEventListener("input", () => {
+        if (isSyncingFeeAmounts) return;
+        isSyncingFeeAmounts = true;
+        if (feeModelYearlyInput.value === "") {
+            feeModelMonthlyInput.value = "";
+        } else {
+            const yearly = Number(feeModelYearlyInput.value);
+            if (!Number.isNaN(yearly)) {
+                feeModelMonthlyInput.value = (roundTwo(yearly / 12)).toFixed(2);
+            }
+        }
+        isSyncingFeeAmounts = false;
+    });
+
     function openFeeModelModal() {
         if (!canAccessMgmtWithoutLedger()) {
             setFeedback("feeModelsFeedback", "Keine Berechtigung zum Anlegen von Beitragsmodellen.", true);
@@ -1095,11 +1169,20 @@
         if (!canAccessMgmtWithoutLedger() || !clubId || !feeModelsRef) return;
 
         const name = document.getElementById("feeModelName").value.trim();
-        const amount = Number(document.getElementById("feeModelAmount").value);
-        if (!name || Number.isNaN(amount)) {
-            setFeedback("feeModelFormFeedback", "Bitte Bezeichnung und Betrag angeben.", true);
+        const rawMonthly = feeModelMonthlyInput.value;
+        const rawYearly = feeModelYearlyInput.value;
+        let monthlyAmount = rawMonthly !== "" ? Number(rawMonthly) : NaN;
+        let yearlyAmount = rawYearly !== "" ? Number(rawYearly) : NaN;
+
+        if (!name || (Number.isNaN(monthlyAmount) && Number.isNaN(yearlyAmount))) {
+            setFeedback("feeModelFormFeedback", "Bitte Bezeichnung sowie Monats- oder Jahresbeitrag angeben.", true);
             return;
         }
+
+        if (Number.isNaN(yearlyAmount)) yearlyAmount = roundTwo(monthlyAmount * 12);
+        if (Number.isNaN(monthlyAmount)) monthlyAmount = roundTwo(yearlyAmount / 12);
+        monthlyAmount = roundTwo(monthlyAmount);
+        yearlyAmount = roundTwo(yearlyAmount);
 
         const saveBtn = document.getElementById("saveFeeModelBtn");
         saveBtn.disabled = true;
@@ -1110,7 +1193,9 @@
             await set(newRef, {
                 id: newRef.key,
                 name,
-                amount,
+                monthlyAmount,
+                yearlyAmount,
+                amount: yearlyAmount,
                 createdAt: Date.now()
             });
             closeFeeModelModal();
@@ -1124,35 +1209,41 @@
     });
 
     function renderFeeModels() {
-        const container = document.getElementById("feeModelsListContainer");
+        const tbody = document.getElementById("feeModelsTableBody");
         const openBtn = document.getElementById("openFeeModelModalBtn");
         const canEdit = canAccessMgmtWithoutLedger();
         if (openBtn) openBtn.disabled = !canEdit;
-        if (!container) return;
+        if (!tbody) return;
 
-        container.innerHTML = "";
+        tbody.innerHTML = "";
         if (!feeModelsList.length) {
-            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Noch keine Beitragsmodelle angelegt.</p>';
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 4;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Noch keine Beitragsmodelle angelegt.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
             return;
         }
 
         feeModelsList.forEach((model) => {
-            const card = document.createElement("div");
-            card.className = "fee-model-card";
+            const { monthlyAmount, yearlyAmount } = getFeeModelAmounts(model);
+            const tr = document.createElement("tr");
 
-            const left = document.createElement("div");
-            left.innerHTML = `<div class="fee-model-title">${escapeHtml(model.name || "Beitragsmodell")}</div>`;
+            const tdModel = document.createElement("td");
+            tdModel.innerHTML = `<span class="fee-model-title">${escapeHtml(model.name || "Beitragsmodell")}</span>`;
 
-            const right = document.createElement("div");
-            right.style.display = "flex";
-            right.style.alignItems = "center";
-            right.style.gap = "0.6rem";
+            const tdMonthly = document.createElement("td");
+            tdMonthly.className = "num fee-model-amount";
+            tdMonthly.textContent = formatEur(monthlyAmount);
 
-            const amt = document.createElement("span");
-            amt.className = "fee-model-amount";
-            amt.textContent = formatEur(model.amount);
-            right.appendChild(amt);
+            const tdYearly = document.createElement("td");
+            tdYearly.className = "num fee-model-amount";
+            tdYearly.textContent = formatEur(yearlyAmount);
 
+            const tdAction = document.createElement("td");
+            tdAction.className = "center";
             if (canEdit) {
                 const delBtn = document.createElement("button");
                 delBtn.type = "button";
@@ -1168,11 +1259,13 @@
                         setFeedback("feeModelsFeedback", `Löschen fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
                     }
                 };
-                right.appendChild(delBtn);
+                tdAction.appendChild(delBtn);
+            } else {
+                tdAction.textContent = "–";
             }
 
-            card.append(left, right);
-            container.appendChild(card);
+            tr.append(tdModel, tdMonthly, tdYearly, tdAction);
+            tbody.appendChild(tr);
         });
     }
 
