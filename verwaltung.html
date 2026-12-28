@@ -24,6 +24,16 @@
             gap: 0.45rem;
             white-space: nowrap;
         }
+        .members-table th.col-address,
+        .members-table td.col-address {
+            min-width: 240px;
+            white-space: nowrap;
+        }
+        .members-table th.col-roles-depts,
+        .members-table td.col-roles-depts {
+            min-width: 155px;
+            white-space: nowrap;
+        }
         .fee-models-table-wrap {
             margin-top: 0.75rem;
         }
@@ -67,13 +77,47 @@
             cursor: pointer;
             user-select: none;
         }
-        .partner-select-box {
-            width: 100%;
-            min-height: 108px;
-            padding: 0.45rem 0.6rem;
+        .partner-picker-row {
+            display: flex;
+            gap: 0.45rem;
+            align-items: center;
+        }
+        .partner-picker-row select {
+            flex: 1;
+            padding: 0.48rem 0.65rem;
             border: 1px solid var(--crest-border);
             border-radius: 8px;
             background: var(--crest-soft);
+        }
+        .partner-chips-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.45rem;
+        }
+        .partner-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.25rem 0.55rem;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0c4a6e;
+            border: 1px solid #bae6fd;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .partner-chip-remove {
+            border: none;
+            background: transparent;
+            color: #0369a1;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0 0.1rem;
+            line-height: 1;
+        }
+        .partner-chip-remove:hover {
+            color: #b91c1c;
         }
         .fee-muted-text {
             color: var(--text-muted);
@@ -279,12 +323,12 @@
                                     <th>E-Mailadresse</th>
                                     <th>Geburtsdatum</th>
                                     <th>Telefonnummer</th>
-                                    <th>Anschrift</th>
+                                    <th class="col-address">Anschrift</th>
                                     <th>PLZ</th>
                                     <th>Wohnort</th>
                                     <th>Eintrittsdatum</th>
                                     <th>Beitragsmodell</th>
-                                    <th>Rollen &amp; Sparten</th>
+                                    <th class="col-roles-depts">Rollen &amp; Sparten</th>
                                     <th>Aktion</th>
                                 </tr>
                             </thead>
@@ -525,10 +569,14 @@
                 </div>
             </div>
             <div class="field-group hidden" id="mdPartnerGroup">
-                <label for="mdPartnerMembersSelect">Partnermitglieder (gleiches Beitragsmodell, Mehrfachauswahl möglich)</label>
-                <select id="mdPartnerMembersSelect" class="partner-select-box" multiple></select>
+                <label for="mdPartnerMemberSelect">Partnermitglieder im Partnertarif (Beitragszahler: aktuelles Mitglied)</label>
+                <div class="partner-picker-row">
+                    <select id="mdPartnerMemberSelect"></select>
+                    <button type="button" class="btn" id="addPartnerMemberBtn">Hinzufügen</button>
+                </div>
+                <div class="partner-chips-list" id="mdPartnerChipsList"></div>
                 <div class="admin-note" id="mdPartnerHint" style="margin-top:0.25rem;">
-                    Strg/Cmd bzw. Klick gedrückt halten für mehrere Mitglieder. Nur dieses Mitglied führt die Beiträge; bei den Partnern steht „Partner“ und die Beiträge sind ausgegraut.
+                    Wähle nacheinander ein oder mehrere Mitglieder aus. Nur dieses Mitglied führt die Beiträge; bei den Partnern steht „Partner“ und die Beiträge sind ausgegraut.
                 </div>
             </div>
             <div class="field-group">
@@ -825,6 +873,7 @@
     let isSyncingFeeAmounts = false;
     let editingMemberUid = null;
     let isCreatingNewMember = false;
+    let selectedPartnerMembers = []; // [{ uid, name }]
     let roleMatrixState = cloneDefaultRoleMatrix();
     let roleMatrixRef = null;
     let clubDocsRef = null;
@@ -882,7 +931,9 @@
     const memberDetailsForm = document.getElementById("memberDetailsForm");
     const mdFeeModelSelect = document.getElementById("mdFeeModel");
     const mdPartnerGroup = document.getElementById("mdPartnerGroup");
-    const mdPartnerMembersSelect = document.getElementById("mdPartnerMembersSelect");
+    const mdPartnerMemberSelect = document.getElementById("mdPartnerMemberSelect");
+    const addPartnerMemberBtn = document.getElementById("addPartnerMemberBtn");
+    const mdPartnerChipsList = document.getElementById("mdPartnerChipsList");
 
     const feeModelModalBackdrop = document.getElementById("feeModelModalBackdrop");
     const feeModelForm = document.getElementById("feeModelForm");
@@ -1016,6 +1067,11 @@
         return false;
     }
 
+    function getMemberNameOnly(uid, member) {
+        const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim();
+        return fullName || member?.email || uid;
+    }
+
     function getMemberDisplayLabel(uid, member) {
         const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim();
         if (fullName && member?.email) return `${fullName} (${member.email})`;
@@ -1056,31 +1112,90 @@
         feeModelsList.forEach((model) => {
             const opt = document.createElement("option");
             opt.value = model.id;
-            opt.textContent = model.partnerTariff ? `${model.name} (Partnertarif)` : model.name;
+            opt.textContent = model.name;
             if (model.id === selectedId) opt.selected = true;
             mdFeeModelSelect.appendChild(opt);
         });
     }
 
-    function populatePartnerMembersSelect(selectedPartnerUids = []) {
-        if (!mdPartnerMembersSelect) return;
-        const selectedSet = new Set(Array.isArray(selectedPartnerUids) ? selectedPartnerUids : []);
-        mdPartnerMembersSelect.innerHTML = "";
+    function normalizePartnerEntries(rawList) {
+        const result = [];
+        const seen = new Set();
+        (rawList || []).forEach((item) => {
+            const uid = typeof item === "string" ? item : item?.uid;
+            if (!uid || uid === editingMemberUid || seen.has(uid)) return;
+            seen.add(uid);
+            const member = membersMap?.[uid];
+            const name = (typeof item === "object" && item?.name)
+                ? item.name
+                : getMemberNameOnly(uid, member);
+            result.push({ uid, name });
+        });
+        return result;
+    }
+
+    function populatePartnerMemberDropdown() {
+        if (!mdPartnerMemberSelect) return;
+        const chosenSet = new Set(selectedPartnerMembers.map(p => p.uid));
+        mdPartnerMemberSelect.innerHTML = "";
+
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "— Mitglied auswählen —";
+        mdPartnerMemberSelect.appendChild(emptyOpt);
 
         const entries = Object.entries(membersMap || {})
-            .filter(([uid, m]) => !isPendingMemberEntry(m) && uid !== editingMemberUid)
+            .filter(([uid, m]) => !isPendingMemberEntry(m) && uid !== editingMemberUid && !chosenSet.has(uid))
             .sort(([, a], [, b]) => getMemberDisplayLabel("", a).localeCompare(getMemberDisplayLabel("", b), "de"));
 
         entries.forEach(([uid, m]) => {
             const opt = document.createElement("option");
             opt.value = uid;
             opt.textContent = getMemberDisplayLabel(uid, m);
-            if (selectedSet.has(uid)) opt.selected = true;
-            mdPartnerMembersSelect.appendChild(opt);
+            mdPartnerMemberSelect.appendChild(opt);
+        });
+
+        addPartnerMemberBtn.disabled = entries.length === 0;
+    }
+
+    function renderPartnerChips() {
+        if (!mdPartnerChipsList) return;
+        mdPartnerChipsList.innerHTML = "";
+
+        if (!selectedPartnerMembers.length) {
+            const hint = document.createElement("span");
+            hint.className = "fee-muted-text";
+            hint.style.fontSize = "0.8rem";
+            hint.textContent = "Noch keine Partnermitglieder hinterlegt.";
+            mdPartnerChipsList.appendChild(hint);
+            return;
+        }
+
+        selectedPartnerMembers.forEach((partner) => {
+            const chip = document.createElement("span");
+            chip.className = "partner-chip";
+
+            const label = document.createElement("span");
+            label.textContent = partner.name;
+
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "partner-chip-remove";
+            removeBtn.textContent = "✕";
+            removeBtn.title = `${partner.name} entfernen`;
+            removeBtn.setAttribute("aria-label", `${partner.name} aus Partnertarif entfernen`);
+            removeBtn.addEventListener("click", () => {
+                selectedPartnerMembers = selectedPartnerMembers.filter(p => p.uid !== partner.uid);
+                renderPartnerChips();
+                populatePartnerMemberDropdown();
+            });
+
+            chip.append(label, removeBtn);
+            mdPartnerChipsList.appendChild(chip);
         });
     }
 
-    function syncPartnerSectionVisibility(preselectedUids = null) {
+    function syncPartnerSectionVisibility(preselectedEntries = null) {
         const selectedModelId = mdFeeModelSelect?.value || "";
         const model = getFeeModelById(selectedModelId);
         const showPartnerBox = Boolean(model && model.partnerTariff);
@@ -1089,25 +1204,45 @@
         mdPartnerGroup.classList.toggle("hidden", !showPartnerBox);
 
         if (!showPartnerBox) {
-            if (mdPartnerMembersSelect) mdPartnerMembersSelect.innerHTML = "";
+            selectedPartnerMembers = [];
+            mdPartnerChipsList.innerHTML = "";
+            mdPartnerMemberSelect.innerHTML = "";
             return;
         }
 
-        const currentMember = editingMemberUid ? membersMap?.[editingMemberUid] : null;
-        let initialUids = Array.isArray(preselectedUids) ? preselectedUids : [];
-        if (!preselectedUids && currentMember) {
-            if (Array.isArray(currentMember.partnerUids) && currentMember.partnerUids.length) {
-                initialUids = currentMember.partnerUids;
-            } else if (currentMember.partnerPrimaryUid && currentMember.partnerPrimaryUid !== editingMemberUid) {
-                initialUids = [currentMember.partnerPrimaryUid];
+        if (Array.isArray(preselectedEntries)) {
+            selectedPartnerMembers = normalizePartnerEntries(preselectedEntries);
+        } else if (!selectedPartnerMembers.length && editingMemberUid) {
+            const currentMember = membersMap?.[editingMemberUid] || {};
+            if (Array.isArray(currentMember.partnerMembers) && currentMember.partnerMembers.length) {
+                selectedPartnerMembers = normalizePartnerEntries(currentMember.partnerMembers);
+            } else if (Array.isArray(currentMember.partnerUids) && currentMember.partnerUids.length) {
+                selectedPartnerMembers = normalizePartnerEntries(currentMember.partnerUids);
             } else {
-                initialUids = Object.entries(membersMap || {})
+                const derived = Object.entries(membersMap || {})
                     .filter(([uid, m]) => uid !== editingMemberUid && m?.partnerPrimaryUid === editingMemberUid)
-                    .map(([uid]) => uid);
+                    .map(([uid, m]) => ({ uid, name: getMemberNameOnly(uid, m) }));
+                selectedPartnerMembers = normalizePartnerEntries(derived);
             }
         }
-        populatePartnerMembersSelect(initialUids);
+
+        renderPartnerChips();
+        populatePartnerMemberDropdown();
     }
+
+    addPartnerMemberBtn.addEventListener("click", () => {
+        const uid = mdPartnerMemberSelect.value;
+        if (!uid) return;
+        const member = membersMap?.[uid];
+        if (!member) return;
+        if (selectedPartnerMembers.some(p => p.uid === uid)) return;
+        selectedPartnerMembers.push({
+            uid,
+            name: getMemberNameOnly(uid, member)
+        });
+        renderPartnerChips();
+        populatePartnerMemberDropdown();
+    });
 
     mdFeeModelSelect.addEventListener("change", () => {
         syncPartnerSectionVisibility();
@@ -1120,6 +1255,7 @@
         }
         editingMemberUid = null;
         isCreatingNewMember = true;
+        selectedPartnerMembers = [];
 
         document.getElementById("memberDetailsModalTitle").textContent = "Mitglied erfassen";
         document.getElementById("memberDetailsEmailInfo").textContent = "Neues Mitglied ohne Login über index.html anlegen";
@@ -1147,6 +1283,7 @@
         if (!member) return;
         editingMemberUid = uid;
         isCreatingNewMember = false;
+        selectedPartnerMembers = [];
 
         document.getElementById("memberDetailsModalTitle").textContent = "Mitglied bearbeiten";
         document.getElementById("memberDetailsEmailInfo").textContent = member.email || uid;
@@ -1171,10 +1308,12 @@
     function closeMemberDetailsModal() {
         editingMemberUid = null;
         isCreatingNewMember = false;
+        selectedPartnerMembers = [];
         memberDetailsModalBackdrop.classList.add("hidden");
         memberDetailsForm.reset();
         mdPartnerGroup.classList.add("hidden");
-        if (mdPartnerMembersSelect) mdPartnerMembersSelect.innerHTML = "";
+        mdPartnerChipsList.innerHTML = "";
+        mdPartnerMemberSelect.innerHTML = "";
         setFeedback("memberDetailsFeedback", "");
     }
 
@@ -1197,20 +1336,22 @@
         const feeModelId = mdFeeModelSelect.value || "";
         const selectedModel = getFeeModelById(feeModelId);
         const isPartnerTariff = Boolean(selectedModel && selectedModel.partnerTariff);
-        const selectedPartnerUids = isPartnerTariff
-            ? Array.from(mdPartnerMembersSelect?.selectedOptions || []).map(o => o.value).filter(Boolean)
-            : [];
+        const activePartners = isPartnerTariff ? normalizePartnerEntries(selectedPartnerMembers) : [];
+        const selectedPartnerUids = activePartners.map(p => p.uid);
 
         const targetUid = isCreatingNewMember
             ? `manual_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
             : editingMemberUid;
 
-        const previousMember = !isCreatingNewMember && editingMemberUid ? (membersMap?.[editingMemberUid] || {}) : {};
         const previousPartners = new Set(
             Object.entries(membersMap || {})
                 .filter(([uid, m]) => uid !== targetUid && m?.partnerPrimaryUid === targetUid)
                 .map(([uid]) => uid)
         );
+
+        const payerName = `${document.getElementById("mdFirstName").value.trim()} ${document.getElementById("mdLastName").value.trim()}`.trim()
+            || emailVal
+            || targetUid;
 
         const payload = {
             lastName: document.getElementById("mdLastName").value.trim(),
@@ -1224,9 +1365,11 @@
             joinDate: document.getElementById("mdJoinDate").value || "",
             iban: document.getElementById("mdIban").value.trim(),
             feeModelId,
-            partnerBillingRole: selectedPartnerUids.length ? "primary" : null,
+            partnerBillingRole: activePartners.length ? "primary" : null,
             partnerPrimaryUid: null,
-            partnerUids: selectedPartnerUids.length ? selectedPartnerUids : null
+            partnerPrimaryName: null,
+            partnerUids: activePartners.length ? selectedPartnerUids : null,
+            partnerMembers: activePartners.length ? activePartners : null
         };
 
         try {
@@ -1254,16 +1397,20 @@
                 if (!nextPartnerSet.has(oldPartnerUid) && membersMap?.[oldPartnerUid]) {
                     updates[`clubs/${clubId}/members/${oldPartnerUid}/partnerBillingRole`] = null;
                     updates[`clubs/${clubId}/members/${oldPartnerUid}/partnerPrimaryUid`] = null;
+                    updates[`clubs/${clubId}/members/${oldPartnerUid}/partnerPrimaryName`] = null;
                     updates[`clubs/${clubId}/members/${oldPartnerUid}/partnerUids`] = null;
+                    updates[`clubs/${clubId}/members/${oldPartnerUid}/partnerMembers`] = null;
                 }
             });
 
-            nextPartnerSet.forEach((partnerUid) => {
-                if (!membersMap?.[partnerUid]) return;
-                updates[`clubs/${clubId}/members/${partnerUid}/feeModelId`] = feeModelId;
-                updates[`clubs/${clubId}/members/${partnerUid}/partnerBillingRole`] = "secondary";
-                updates[`clubs/${clubId}/members/${partnerUid}/partnerPrimaryUid`] = targetUid;
-                updates[`clubs/${clubId}/members/${partnerUid}/partnerUids`] = null;
+            activePartners.forEach((partner) => {
+                if (!membersMap?.[partner.uid]) return;
+                updates[`clubs/${clubId}/members/${partner.uid}/feeModelId`] = feeModelId;
+                updates[`clubs/${clubId}/members/${partner.uid}/partnerBillingRole`] = "secondary";
+                updates[`clubs/${clubId}/members/${partner.uid}/partnerPrimaryUid`] = targetUid;
+                updates[`clubs/${clubId}/members/${partner.uid}/partnerPrimaryName`] = payerName;
+                updates[`clubs/${clubId}/members/${partner.uid}/partnerUids`] = null;
+                updates[`clubs/${clubId}/members/${partner.uid}/partnerMembers`] = null;
             });
 
             await update(ref(db), updates);
@@ -1273,7 +1420,7 @@
                 "membersFeedback",
                 isCreatingNewMember
                     ? "Neues Mitglied wurde erfasst."
-                    : (selectedPartnerUids.length
+                    : (activePartners.length
                         ? "Mitgliederdaten und Partnertarif-Zuordnung gespeichert."
                         : "Mitgliederdaten gespeichert.")
             );
@@ -3403,6 +3550,7 @@
             tdPhone.textContent = m.phone || "–";
 
             const tdAddress = document.createElement("td");
+            tdAddress.className = "col-address";
             tdAddress.textContent = m.address || "–";
 
             const tdPostalCode = document.createElement("td");
@@ -3417,12 +3565,15 @@
             const tdFeeModel = document.createElement("td");
             const modelName = getFeeModelNameById(m.feeModelId);
             if (isPartnerSecondaryMember(uid, m)) {
-                tdFeeModel.innerHTML = `<span class="fee-muted-text">Partner</span>${modelName !== "–" ? ` <span class="fee-muted-text">(${escapeHtml(modelName)})</span>` : ""}`;
+                const payerName = m.partnerPrimaryName
+                    || (m.partnerPrimaryUid ? getMemberNameOnly(m.partnerPrimaryUid, membersMap?.[m.partnerPrimaryUid]) : "");
+                tdFeeModel.innerHTML = `<span class="fee-muted-text">Partner</span>${payerName ? ` <span class="fee-muted-text">(${escapeHtml(payerName)})</span>` : ""}`;
             } else {
                 tdFeeModel.textContent = modelName;
             }
 
             const tdRolesDepts = document.createElement("td");
+            tdRolesDepts.className = "col-roles-depts";
             const openModalBtn = document.createElement("button");
             openModalBtn.type = "button";
             openModalBtn.className = "btn";
