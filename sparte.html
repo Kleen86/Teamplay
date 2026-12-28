@@ -61,6 +61,36 @@
             white-space: nowrap;
         }
 
+        /* Sidebar Untermenü für Vereine (analog zu Sparten) */
+        .club-nav-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+        .club-nav-group.collapsed .club-subnav-items {
+            display: none;
+        }
+        .club-nav-group .club-chevron {
+            transition: transform 0.18s ease;
+            display: inline-block;
+            font-size: 0.85rem;
+        }
+        .club-nav-group.collapsed .club-chevron {
+            transform: rotate(-90deg);
+        }
+        .club-subnav-items {
+            display: flex;
+            flex-direction: column;
+            gap: 0.18rem;
+            padding-left: 0.75rem;
+            margin-bottom: 0.25rem;
+        }
+        .club-subnav-items .nav-item.active-subnav {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+        }
+
         /* Aktive Kalender-Ansicht zuverlässig blau markiert halten */
         .toolbar .view-btn.btn-active,
         .toolbar .view-btn.active {
@@ -1469,6 +1499,8 @@
     let rawDepartmentsMap = {};
     const collapsedDepartments = new Set();
     const knownDepartmentIds = new Set();
+    const collapsedClubs = new Set();
+    const knownClubIds = new Set();
     const deptListeners = [];
     let stopClubSchedulesListener = null;
 
@@ -1800,6 +1832,7 @@
             switchTab('club');
         }
 
+        renderSidebarClubs();
         renderSidebarDepartments();
         renderTeams();
         renderMatchTimesList();
@@ -1893,7 +1926,6 @@
         return h * 60 + m;
     }
 
-    /* Sortierhilfen: Montag (1) oben -> Sonntag (0) unten; 01:00 oben -> 24:00 unten */
     function weekdayOrderIndex(weekday) {
         const wd = Number(weekday);
         if (!Number.isInteger(wd) || wd < 0 || wd > 6) return 99;
@@ -1962,15 +1994,61 @@
         if (!entries.length && clubId) {
             entries.push([clubId, { clubId, clubName, role: currentRole }]);
         }
+
         entries.forEach(([id, info]) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'club-nav-btn' + (id === clubId ? ' active-club' : '');
-            btn.innerHTML = `<span>${escapeHtml(info?.clubName || id)}</span><span>›</span>`;
-            btn.onclick = () => {
-                window.location.href = `verwaltung.html?club=${encodeURIComponent(id)}`;
+            if (!knownClubIds.has(id)) {
+                knownClubIds.add(id);
+                collapsedClubs.add(id);
+            }
+
+            const isCurrentClub = id === clubId;
+            const roleForClub = normalizeRole(info?.role || (isCurrentClub ? membersMap?.[currentUser?.uid]?.role : 'reader') || 'reader');
+            const canSeeVerein = hasMatrixPermission('mgmt_without_ledger', roleForClub);
+            const canSeeMitglieder = hasMatrixPermission('mgmt_without_ledger', roleForClub) || hasMatrixPermission('ledger', roleForClub);
+
+            const group = document.createElement('div');
+            group.className = 'club-nav-group' + (collapsedClubs.has(id) ? ' collapsed' : '');
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'club-nav-btn' + (isCurrentClub ? ' active-club' : '');
+            toggleBtn.innerHTML = `<span>${escapeHtml(info?.clubName || id)}</span><span class="club-chevron">▾</span>`;
+            toggleBtn.onclick = () => {
+                if (collapsedClubs.has(id)) collapsedClubs.delete(id);
+                else collapsedClubs.add(id);
+                renderSidebarClubs();
             };
-            wrap.appendChild(btn);
+
+            const subItems = document.createElement('div');
+            subItems.className = 'club-subnav-items';
+
+            const goClubSection = (sectionKey) => {
+                const defaultTab = sectionKey === 'mitglieder'
+                    ? (hasMatrixPermission('mgmt_without_ledger', roleForClub) ? 'berechtigungen' : 'kassenbuch')
+                    : 'verwaltung';
+                window.location.href = `verwaltung.html?club=${encodeURIComponent(id)}&tab=${encodeURIComponent(defaultTab)}`;
+            };
+
+            if (!isCurrentClub || canSeeVerein) {
+                const btnVerein = document.createElement('button');
+                btnVerein.type = 'button';
+                btnVerein.className = 'nav-item';
+                btnVerein.textContent = 'Verein';
+                btnVerein.onclick = () => goClubSection('verein');
+                subItems.appendChild(btnVerein);
+            }
+
+            if (!isCurrentClub || canSeeMitglieder) {
+                const btnMitglieder = document.createElement('button');
+                btnMitglieder.type = 'button';
+                btnMitglieder.className = 'nav-item';
+                btnMitglieder.textContent = 'Mitglieder';
+                btnMitglieder.onclick = () => goClubSection('mitglieder');
+                subItems.appendChild(btnMitglieder);
+            }
+
+            group.append(toggleBtn, subItems);
+            wrap.appendChild(group);
         });
     }
 
@@ -4739,6 +4817,7 @@
             ...(userMemberships[clubId] || {}),
             clubId,
             clubName,
+            role: normalizeRole(mData?.role || userMemberships[clubId]?.role || 'reader'),
             team: clubTeam,
             departmentRoles: {
                 ...((userMemberships[clubId] || {}).departmentRoles || {}),
@@ -4859,20 +4938,14 @@
         onValue(joinRequestsRef, (snap) => { pendingRequestsMap = snap.val() || {}; if (canManageDepartmentPermissions()) renderPendingRequests(); });
         onValue(bannedRef, async (snap) => {
             bannedUsersMap = snap.val() || {};
-            if (currentUser && bannedUsersMap[currentUser.uid]) { await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`); return; }
+            if (bannedUsersMap[user.uid]) { await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`); return; }
             if (canManageDepartmentPermissions()) renderBannedUsers(bannedUsersMap);
         });
 
         bindClubSchedulesListener();
         bindDepartmentListeners();
-
-        const requestedView = params.get('view');
-        const requestedTab = params.get('tab');
-        if (requestedTab === 'settings') switchTab('settings');
-        else if (requestedView === 'calendar' || requestedView === 'admin' || requestedView === 'club' || requestedView === 'captain') switchTab(requestedView);
-        else switchTab('club');
-
         releaseAccessGate();
+        switchTab('club');
     });
 </script>
 </body>
