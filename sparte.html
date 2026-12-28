@@ -16,7 +16,6 @@
         body.access-pending #clubViewWrapper,
         body.access-pending #calendarViewWrapper,
         body.access-pending #captainViewWrapper,
-        body.access-pending #settingsViewWrapper,
         body.access-pending #adminViewWrapper,
         body.access-pending .sidebar,
         body.access-pending .sidebar-overlay {
@@ -204,8 +203,8 @@
         }
         .dept-nav-items .nav-item.active,
         .dept-nav-items .nav-item.active-subnav {
-            background: var(--header-gradient, linear-gradient(135deg, #08437d 0%, #0b5ba8 60%, #1d70b8 100%));
-            color: #ffffff;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
             font-weight: 700;
         }
 
@@ -436,56 +435,6 @@
             font-size: 0.85rem;
             font-weight: 700;
             margin-bottom: 0.4rem;
-        }
-
-        /* Einstellungen: einheitliche Karten- und Feldoptik */
-        .settings-card-header {
-            display: flex;
-            flex-direction: column;
-            gap: 0.25rem;
-            margin-bottom: 0.85rem;
-        }
-        .settings-card-sub {
-            margin: 0;
-            font-size: 0.86rem;
-            color: var(--text-muted);
-        }
-        .settings-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.8rem 0.95rem;
-        }
-        .settings-grid .field-group--full {
-            grid-column: 1 / -1;
-        }
-        .settings-grid .field-group input {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 0.52rem 0.65rem;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            border-radius: 8px;
-            background: var(--crest-soft, #eef4fa);
-            color: var(--text-main, #0f172a);
-            font-size: 0.92rem;
-        }
-        .settings-grid .field-group input[readonly] {
-            background: #f1f5f9;
-            color: var(--text-muted, #64748b);
-            cursor: default;
-        }
-        .settings-actions {
-            margin-top: 1rem;
-            padding-top: 0.85rem;
-            border-top: 1px solid var(--crest-border, #e2e8f0);
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-        }
-        @media (max-width: 640px) {
-            .settings-grid {
-                grid-template-columns: 1fr;
-            }
         }
 
         /* Kompakte Buttons im Reiter Training (ca. halb so groß) */
@@ -769,7 +718,6 @@
     <div id="sidebarDepartmentsContainer"></div>
 
     <div class="sidebar-spacer"></div>
-    <button type="button" class="settings-nav-btn" id="navSettings">Einstellungen</button>
     <div class="sidebar-user" id="sidebarUserEmail"></div>
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
@@ -955,117 +903,22 @@
     </main>
 </div>
 
-<!-- ANSICHT 2: EINSTELLUNGEN -->
-<main id="settingsViewWrapper" class="hidden">
-    <div class="page-stack">
-        <div class="panel-card">
-            <div class="settings-card-header">
-                <h2>Persönliche Daten</h2>
-                <p class="settings-card-sub">Angaben für Geburtstagslisten und Anzeigen im Verein. Mannschaftszuordnungen werden im Reiter <strong>Berechtigungen</strong> gepflegt.</p>
-            </div>
-            <form id="profileForm">
-                <div class="profile-grid settings-grid">
-                    <div class="field-group field-group--full">
-                        <label for="profileEmail">E-Mail-Adresse (Anmeldung)</label>
-                        <input type="email" id="profileEmail" readonly tabindex="-1">
-                    </div>
-                    <div class="field-group">
-                        <label for="profileFirstName">Vorname</label>
-                        <input type="text" id="profileFirstName" placeholder="z. B. Max">
-                    </div>
-                    <div class="field-group">
-                        <label for="profileLastName">Nachname</label>
-                        <input type="text" id="profileLastName" placeholder="z. B. Mustermann">
-                    </div>
-                    <div class="field-group field-group--full">
-                        <label for="profileBirthDate">Geburtsdatum</label>
-                        <input type="date" id="profileBirthDate">
-                    </div>
-                </div>
-                <div class="settings-actions">
-                    <button type="submit" class="btn btn-primary" id="saveProfileBtn">Speichern</button>
-                    <span class="profile-feedback" id="profileFeedback"></span>
-                </div>
-            </form>
-        </div>
-
-        <div class="panel-card">
-            <div class="settings-card-header">
-                <h2>Passwort ändern</h2>
-                <p class="settings-card-sub">Zur Bestätigung wird dein aktuelles Passwort benötigt; das neue Passwort muss mindestens 6 Zeichen lang sein.</p>
-            </div>
-            <form id="passwordForm">
-                <div class="profile-grid settings-grid">
-                    <div class="field-group field-group--full">
-                        <label for="currentPassword">Aktuelles Passwort</label>
-                        <input type="password" id="currentPassword" autocomplete="current-password" placeholder="Aktuelles Passwort" required>
-                    </div>
-                    <div class="field-group">
-                        <label for="newPassword">Neues Passwort</label>
-                        <input type="password" id="newPassword" autocomplete="new-password" placeholder="Mind. 6 Zeichen" minlength="6" required>
-                    </div>
-                    <div class="field-group">
-                        <label for="confirmPassword">Neues Passwort wiederholen</label>
-                        <input type="password" id="confirmPassword" autocomplete="new-password" placeholder="Wiederholen" minlength="6" required>
-                    </div>
-                </div>
-                <div class="settings-actions">
-                    <button type="submit" class="btn btn-primary" id="changePasswordBtn">Passwort ändern</button>
-                    <span class="profile-feedback" id="passwordFeedback"></span>
-                </div>
-            </form>
-        </div>
-    </div>
-</main>
-
 <!-- ANSICHT 3: ADMINISTRATION -->
 <div id="adminViewWrapper" class="hidden">
     <nav class="mgmt-tabs-bar" aria-label="Bereiche Administration">
         <div class="mgmt-tabs-scroll">
-            <button type="button" class="mgmt-tab-btn active" data-admin-tab="club" id="adminTabClub">Mannschaften</button>
+            <button type="button" class="mgmt-tab-btn active" data-admin-tab="permissions" id="adminTabPermissions">Mitglieder Sparte</button>
+            <button type="button" class="mgmt-tab-btn" data-admin-tab="club" id="adminTabClub">Mannschaften</button>
             <button type="button" class="mgmt-tab-btn" data-admin-tab="matchtimes" id="adminTabMatchTimes">Spielzeiten</button>
-            <button type="button" class="mgmt-tab-btn" data-admin-tab="permissions" id="adminTabPermissions">Berechtigungen</button>
         </div>
     </nav>
 
     <main>
         <div class="page-stack">
-            <section id="adminClubPanel">
+            <section id="adminPermissionsPanel">
                 <div class="page-stack">
                     <div class="panel-card">
-                        <div class="club-page-header" style="margin-bottom:0.4rem;">
-                            <div>
-                                <h2 id="teamsHeading">Mannschaften</h2>
-                                <p class="club-page-sub">Mannschaften sind nach Kategorien sortiert. Kategorien lassen sich per Drag-and-Drop oder Pfeilen sortieren.</p>
-                            </div>
-                            <button type="button" class="btn btn-primary" id="openTeamModalBtn">+ Mannschaft anlegen</button>
-                        </div>
-                        <div class="profile-feedback" id="teamsFeedback"></div>
-                        <div class="team-categories-list" id="teamCategoriesContainer"></div>
-                    </div>
-                </div>
-            </section>
-
-            <section id="adminMatchTimesPanel" class="hidden">
-                <div class="page-stack">
-                    <div class="panel-card">
-                        <div class="club-page-header" style="margin-bottom:0.4rem;">
-                            <div>
-                                <h2>Spielzeiten</h2>
-                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie (Montag bis Sonntag, 1 bis 24 Uhr).</p>
-                            </div>
-                            <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
-                        </div>
-                        <div class="profile-feedback" id="matchTimesFeedback"></div>
-                        <ul class="match-times-list" id="matchTimesList"></ul>
-                    </div>
-                </div>
-            </section>
-
-            <section id="adminPermissionsPanel" class="hidden">
-                <div class="page-stack">
-                    <div class="panel-card">
-                        <h2 id="membersHeading">Zugriffsberechtigungen</h2>
+                        <h2 id="membersHeading">Mitglieder, Rollen und Mannschaftszugehörigkeit</h2>
                         <p class="admin-note" id="membersScopeNote">
                             Zeigt nur Nutzer, die dieser Sparte zugeordnet sind. Rollenänderungen erfolgen spartenspezifisch bzw. zentral durch den Verein und sind hier nur lesbar. Spartenzuteilungen erfolgen in der Vereinsverwaltung. Mit <strong>Sperren</strong> wird der Nutzer aus dieser Sparte entfernt und auf die Sperrliste gesetzt.
                         </p>
@@ -1074,7 +927,7 @@
                             <table class="members-table">
                                 <thead>
                                     <tr>
-                                        <th>Mitglied (E-Mail)</th>
+                                        <th>Mitglied</th>
                                         <th>Mannschaft</th>
                                         <th>Rolle (Sparte)</th>
                                         <th>Aktion</th>
@@ -1123,6 +976,38 @@
                                 <tbody id="bannedTableBody"></tbody>
                             </table>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="adminClubPanel" class="hidden">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <div class="club-page-header" style="margin-bottom:0.4rem;">
+                            <div>
+                                <h2 id="teamsHeading">Mannschaften</h2>
+                                <p class="club-page-sub">Mannschaften sind nach Kategorien sortiert. Kategorien lassen sich per Drag-and-Drop oder Pfeilen sortieren.</p>
+                            </div>
+                            <button type="button" class="btn btn-primary" id="openTeamModalBtn">+ Mannschaft anlegen</button>
+                        </div>
+                        <div class="profile-feedback" id="teamsFeedback"></div>
+                        <div class="team-categories-list" id="teamCategoriesContainer"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="adminMatchTimesPanel" class="hidden">
+                <div class="page-stack">
+                    <div class="panel-card">
+                        <div class="club-page-header" style="margin-bottom:0.4rem;">
+                            <div>
+                                <h2>Spielzeiten</h2>
+                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie (Montag bis Sonntag, 1 bis 24 Uhr).</p>
+                            </div>
+                            <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
+                        </div>
+                        <div class="profile-feedback" id="matchTimesFeedback"></div>
+                        <ul class="match-times-list" id="matchTimesList"></ul>
                     </div>
                 </div>
             </section>
@@ -1493,7 +1378,7 @@
 </div>
 
 <script type="module">
-    import { onAuthStateChanged, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { ref, get, set, update, remove, onValue, push } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
     import {
         auth,
@@ -1652,7 +1537,7 @@
     let activeClubSubTab = 'training';
     let activeCalendarSubTab = 'upcoming';
     let activeCaptainSubTab = 'blocked';
-    let activeAdminSubTab = 'club';
+    let activeAdminSubTab = 'permissions';
     let currentDate = new Date();
     let draggedCategoryName = null;
     let activeAttendeesModalKey = null;
@@ -1697,9 +1582,7 @@
     const captainViewWrapper = document.getElementById('captainViewWrapper');
     const upcomingEventsPanel = document.getElementById('upcomingEventsPanel');
     const calendarGridPanel = document.getElementById('calendarGridPanel');
-    const settingsViewWrapper = document.getElementById('settingsViewWrapper');
     const adminViewWrapper = document.getElementById('adminViewWrapper');
-    const navSettings = document.getElementById('navSettings');
 
     const clubTrainingPanel = document.getElementById('clubTrainingPanel');
     const clubPollsPanel = document.getElementById('clubPollsPanel');
@@ -2075,7 +1958,6 @@
     }
 
     function getActiveTabLabel() {
-        if (activeTab === 'settings') return 'Einstellungen';
         if (activeTab === 'club') {
             if (activeClubSubTab === 'polls') return 'Umfragen';
             if (activeClubSubTab === 'birthdays') return 'Geburtstage';
@@ -2090,8 +1972,8 @@
             return 'Kapitän – Sperrtermine';
         }
         if (activeTab === 'admin') {
+            if (activeAdminSubTab === 'permissions') return 'Mitglieder Sparte';
             if (activeAdminSubTab === 'matchtimes') return 'Spielzeiten';
-            if (activeAdminSubTab === 'permissions') return 'Berechtigungen';
             return 'Mannschaften';
         }
         return 'Training';
@@ -2187,7 +2069,7 @@
                 if (dept.id !== activeDepartmentId) collapsedDepartments.add(dept.id);
             }
             const isCollapsed = collapsedDepartments.has(dept.id);
-            const isCurrentDept = activeTab !== 'settings' && dept.id === activeDepartmentId;
+            const isCurrentDept = dept.id === activeDepartmentId;
             const deptRole = currentUser ? resolveDepartmentRole(currentUser.uid, dept.id) : currentRole;
             const canSeeDeptAdmin = hasMatrixPermission('dept_edit_admin', deptRole);
             const canSeeDeptCaptain = canAccessCaptainArea(deptRole);
@@ -2410,9 +2292,7 @@
         const cleanClub = (clubName || 'Verein').replace(/\s*vereinskalender\s*$/i, '').trim() || 'Verein';
         const dept = getActiveDepartmentObj();
         const tabLabel = getActiveTabLabel();
-        const subtitle = activeTab === 'settings'
-            ? tabLabel
-            : `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${tabLabel}`.trim();
+        const subtitle = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${tabLabel}`.trim();
         document.title = `${cleanClub} – ${tabLabel}`;
         document.getElementById('headerTitle').textContent = cleanClub;
         document.getElementById('headerSubtitle').textContent = subtitle;
@@ -2468,11 +2348,11 @@
     document.querySelectorAll('[data-captain-tab]').forEach(btn => btn.addEventListener('click', () => switchCaptainSubTab(btn.dataset.captainTab)));
 
     function switchAdminSubTab(subTab) {
-        activeAdminSubTab = subTab === 'matchtimes' ? 'matchtimes' : (subTab === 'permissions' ? 'permissions' : 'club');
+        activeAdminSubTab = subTab === 'club' ? 'club' : (subTab === 'matchtimes' ? 'matchtimes' : 'permissions');
         document.querySelectorAll('[data-admin-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.adminTab === activeAdminSubTab));
+        adminPermissionsPanel.classList.toggle('hidden', activeAdminSubTab !== 'permissions');
         adminClubPanel.classList.toggle('hidden', activeAdminSubTab !== 'club');
         adminMatchTimesPanel.classList.toggle('hidden', activeAdminSubTab !== 'matchtimes');
-        adminPermissionsPanel.classList.toggle('hidden', activeAdminSubTab !== 'permissions');
         updateHeaderTitle();
         if (activeAdminSubTab === 'matchtimes') renderMatchTimesList();
         if (activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
@@ -2491,9 +2371,7 @@
         clubViewWrapper.classList.toggle('hidden', tab !== 'club');
         calendarViewWrapper.classList.toggle('hidden', tab !== 'calendar');
         captainViewWrapper.classList.toggle('hidden', tab !== 'captain');
-        settingsViewWrapper.classList.toggle('hidden', tab !== 'settings');
         adminViewWrapper.classList.toggle('hidden', tab !== 'admin');
-        navSettings.classList.toggle('active', tab === 'settings');
 
         renderSidebarDepartments();
         updateHeaderTitle();
@@ -2504,8 +2382,6 @@
         else if (tab === 'captain') switchCaptainSubTab(activeCaptainSubTab);
         else if (tab === 'admin') switchAdminSubTab(activeAdminSubTab);
     }
-
-    navSettings.addEventListener('click', () => switchTab('settings'));
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
         clearDepartmentListeners();
@@ -3022,60 +2898,6 @@
             tbody.appendChild(tr);
         });
     }
-
-    /* --- Profil & Passwort --- */
-    document.getElementById('profileForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!currentUser || !clubId) return;
-        const firstName = document.getElementById('profileFirstName').value.trim();
-        const lastName = document.getElementById('profileLastName').value.trim();
-        const birthDate = document.getElementById('profileBirthDate').value;
-        const team = profileData.team || userMemberships[clubId]?.team || '';
-        const btn = document.getElementById('saveProfileBtn');
-        btn.disabled = true;
-        setFeedback('profileFeedback', 'Wird gespeichert…');
-        try {
-            const payload = { firstName, lastName, birthDate, email: currentUser.email || profileData.email || '' };
-            await update(ref(db, `users/${currentUser.uid}`), payload);
-            await update(ref(db, `clubs/${clubId}/members/${currentUser.uid}`), payload);
-            profileData = { ...profileData, ...payload, team };
-            setFeedback('profileFeedback', 'Gespeichert.');
-            renderClubView();
-        } catch (err) {
-            console.error(err);
-            setFeedback('profileFeedback', 'Fehler beim Speichern.', true);
-        } finally {
-            btn.disabled = false;
-        }
-    });
-
-    document.getElementById('passwordForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!currentUser?.email) return;
-        const curPw = document.getElementById('currentPassword').value;
-        const newPw = document.getElementById('newPassword').value;
-        const confirmPw = document.getElementById('confirmPassword').value;
-        if (newPw !== confirmPw) {
-            setFeedback('passwordFeedback', 'Die neuen Passwörter stimmen nicht überein.', true);
-            return;
-        }
-        const btn = document.getElementById('changePasswordBtn');
-        btn.disabled = true;
-        setFeedback('passwordFeedback', 'Wird aktualisiert…');
-        try {
-            const cred = EmailAuthProvider.credential(currentUser.email, curPw);
-            await reauthenticateWithCredential(currentUser, cred);
-            await updatePassword(currentUser, newPw);
-            document.getElementById('passwordForm').reset();
-            setFeedback('passwordFeedback', 'Passwort erfolgreich geändert.');
-        } catch (err) {
-            const msg = err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential'
-                ? 'Das aktuelle Passwort ist nicht korrekt.' : 'Passwort konnte nicht geändert werden.';
-            setFeedback('passwordFeedback', msg, true);
-        } finally {
-            btn.disabled = false;
-        }
-    });
 
     /* --- Vereinslogo im Header anzeigen --- */
     function applyLogo(dataUrl) {
@@ -4132,11 +3954,22 @@
         return rawDept;
     }
 
+    function getMemberNameOrEmail(uid, m) {
+        const memberObj = membersMap?.[uid] || m || {};
+        const fullName = `${memberObj.firstName || ''} ${memberObj.lastName || ''}`.trim();
+        if (fullName) return fullName;
+        if (uid === currentUser?.uid) {
+            const ownFullName = `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim();
+            if (ownFullName) return ownFullName;
+        }
+        return memberObj.email || m?.email || uid;
+    }
+
     function renderMembers() {
         const tbody = document.getElementById('membersTableBody'); tbody.innerHTML = '';
         const deptObj = getActiveDepartmentObj();
         const deptLabel = `${deptObj.icon || DEFAULT_DEPARTMENT_ICON} ${deptObj.name}`;
-        document.getElementById('membersHeading').textContent = `Zugriffsberechtigungen (${deptLabel})`;
+        document.getElementById('membersHeading').textContent = `Mitglieder, Rollen und Mannschaftszugehörigkeit (${deptLabel})`;
         document.getElementById('membersScopeNote').innerHTML = `Zeigt die Nutzer, die in der Sparte <strong>${escapeHtml(deptLabel)}</strong> geführt werden. Die Rolle gilt nur für diese Sparte und ist hier schreibgeschützt. Spartenzuteilungen werden in der Vereinsverwaltung gepflegt.`;
 
         const entries = Array.from(getActiveDepartmentMembers().entries());
@@ -4149,7 +3982,7 @@
 
         entries.forEach(([uid, m]) => {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${escapeHtml(getMemberDisplayName(uid, m?.email || ''))}${m?.email ? ` (${escapeHtml(m.email)})` : ''}</td>`;
+            tr.innerHTML = `<td>${escapeHtml(getMemberNameOrEmail(uid, m))}</td>`;
 
             const tdTeam = document.createElement('td');
             const teamSel = document.createElement('select');
@@ -4939,11 +4772,6 @@
             team: deptMemberData?.team || mData.team || userMemberships[clubId]?.team || '',
             email: user.email || ''
         };
-
-        document.getElementById('profileEmail').value = profileData.email;
-        document.getElementById('profileFirstName').value = profileData.firstName;
-        document.getElementById('profileLastName').value = profileData.lastName;
-        document.getElementById('profileBirthDate').value = profileData.birthDate;
 
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
         document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
