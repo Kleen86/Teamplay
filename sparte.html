@@ -61,11 +61,12 @@
             white-space: nowrap;
         }
 
-        /* Sidebar Untermenü für Vereine (analog zu Sparten) */
+        /* Sidebar Untermenü für Vereine (Referenz-Optik Elsflether TB) */
         .club-nav-group {
             display: flex;
             flex-direction: column;
-            gap: 0.2rem;
+            gap: 0.25rem;
+            margin-bottom: 0.45rem;
         }
         .club-nav-group.collapsed .club-subnav-items {
             display: none;
@@ -81,13 +82,130 @@
         .club-subnav-items {
             display: flex;
             flex-direction: column;
-            gap: 0.18rem;
-            padding-left: 0.75rem;
-            margin-bottom: 0.25rem;
+            gap: 0.25rem;
+            padding: 0.45rem 0.55rem 0.55rem 0.95rem;
+            margin-top: 0.1rem;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
         }
+        .club-subnav-items .nav-item {
+            width: 100%;
+            text-align: left;
+            padding: 0.62rem 0.85rem;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-main, #0f172a);
+            font-weight: 700;
+            font-size: 0.98rem;
+            border: 0;
+        }
+        .club-subnav-items .nav-item:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+        .club-subnav-items .nav-item.active,
         .club-subnav-items .nav-item.active-subnav {
             background: var(--crest-soft, #eef4fa);
             color: var(--crest-dark, #08437d);
+            font-weight: 700;
+        }
+
+        /* Sparten-Untermenü EXAKT wie Elsflether TB (Karte + Rahmen + Untermenü-Box) */
+        #sidebarDepartmentsContainer {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+        .dept-group {
+            display: flex;
+            flex-direction: column;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+            overflow: hidden;
+        }
+        .dept-group.collapsed .dept-nav-items {
+            display: none;
+        }
+        .dept-toggle-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            padding: 0.82rem 0.95rem;
+            border: 0;
+            background: #ffffff;
+            color: var(--crest-dark, #08437d);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: left;
+        }
+        .dept-toggle-btn:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+        .dept-toggle-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            min-width: 0;
+        }
+        .dept-icon {
+            font-size: 1.15rem;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .dept-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .dept-chevron {
+            transition: transform 0.18s ease;
+            display: inline-block;
+            font-size: 0.9rem;
+            color: var(--crest-dark, #08437d);
+            flex-shrink: 0;
+        }
+        .dept-group.collapsed .dept-chevron {
+            transform: rotate(-90deg);
+        }
+        .dept-nav-items {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            padding: 0.25rem 0.65rem 0.8rem 1.25rem;
+            background: #ffffff;
+            border-top: 1px solid rgba(198, 216, 236, 0.55);
+        }
+        .dept-nav-items .nav-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            text-align: left;
+            padding: 0.62rem 0.78rem;
+            border-radius: 10px;
+            border: 0;
+            background: transparent;
+            color: var(--text-main, #0f172a);
+            font-size: 0.98rem;
+            font-weight: 700;
+            line-height: 1.25;
+            cursor: pointer;
+            transition: background-color 0.14s ease, color 0.14s ease;
+        }
+        .dept-nav-items .nav-item:hover {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+        }
+        .dept-nav-items .nav-item.active,
+        .dept-nav-items .nav-item.active-subnav {
+            background: var(--header-gradient, linear-gradient(135deg, #08437d 0%, #0b5ba8 60%, #1d70b8 100%));
+            color: #ffffff;
             font-weight: 700;
         }
 
@@ -2066,7 +2184,7 @@
         visibleDepartments.forEach((dept) => {
             if (!knownDepartmentIds.has(dept.id)) {
                 knownDepartmentIds.add(dept.id);
-                collapsedDepartments.add(dept.id);
+                if (dept.id !== activeDepartmentId) collapsedDepartments.add(dept.id);
             }
             const isCollapsed = collapsedDepartments.has(dept.id);
             const isCurrentDept = activeTab !== 'settings' && dept.id === activeDepartmentId;
@@ -2099,6 +2217,7 @@
             const goDeptTab = (tab) => {
                 if (dept.id !== activeDepartmentId) {
                     activeDepartmentId = dept.id;
+                    collapsedDepartments.delete(dept.id);
                     bindDepartmentListeners();
                 }
                 switchTab(tab);
@@ -2106,9 +2225,10 @@
 
             const mkBtn = (label, tab, allowed = true) => {
                 if (!allowed) return null;
+                const isActive = isCurrentDept && activeTab === tab;
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'nav-item' + (isCurrentDept && activeTab === tab ? ' active' : '');
+                b.className = 'nav-item' + (isActive ? ' active active-subnav' : '');
                 b.textContent = label;
                 b.onclick = () => goDeptTab(tab);
                 return b;
@@ -4806,33 +4926,20 @@
                 window.location.replace(`verwaltung.html?club=${encodeURIComponent(clubId)}`);
                 return;
             }
-            await kickToLogin('Dir wurde der Zugriff auf diese Sparte entzogen.');
+            await kickToLogin('Du bist dieser Sparte nicht zugeordnet.');
             return;
         }
 
         currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
 
-        const clubTeam = deptMemberData?.team ?? mData.team ?? userMemberships[clubId]?.team ?? '';
-        userMemberships[clubId] = {
-            ...(userMemberships[clubId] || {}),
-            clubId,
-            clubName,
-            role: normalizeRole(mData?.role || userMemberships[clubId]?.role || 'reader'),
-            team: clubTeam,
-            departmentRoles: {
-                ...((userMemberships[clubId] || {}).departmentRoles || {}),
-                [activeDepartmentId]: currentRole
-            }
-        };
-        renderSidebarClubs();
-
         profileData = {
-            email: user.email || uData.email || '',
             firstName: uData.firstName || mData.firstName || '',
             lastName: uData.lastName || mData.lastName || '',
             birthDate: uData.birthDate || mData.birthDate || '',
-            team: clubTeam
+            team: deptMemberData?.team || mData.team || userMemberships[clubId]?.team || '',
+            email: user.email || ''
         };
+
         document.getElementById('profileEmail').value = profileData.email;
         document.getElementById('profileFirstName').value = profileData.firstName;
         document.getElementById('profileLastName').value = profileData.lastName;
@@ -4841,111 +4948,91 @@
         document.getElementById('teamsHeading').textContent = `Mannschaften (${clubName})`;
         document.getElementById('eventTeamLabel').textContent = `${clubName} Mannschaft`;
         document.getElementById('headerLogoFallback').textContent = getClubShortCode(clubName);
-        syncRoleUi();
         initPollDefaults();
+        syncRoleUi();
+        releaseAccessGate();
 
         onValue(ref(db, `clubs/${clubId}/rolePermissionsMatrix`), (snap) => {
             roleMatrixState = normalizeRoleMatrix(snap.val());
+            refreshCurrentUserDepartmentRole();
             syncRoleUi();
-            if (canManageDepartmentPermissions()) {
-                renderMembers(membersMap);
-                renderPendingRequests();
-                renderBannedUsers(bannedUsersMap);
-            }
-            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-            if (activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) {
-                renderLinksTab();
-                renderSocialMediaTab();
-            }
-            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
-            if (activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
         });
 
         onValue(ref(db, `clubs/${clubId}/permissions`), (snap) => {
             permissionsMap = snap.val() || {};
             refreshCurrentUserDepartmentRole();
-            if (canManageDepartmentPermissions()) {
+            syncRoleUi();
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
                 renderMembers(membersMap);
-                renderPendingRequests();
             }
         });
 
-        onValue(baseRefs.departmentsRef, async (snap) => {
-            const raw = snap.val() || {};
-            rawDepartmentsMap = raw;
-            departments = normalizeDepartments(raw);
-            if (!raw || !raw[DEFAULT_DEPARTMENT_ID]) {
-                await set(ref(db, `clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`), {
-                    id: DEFAULT_DEPARTMENT_ID,
-                    name: DEFAULT_DEPARTMENT_NAME,
-                    icon: DEFAULT_DEPARTMENT_ICON,
-                    order: 0,
-                    isDefault: true
-                }).catch(() => {});
-            }
+        onValue(ref(db, `users/${user.uid}/memberships`), (snap) => {
+            userMemberships = snap.val() || {};
+            renderSidebarClubs();
+            refreshCurrentUserDepartmentRole();
+        });
 
+        onValue(baseRefs.departmentsRef, (snap) => {
+            rawDepartmentsMap = snap.val() || {};
+            departments = normalizeDepartments(rawDepartmentsMap);
             deptMembersMap = {};
             deptBannedUsersMap = {};
-            if (raw && typeof raw === 'object') {
-                Object.entries(raw).forEach(([deptId, deptVal]) => {
-                    if (deptVal?.members && typeof deptVal.members === 'object') {
-                        deptMembersMap[deptId] = deptVal.members;
-                    }
-                    if (deptVal?.bannedUsers && typeof deptVal.bannedUsers === 'object') {
-                        deptBannedUsersMap[deptId] = deptVal.bannedUsers;
-                    }
-                });
-            }
+            Object.entries(rawDepartmentsMap).forEach(([deptId, deptVal]) => {
+                if (deptVal?.members && typeof deptVal.members === 'object') {
+                    deptMembersMap[deptId] = deptVal.members;
+                }
+                if (deptVal?.bannedUsers && typeof deptVal.bannedUsers === 'object') {
+                    deptBannedUsersMap[deptId] = deptVal.bannedUsers;
+                }
+            });
             hasLoadedDepartmentsOnce = true;
-
-            if (!departments.some(d => d.id === activeDepartmentId)) {
-                handleMissingDepartmentAccess();
-                return;
-            }
-
-            refreshCurrentUserDepartmentRole();
-            syncRoleUi();
             updateHeaderTitle();
-            if (canManageDepartmentPermissions()) {
+            refreshCurrentUserDepartmentRole();
+            renderSidebarDepartments();
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
                 renderMembers(membersMap);
-                renderPendingRequests();
                 renderBannedUsers(bannedUsersMap);
             }
         });
 
-        onValue(themeRef, (snapshot) => applyClubTheme(snapshot.val() || 'blue', clubId, themeState));
-        onValue(logoRef, (snapshot) => applyLogo(snapshot.val() || ''));
-        onValue(hallsRef, (snapshot) => {
-            const data = snapshot.val();
-            halls = data ? (Array.isArray(data) ? data : Object.values(data)) : [];
-            renderHalls();
-        });
+        onValue(logoRef, (snap) => applyLogo(snap.val()));
+        onValue(themeRef, (snap) => applyClubTheme(snap.val(), clubId, themeState));
+        onValue(hallsRef, (snap) => { const d = snap.val(); halls = d ? Object.values(d) : []; renderHalls(); });
         onValue(ref(db, `clubs/${clubId}/documents`), async (snap) => {
-            const raw = snap.val() || {};
-            clubDocumentsList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+            clubDocumentsList = Object.values(snap.val() || {});
             await cleanupExpiredClubDocuments();
-            if (activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
         });
         onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
             membersMap = snap.val() || {};
             hasLoadedMembersOnce = true;
             refreshCurrentUserDepartmentRole();
-            if (canManageDepartmentPermissions()) { renderMembers(membersMap); renderPendingRequests(); }
+            renderSidebarDepartments();
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderMembers(membersMap);
+            }
             if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
-            if (activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
-            renderAttendeesModal(); renderPollVotersModal();
+            renderAttendeesModal();
+            renderPollVotersModal();
+            if (captainBlockModal.classList.contains('open')) populateCaptainPlayerSelect(cbTeamSelect.value);
         });
-        onValue(joinRequestsRef, (snap) => { pendingRequestsMap = snap.val() || {}; if (canManageDepartmentPermissions()) renderPendingRequests(); });
-        onValue(bannedRef, async (snap) => {
+        onValue(joinRequestsRef, (snap) => {
+            pendingRequestsMap = snap.val() || {};
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderPendingRequests();
+            }
+        });
+        onValue(bannedRef, (snap) => {
             bannedUsersMap = snap.val() || {};
-            if (bannedUsersMap[user.uid]) { await kickToLogin(`Dein Zugang für „${clubName}“ wurde gesperrt.`); return; }
-            if (canManageDepartmentPermissions()) renderBannedUsers(bannedUsersMap);
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderBannedUsers(bannedUsersMap);
+            }
         });
 
         bindClubSchedulesListener();
         bindDepartmentListeners();
-        releaseAccessGate();
-        switchTab('club');
+        switchTab(activeTab);
     });
 </script>
 </body>
