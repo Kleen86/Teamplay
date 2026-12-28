@@ -1622,6 +1622,7 @@
     const collapsedClubs = new Set();
     const knownClubIds = new Set();
     const deptListeners = [];
+    const rootListeners = [];
     let stopClubSchedulesListener = null;
 
     const themeState = { currentClubTheme: 'blue' };
@@ -1686,8 +1687,6 @@
     let socialMediaRef = null;
     let pollsRef = null;
     let matchTimesRef = null;
-    let joinRequestsRef = null;
-    let bannedRef = null;
 
     const weekdayNames = {
         0: 'Sonntag', 1: 'Montag', 2: 'Dienstag', 3: 'Mittwoch',
@@ -1803,6 +1802,15 @@
         el.textContent = message;
     }
 
+    async function safeGet(path) {
+        try {
+            return await get(ref(db, path));
+        } catch (err) {
+            console.warn(`Optionaler Lesezugriff fehlgeschlagen (${path}):`, err?.code || err?.message || err);
+            return null;
+        }
+    }
+
     function slugCategoryKey(cat) {
         const s = String(cat || DEFAULT_CATEGORY_NAME).trim().toLowerCase()
             .replace(/[^a-z0-9äöüß]+/gi, '_')
@@ -1861,7 +1869,6 @@
         return 'reader';
     }
 
-    /* --- Vereinfachte Rechte-Matrix-Prüfung --- */
     function hasMatrixPermission(permissionKey, role = currentRole) {
         const normalized = normalizeRole(role);
         const row = roleMatrixState?.[permissionKey];
@@ -2093,10 +2100,34 @@
 
     applyClubTheme('blue', null, themeState);
 
+    function clearRootListeners() {
+        while (rootListeners.length) {
+            const stop = rootListeners.pop();
+            if (typeof stop === 'function') stop();
+        }
+    }
+
     async function kickToLogin(notice) {
+        if (guardState.isKickingOut) return;
         releaseAccessGate();
+        clearDepartmentListeners();
+        clearRootListeners();
+        if (stopClubSchedulesListener) {
+            stopClubSchedulesListener();
+            stopClubSchedulesListener = null;
+        }
         await kickToLoginBase(notice, guardState, stopClubGuardListener);
         stopClubGuardListener = null;
+    }
+
+    function syncUrlDeptParam() {
+        if (!clubId || !activeDepartmentId) return;
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('club', clubId);
+            url.searchParams.set('dept', activeDepartmentId);
+            window.history.replaceState({}, '', url.toString());
+        } catch (_) {}
     }
 
     function renderSidebarClubs() {
@@ -2211,6 +2242,7 @@
                 if (dept.id !== activeDepartmentId) {
                     activeDepartmentId = dept.id;
                     collapsedDepartments.delete(dept.id);
+                    syncUrlDeptParam();
                     bindDepartmentListeners();
                 }
                 switchTab(tab);
@@ -2258,6 +2290,8 @@
             if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
             if (matchTimeModal.classList.contains('open')) populateMatchTrainingSelect();
             renderAttendeesModal();
+        }, (err) => {
+            console.warn('Schedules-Listener eingeschränkt:', err?.code || err?.message);
         });
     }
 
@@ -2324,78 +2358,84 @@
         refreshCurrentUserDepartmentRole();
         syncRoleUi();
 
-        deptListeners.push(
-            onValue(teamsRef, (snapshot) => {
-                teams = normalizeTeamsData(snapshot.val());
-                renderTeams();
-                syncCalendarTeamFilter();
-                syncCaptainTeamSelect();
-                renderCaptainPositionsTable();
-                if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
-                    renderMembers();
-                }
-            }),
-            onValue(teamCategoriesRef, (snapshot) => {
-                const data = snapshot.val();
-                teamCategoriesOrder = Array.isArray(data) ? data.filter(Boolean) : (data ? Object.values(data).filter(Boolean) : []);
-                renderTeams();
-            }),
-            onValue(sessionsRef, (snapshot) => {
-                const data = snapshot.val();
-                trainingSessions = data ? Object.values(data) : [];
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
-                renderAttendeesModal();
-            }),
-            onValue(eventsRef, (snapshot) => {
-                const data = snapshot.val();
-                events = data ? Object.values(data) : [];
-                render();
-                if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
-            }),
-            onValue(captainBlockedRef, (snapshot) => {
-                const raw = snapshot.val() || {};
-                captainBlockedDates = Object.entries(raw)
-                    .map(([id, val]) => ({ id, ...(val || {}) }))
-                    .filter(x => x && x.playerName && x.startDate);
-                renderCaptainBlockedTable();
-                renderCalendarTeamFilterState();
-                if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
-                if (activeDayModalIso && dayEventsModal.classList.contains('open')) openDayEventsModal(activeDayModalIso);
-            }),
-            onValue(playerPositionsRef, (snapshot) => {
-                playerPositionsMap = snapshot.val() || {};
-                renderCaptainPositionsTable();
-                if (positionAssignmentModal.classList.contains('open')) {
-                    syncPositionAssignmentPlayerInput();
-                }
-            }),
-            onValue(matchTimesRef, (snapshot) => {
-                matchTimesList = parseMatchTimesSnapshot(snapshot.val() || {});
-                renderMatchTimesList();
-            }),
-            onValue(downloadsRef, async (snapshot) => {
-                downloadsList = Object.values(snapshot.val() || {});
-                await cleanupExpiredDownloads();
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-            }),
-            onValue(linksRef, (snapshot) => {
-                const raw = snapshot.val() || {};
-                linksList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
-            }),
-            onValue(socialMediaRef, (snapshot) => {
-                const raw = snapshot.val() || {};
-                socialMediaList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderSocialMediaTab();
-            }),
-            onValue(pollsRef, async (snapshot) => {
-                pollsList = Object.values(snapshot.val() || {});
-                await cleanupExpiredPolls();
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
-                renderAttendeesModal();
-                renderPollVotersModal();
-            })
-        );
+        const safeOnValue = (dbRef, onData) => {
+            const unsub = onValue(dbRef, onData, (err) => {
+                console.warn(`Dept-Listener eingeschränkt (${dbRef?.toString?.() || ''}):`, err?.code || err?.message);
+            });
+            deptListeners.push(unsub);
+        };
+
+        safeOnValue(teamsRef, (snapshot) => {
+            teams = normalizeTeamsData(snapshot.val());
+            renderTeams();
+            syncCalendarTeamFilter();
+            syncCaptainTeamSelect();
+            renderCaptainPositionsTable();
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderMembers();
+            }
+        });
+        safeOnValue(teamCategoriesRef, (snapshot) => {
+            const data = snapshot.val();
+            teamCategoriesOrder = Array.isArray(data) ? data.filter(Boolean) : (data ? Object.values(data).filter(Boolean) : []);
+            renderTeams();
+        });
+        safeOnValue(sessionsRef, (snapshot) => {
+            const data = snapshot.val();
+            trainingSessions = data ? Object.values(data) : [];
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'training') renderClubView();
+            renderAttendeesModal();
+        });
+        safeOnValue(eventsRef, (snapshot) => {
+            const data = snapshot.val();
+            events = data ? Object.values(data) : [];
+            render();
+            if (activeTab === 'calendar' && activeCalendarSubTab === 'upcoming') renderUpcomingEvents();
+        });
+        safeOnValue(captainBlockedRef, (snapshot) => {
+            const raw = snapshot.val() || {};
+            captainBlockedDates = Object.entries(raw)
+                .map(([id, val]) => ({ id, ...(val || {}) }))
+                .filter(x => x && x.playerName && x.startDate);
+            renderCaptainBlockedTable();
+            renderCalendarTeamFilterState();
+            if (activeTab === 'calendar' && activeCalendarSubTab === 'calendar') render();
+            if (activeDayModalIso && dayEventsModal.classList.contains('open')) openDayEventsModal(activeDayModalIso);
+        });
+        safeOnValue(playerPositionsRef, (snapshot) => {
+            playerPositionsMap = snapshot.val() || {};
+            renderCaptainPositionsTable();
+            if (positionAssignmentModal.classList.contains('open')) {
+                syncPositionAssignmentPlayerInput();
+            }
+        });
+        safeOnValue(matchTimesRef, (snapshot) => {
+            matchTimesList = parseMatchTimesSnapshot(snapshot.val() || {});
+            renderMatchTimesList();
+        });
+        safeOnValue(downloadsRef, async (snapshot) => {
+            downloadsList = Object.values(snapshot.val() || {});
+            await cleanupExpiredDownloads();
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+        });
+        safeOnValue(linksRef, (snapshot) => {
+            const raw = snapshot.val() || {};
+            linksList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderLinksTab();
+        });
+        safeOnValue(socialMediaRef, (snapshot) => {
+            const raw = snapshot.val() || {};
+            socialMediaList = Object.entries(raw).map(([id, val]) => ({ id, ...(val || {}) }));
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'links' && canViewLinks()) renderSocialMediaTab();
+        });
+        safeOnValue(pollsRef, async (snapshot) => {
+            pollsList = Object.values(snapshot.val() || {});
+            await cleanupExpiredPolls();
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'polls') renderPollsTab();
+            renderAttendeesModal();
+            renderPollVotersModal();
+        });
+
         updateHeaderTitle();
         renderSidebarDepartments();
         if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
@@ -2516,6 +2556,7 @@
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
         clearDepartmentListeners();
+        clearRootListeners();
         if (stopClubSchedulesListener) stopClubSchedulesListener();
         if (stopClubGuardListener) stopClubGuardListener();
         await signOut(auth);
@@ -4945,74 +4986,42 @@
             const sheet = document.getElementById('pdfExportSheet');
             sheet.innerHTML = '';
             monthItems.forEach(({ year, month }) => sheet.appendChild(buildPdfMonthPage(year, month)));
-            return renderHtmlToPdfBlob(sheet, { unit: 'pt', format: 'a4', orientation });
+            return renderHtmlToPdfBlob(sheet, { unit: 'mm', format: 'a4', orientation });
         }
-
-        const pdf = new JsPdfCtor({ unit: 'pt', format: 'a4', orientation });
-        const pageWidthPt = pdf.internal.pageSize.getWidth();
-        const pageHeightPt = pdf.internal.pageSize.getHeight();
-        const renderWidthPx = orientation === 'landscape' ? 1122 : 794;
-
-        const stage = document.createElement('div');
-        stage.style.cssText = [
-            'position:fixed',
-            'left:0',
-            'top:0',
-            `width:${renderWidthPx}px`,
-            'background:#ffffff',
-            'opacity:0',
-            'pointer-events:none',
-            'z-index:-9999',
-            'overflow:hidden'
-        ].join(';');
-        document.body.appendChild(stage);
-
+        const wrapper = document.getElementById('pdfExportWrapper');
+        const sheet = document.getElementById('pdfExportSheet');
+        const pdf = new JsPdfCtor({ unit: 'mm', format: 'a4', orientation });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        wrapper.classList.add('rendering');
         try {
             for (let i = 0; i < monthItems.length; i++) {
                 const { year, month } = monthItems[i];
+                sheet.innerHTML = '';
                 const pageEl = buildPdfMonthPage(year, month);
-                pageEl.style.width = `${renderWidthPx}px`;
-                pageEl.style.boxSizing = 'border-box';
-                pageEl.style.margin = '0';
-                pageEl.style.breakAfter = 'auto';
-                pageEl.style.pageBreakAfter = 'auto';
-
-                stage.innerHTML = '';
-                stage.appendChild(pageEl);
-                await new Promise((resolve) => requestAnimationFrame(resolve));
-
-                const canvas = await window.html2canvas(pageEl, {
-                    scale: 2,
-                    useCORS: true,
-                    logging: false,
-                    backgroundColor: '#ffffff',
-                    scrollX: 0,
-                    scrollY: 0,
-                    windowWidth: renderWidthPx
-                });
-
-                const imgHeightPt = (canvas.height * pageWidthPt) / canvas.width;
-                if (i > 0) pdf.addPage('a4', orientation);
+                sheet.appendChild(pageEl);
+                const canvas = await window.html2canvas(pageEl, { scale: 2, useCORS: true, logging: false, scrollY: 0 });
                 const imgData = canvas.toDataURL('image/jpeg', 0.96);
-                pdf.addImage(imgData, 'JPEG', 0, 0, pageWidthPt, Math.min(imgHeightPt, pageHeightPt));
+                if (i > 0) pdf.addPage('a4', orientation);
+                pdf.addImage(imgData, 'JPEG', 0, 0, pageW, pageH, undefined, 'FAST');
             }
             return pdf.output('blob');
         } finally {
-            stage.remove();
+            wrapper.classList.remove('rendering');
+            sheet.innerHTML = '';
         }
     }
     document.getElementById('exportPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
-        const now = new Date();
-        const startKey = now.getFullYear() * 12 + now.getMonth();
-        let maxKey = startKey;
-        events.forEach(ev => { if (ev?.date && /^\d{4}-\d{2}-\d{2}$/.test(ev.date)) { const [y, m] = ev.date.split('-').map(Number); maxKey = Math.max(maxKey, y * 12 + (m - 1)); } });
-        const monthItems = [];
-        for (let k = startKey; k <= maxKey; k++) {
-            monthItems.push({ year: Math.floor(k / 12), month: k % 12 });
+        const now = new Date(); const startIdx = now.getFullYear() * 12 + now.getMonth();
+        let maxIdx = startIdx;
+        events.forEach(ev => { if (ev?.date) { const [y, m] = ev.date.split('-').map(Number); if (y && m) maxIdx = Math.max(maxIdx, y * 12 + (m - 1)); } });
+        const months = [];
+        for (let idx = startIdx; idx <= maxIdx; idx++) {
+            months.push({ year: Math.floor(idx / 12), month: idx % 12 });
         }
-        const blob = await renderMonthPagesToPdfBlob(monthItems, 'landscape');
-        openPdfBlobPreviewModal(`Monatsübersicht – ${clubName}`, blob, `${slugifyFilename(clubName)}-monatsuebersicht.pdf`);
+        const blob = await renderMonthPagesToPdfBlob(months, 'landscape');
+        openPdfBlobPreviewModal(`${clubName} – Monatsübersicht`, blob, `${slugifyFilename(clubName)}-monatsuebersicht.pdf`);
     });
     document.getElementById('exportTeamPdfBtn').addEventListener('click', async () => {
         exportModal.classList.remove('open');
@@ -5022,19 +5031,21 @@
         const page = document.createElement('div'); page.className = 'pdf-page';
         page.innerHTML = `<div class="pdf-page-header"><div class="pdf-page-title">Spielplan${teamFilter ? ` – ${escapeHtml(teamFilter)}` : ''}</div><div class="pdf-page-club">${escapeHtml(clubName)}</div></div>`;
         const table = document.createElement('table'); table.className = 'pdf-team-table';
-        table.innerHTML = '<thead><tr><th>Datum</th><th>Uhrzeit</th><th>Art</th><th>Mannschaft</th><th>Gegner</th><th>Bemerkung</th></tr></thead><tbody></tbody>';
-        const tbody = table.querySelector('tbody');
+        table.innerHTML = '<thead><tr><th>Datum</th><th>Zeit</th><th>Art</th><th>Mannschaft</th><th>Gegner</th><th>Bemerkung</th></tr></thead>';
+        const tbody = document.createElement('tbody');
         if (!list.length) tbody.innerHTML = '<tr><td colspan="6">Keine Spieltermine vorhanden.</td></tr>';
         else list.forEach(ev => { tbody.innerHTML += `<tr><td>${formatDateDE(ev.date)}</td><td>${escapeHtml(ev.time || '')}</td><td>${escapeHtml(ev.type || '')}</td><td>${escapeHtml(ev.team || '')}</td><td>${escapeHtml(ev.opponent || '')}</td><td>${escapeHtml(ev.note || '')}</td></tr>`; });
-        page.appendChild(table); sheet.appendChild(page);
-        const blob = await renderHtmlToPdfBlob(sheet, { unit: 'pt', format: 'a4', orientation: 'portrait' });
-        openPdfBlobPreviewModal(`Spielplan${teamFilter ? ` – ${teamFilter}` : ''}`, blob, `${slugifyFilename(clubName)}-${slugifyFilename(teamFilter || 'mannschaft')}.pdf`);
+        table.appendChild(tbody); page.appendChild(table); sheet.appendChild(page);
+        const blob = await renderHtmlToPdfBlob(page, { unit: 'mm', format: 'a4', orientation: 'portrait' });
+        openPdfBlobPreviewModal(`${clubName} – Spielplan`, blob, `${slugifyFilename(clubName)}-spielplan.pdf`);
     });
 
-    /* --- Auth & Initialisierung (vereinfacht anhand der Rechte-Matrix) --- */
+    /* --- Auth & Init (fehlertolerant & ohne falsche Kicks) --- */
+    initPollDefaults();
+
     onAuthStateChanged(auth, async (user) => {
         if (!user) {
-            await kickToLogin('Bitte zuerst anmelden.');
+            await kickToLogin('Bitte zuerst einloggen.');
             return;
         }
         currentUser = user;
@@ -5043,191 +5054,214 @@
         const params = new URLSearchParams(window.location.search);
         const requestedClubId = params.get('club');
         const requestedDeptId = params.get('dept');
-        const requestedTab = params.get('tab');
 
-        try {
-            const membershipsSnap = await get(ref(db, `users/${user.uid}/memberships`));
-            userMemberships = membershipsSnap.val() || {};
-            const membershipIds = Object.keys(userMemberships);
+        const [profileSnap, membershipsSnap] = await Promise.all([
+            safeGet(`users/${user.uid}/profile`),
+            safeGet(`users/${user.uid}/memberships`)
+        ]);
 
-            clubId = (requestedClubId && (userMemberships[requestedClubId] || membershipIds.length === 0))
-                ? requestedClubId
-                : (membershipIds[0] || requestedClubId || null);
+        const profile = profileSnap?.val() || {};
+        userMemberships = membershipsSnap?.val() || {};
+        profileData = {
+            firstName: profile.firstName || '',
+            lastName: profile.lastName || '',
+            birthDate: profile.birthDate || '',
+            team: profile.team || '',
+            email: profile.email || user.email || ''
+        };
 
-            if (!clubId) {
-                await kickToLogin('Kein Verein zugeordnet.');
-                return;
+        const membershipClubIds = Object.keys(userMemberships || {});
+        clubId = requestedClubId || userMemberships?.[requestedClubId]?.clubId || membershipClubIds[0] || null;
+
+        if (!clubId) {
+            await kickToLogin('Kein Verein zugeordnet.');
+            return;
+        }
+
+        const clubInfoSnap = await safeGet(`clubs/${clubId}/info`);
+        const clubInfo = clubInfoSnap?.val() || {};
+        clubName = clubInfo.name || userMemberships?.[clubId]?.clubName || 'Verein';
+        profileData.team = profileData.team || userMemberships?.[clubId]?.team || '';
+
+        const [
+            bannedSnap,
+            deptBannedSnap,
+            roleMatrixSnap,
+            permsSnap,
+            membersSnap,
+            deptMembersSnap,
+            deptsSnap,
+            hallsSnap,
+            logoSnap,
+            themeSnap
+        ] = await Promise.all([
+            safeGet(`clubs/${clubId}/bannedUsers/${user.uid}`),
+            safeGet(`clubs/${clubId}/departments/${requestedDeptId || DEFAULT_DEPARTMENT_ID}/bannedUsers/${user.uid}`),
+            safeGet(`clubs/${clubId}/roleMatrix`),
+            safeGet(`clubs/${clubId}/permissions`),
+            safeGet(`clubs/${clubId}/members`),
+            safeGet(`clubs/${clubId}/departments`),
+            safeGet(`clubs/${clubId}/departments`),
+            safeGet(`clubs/${clubId}/halls`),
+            safeGet(`clubs/${clubId}/logo`),
+            safeGet(`clubs/${clubId}/theme`)
+        ]);
+
+        if (bannedSnap?.exists()) {
+            await kickToLogin('Dein Zugang für diesen Verein wurde gesperrt.');
+            return;
+        }
+
+        roleMatrixState = normalizeRoleMatrix(roleMatrixSnap?.val());
+        permissionsMap = permsSnap?.val() || {};
+        membersMap = membersSnap?.val() || {};
+
+        rawDepartmentsMap = deptsSnap?.val() || {};
+        deptMembersMap = {};
+        deptBannedUsersMap = {};
+        Object.entries(rawDepartmentsMap).forEach(([dId, dVal]) => {
+            if (dVal && typeof dVal === 'object') {
+                if (dVal.members && typeof dVal.members === 'object') deptMembersMap[dId] = dVal.members;
+                if (dVal.bannedUsers && typeof dVal.bannedUsers === 'object') deptBannedUsersMap[dId] = dVal.bannedUsers;
             }
+        });
 
-            if (stopClubGuardListener) stopClubGuardListener();
-            stopClubGuardListener = watchClubDirectoryGuard(clubId, user.uid, guardState, () => {
-                kickToLogin('Der Verein wurde entfernt.');
+        departments = normalizeDepartments(rawDepartmentsMap);
+        const deptIds = departments.map(d => d.id);
+        if (requestedDeptId && deptIds.includes(requestedDeptId)) {
+            activeDepartmentId = requestedDeptId;
+        } else if (deptIds.includes(DEFAULT_DEPARTMENT_ID)) {
+            activeDepartmentId = DEFAULT_DEPARTMENT_ID;
+        } else if (deptIds.length > 0) {
+            activeDepartmentId = deptIds[0];
+        } else {
+            activeDepartmentId = DEFAULT_DEPARTMENT_ID;
+        }
+
+        if (deptBannedSnap?.exists() || deptBannedUsersMap?.[activeDepartmentId]?.[user.uid]) {
+            await kickToLogin('Dein Zugang für diese Sparte wurde gesperrt.');
+            return;
+        }
+
+        currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
+        if (!canAccessDepartmentByMatrix(user.uid, activeDepartmentId) && departments.length > 0) {
+            const allowedDept = departments.find(d => canAccessDepartmentByMatrix(user.uid, d.id));
+            if (allowedDept) {
+                activeDepartmentId = allowedDept.id;
+                currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
+            }
+        }
+
+        syncUrlDeptParam();
+
+        const cachedTheme = localStorage.getItem(getThemeCacheKey(clubId));
+        const serverTheme = themeSnap?.val() || clubInfo.theme || cachedTheme || 'blue';
+        applyClubTheme(serverTheme, clubId, themeState);
+        applyLogo(logoSnap?.val() || '');
+
+        const hallsVal = hallsSnap?.val();
+        halls = Array.isArray(hallsVal) ? hallsVal.filter(Boolean) : (hallsVal ? Object.values(hallsVal).filter(Boolean) : []);
+        renderHalls();
+
+        // Root-Listener mit Fehler-Callback (kein Absturz bei PERMISSION_DENIED)
+        clearRootListeners();
+        const safeRootOnValue = (path, onData) => {
+            const unsub = onValue(ref(db, path), onData, (err) => {
+                console.warn(`Root-Listener eingeschränkt (${path}):`, err?.code || err?.message);
             });
+            rootListeners.push(unsub);
+        };
 
-            const [
-                clubSnap,
-                profileSnap,
-                membersSnap,
-                deptMembersSnap,
-                permissionsSnap,
-                roleMatrixSnap,
-                hallsSnap,
-                logoSnap,
-                themeSnap,
-                clubDocsSnap,
-                joinReqSnap,
-                bannedSnap,
-                deptBannedSnap
-            ] = await Promise.all([
-                get(ref(db, `clubs/${clubId}`)),
-                get(ref(db, `users/${user.uid}/profile`)),
-                get(ref(db, `clubs/${clubId}/members`)),
-                get(ref(db, `clubs/${clubId}/departments`)),
-                get(ref(db, `clubs/${clubId}/permissions`)),
-                get(ref(db, `clubs/${clubId}/roleMatrix`)),
-                get(ref(db, `clubs/${clubId}/halls`)),
-                get(ref(db, `clubs/${clubId}/logo`)),
-                get(ref(db, `clubs/${clubId}/theme`)),
-                get(ref(db, `clubs/${clubId}/documents`)),
-                get(ref(db, `clubs/${clubId}/joinRequests`)),
-                get(ref(db, `clubs/${clubId}/bannedUsers`)),
-                get(ref(db, `clubs/${clubId}/departments`)),
-            ]);
-
-            const clubData = clubSnap.val() || {};
-            clubName = clubData.name || userMemberships[clubId]?.clubName || 'Verein';
-            rawDepartmentsMap = clubData.departments || {};
-            departments = normalizeDepartments(rawDepartmentsMap);
-
-            roleMatrixState = normalizeRoleMatrix(roleMatrixSnap.val());
-            permissionsMap = permissionsSnap.val() || {};
-            membersMap = membersSnap.val() || {};
-            pendingRequestsMap = joinReqSnap.val() || {};
-            bannedUsersMap = bannedSnap.val() || {};
-
-            const rawDeptsData = deptMembersSnap.val() || {};
+        safeRootOnValue(`clubs/${clubId}/roleMatrix`, (snap) => {
+            roleMatrixState = normalizeRoleMatrix(snap.val());
+            refreshCurrentUserDepartmentRole();
+            syncRoleUi();
+        });
+        safeRootOnValue(`clubs/${clubId}/permissions`, (snap) => {
+            permissionsMap = snap.val() || {};
+            refreshCurrentUserDepartmentRole();
+            syncRoleUi();
+        });
+        safeRootOnValue(`clubs/${clubId}/members`, (snap) => {
+            membersMap = snap.val() || {};
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderMembers();
+            }
+            if (activeTab === 'club' && activeClubSubTab === 'birthdays') {
+                renderBirthdaysTab();
+            }
+        });
+        safeRootOnValue(`clubs/${clubId}/departments`, (snap) => {
+            rawDepartmentsMap = snap.val() || {};
             deptMembersMap = {};
             deptBannedUsersMap = {};
-            Object.entries(rawDeptsData).forEach(([dId, dVal]) => {
-                deptMembersMap[dId] = dVal?.members || {};
-                if (dVal?.bannedUsers) deptBannedUsersMap[dId] = dVal.bannedUsers;
-            });
-
-            if (bannedUsersMap?.[user.uid] || deptBannedUsersMap?.[requestedDeptId || DEFAULT_DEPARTMENT_ID]?.[user.uid]) {
-                await kickToLogin('Dein Zugang für diesen Bereich ist gesperrt.');
-                return;
-            }
-
-            const rawProfile = profileSnap.val() || {};
-            const clubMemberSelf = membersMap?.[user.uid] || {};
-            profileData = {
-                firstName: rawProfile.firstName || clubMemberSelf.firstName || '',
-                lastName: rawProfile.lastName || clubMemberSelf.lastName || '',
-                birthDate: rawProfile.birthDate || clubMemberSelf.birthDate || '',
-                team: rawProfile.team || clubMemberSelf.team || userMemberships[clubId]?.team || '',
-                email: rawProfile.email || clubMemberSelf.email || user.email || ''
-            };
-
-            const deptIds = departments.map(d => d.id);
-            const allowedDeptIds = deptIds.filter(dId => canAccessDepartmentByMatrix(user.uid, dId));
-            const candidateDeptIds = allowedDeptIds.length ? allowedDeptIds : deptIds;
-
-            activeDepartmentId = (requestedDeptId && candidateDeptIds.includes(requestedDeptId))
-                ? requestedDeptId
-                : (candidateDeptIds[0] || DEFAULT_DEPARTMENT_ID);
-
-            currentRole = resolveDepartmentRole(user.uid, activeDepartmentId);
-            collapsedDepartments.delete(activeDepartmentId);
-
-            // Live-Updates für Rechte-Matrix, Berechtigungen, Mitglieder, Dokumente & Hallen
-            onValue(ref(db, `clubs/${clubId}/roleMatrix`), (snap) => {
-                roleMatrixState = normalizeRoleMatrix(snap.val());
-                refreshCurrentUserDepartmentRole();
-                syncRoleUi();
-            });
-            onValue(ref(db, `clubs/${clubId}/permissions`), (snap) => {
-                permissionsMap = snap.val() || {};
-                refreshCurrentUserDepartmentRole();
-                syncRoleUi();
-                if (canManageDepartmentPermissions()) renderMembers();
-            });
-            onValue(ref(db, `clubs/${clubId}/members`), (snap) => {
-                membersMap = snap.val() || {};
-                refreshCurrentUserDepartmentRole();
-                if (activeTab === 'club' && activeClubSubTab === 'birthdays') renderBirthdaysTab();
-                if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) renderMembers();
-                syncCaptainTeamSelect();
-                renderCaptainPositionsTable();
-            });
-            onValue(ref(db, `clubs/${clubId}/departments`), (snap) => {
-                const dData = snap.val() || {};
-                rawDepartmentsMap = dData;
-                departments = normalizeDepartments(dData);
-                deptMembersMap = {};
-                deptBannedUsersMap = {};
-                Object.entries(dData).forEach(([dId, dVal]) => {
-                    deptMembersMap[dId] = dVal?.members || {};
-                    if (dVal?.bannedUsers) deptBannedUsersMap[dId] = dVal.bannedUsers;
-                });
-                refreshCurrentUserDepartmentRole();
-                renderSidebarDepartments();
-                updateHeaderTitle();
-                syncCaptainTeamSelect();
-                renderCaptainPositionsTable();
-                if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
-                    renderMembers();
-                    renderBannedUsers(bannedUsersMap);
+            Object.entries(rawDepartmentsMap).forEach(([dId, dVal]) => {
+                if (dVal && typeof dVal === 'object') {
+                    if (dVal.members && typeof dVal.members === 'object') deptMembersMap[dId] = dVal.members;
+                    if (dVal.bannedUsers && typeof dVal.bannedUsers === 'object') deptBannedUsersMap[dId] = dVal.bannedUsers;
                 }
             });
-            onValue(ref(db, `clubs/${clubId}/joinRequests`), (snap) => {
-                pendingRequestsMap = snap.val() || {};
-                if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) renderPendingRequests();
-            });
-            onValue(ref(db, `clubs/${clubId}/bannedUsers`), (snap) => {
-                bannedUsersMap = snap.val() || {};
-                if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) renderBannedUsers(bannedUsersMap);
-            });
-            onValue(ref(db, `clubs/${clubId}/documents`), async (snap) => {
-                clubDocumentsList = Object.values(snap.val() || {});
-                await cleanupExpiredClubDocuments();
-                if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
-            });
-
-            hallsRef = ref(db, `clubs/${clubId}/halls`);
-            onValue(hallsRef, (snap) => {
-                const data = snap.val();
-                halls = Array.isArray(data) ? data.filter(Boolean) : (data ? Object.values(data).filter(Boolean) : []);
-                renderHalls();
-            });
-            const hallsInit = hallsSnap.val();
-            halls = Array.isArray(hallsInit) ? hallsInit.filter(Boolean) : (hallsInit ? Object.values(hallsInit).filter(Boolean) : []);
+            departments = normalizeDepartments(rawDepartmentsMap);
+            refreshCurrentUserDepartmentRole();
+            renderSidebarDepartments();
+            updateHeaderTitle();
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderMembers();
+                renderBannedUsers(bannedUsersMap);
+            }
+        });
+        safeRootOnValue(`clubs/${clubId}/joinRequests`, (snap) => {
+            pendingRequestsMap = snap.val() || {};
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderPendingRequests();
+            }
+        });
+        safeRootOnValue(`clubs/${clubId}/bannedUsers`, (snap) => {
+            bannedUsersMap = snap.val() || {};
+            if (bannedUsersMap?.[user.uid]) {
+                kickToLogin('Dein Zugang für diesen Verein wurde gesperrt.');
+                return;
+            }
+            if (activeTab === 'admin' && activeAdminSubTab === 'permissions' && canManageDepartmentPermissions()) {
+                renderBannedUsers(bannedUsersMap);
+            }
+        });
+        safeRootOnValue(`clubs/${clubId}/halls`, (snap) => {
+            const val = snap.val();
+            halls = Array.isArray(val) ? val.filter(Boolean) : (val ? Object.values(val).filter(Boolean) : []);
             renderHalls();
+        });
+        safeRootOnValue(`clubs/${clubId}/logo`, (snap) => {
+            applyLogo(snap.val() || '');
+        });
+        safeRootOnValue(`clubs/${clubId}/theme`, (snap) => {
+            const nextTheme = snap.val() || 'blue';
+            applyClubTheme(nextTheme, clubId, themeState);
+        });
+        safeRootOnValue(`clubs/${clubId}/documents`, async (snap) => {
+            clubDocumentsList = Object.values(snap.val() || {});
+            await cleanupExpiredClubDocuments();
+            if (accessGranted && activeTab === 'club' && activeClubSubTab === 'downloads') renderDownloadsTab();
+        });
 
-            logoRef = ref(db, `clubs/${clubId}/logo`);
-            onValue(logoRef, (snap) => applyLogo(snap.val() || ''));
-            applyLogo(logoSnap.val() || '');
-
-            themeRef = ref(db, `clubs/${clubId}/theme`);
-            onValue(themeRef, (snap) => applyClubTheme(snap.val() || 'blue', getThemeCacheKey(clubId), themeState));
-            applyClubTheme(themeSnap.val() || 'blue', getThemeCacheKey(clubId), themeState);
-
-            clubDocumentsList = Object.values(clubDocsSnap.val() || {});
-
-            bindClubSchedulesListener();
-            bindDepartmentListeners();
-            initPollDefaults();
-            syncRoleUi();
-
-            const initialTab = ['club', 'calendar', 'captain', 'admin'].includes(requestedTab) ? requestedTab : 'club';
-            switchTab(initialTab);
-        } catch (err) {
-            console.error('Fehler beim Initialisieren der Spartenansicht:', err);
-            currentRole = 'reader';
-            syncRoleUi();
-            switchTab('club');
-        } finally {
-            releaseAccessGate();
+        // Guard nur aktivieren, wenn der Verein tatsächlich im Directory existiert und geprüft werden soll
+        if (stopClubGuardListener) {
+            stopClubGuardListener();
+            stopClubGuardListener = null;
         }
+        try {
+            stopClubGuardListener = watchClubDirectoryGuard(clubId, guardState, () => {
+                kickToLogin('Dieser Verein existiert nicht mehr.');
+            });
+        } catch (err) {
+            console.warn('Directory-Guard konnte nicht gestartet werden:', err);
+        }
+
+        bindClubSchedulesListener();
+        bindDepartmentListeners();
+
+        releaseAccessGate();
+        switchTab('club');
     });
 </script>
 </body>
