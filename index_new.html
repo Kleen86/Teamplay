@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vereinsverwaltung – Grundlayout</title>
+    <!-- Bindet dein bestehendes Stylesheet ein -->
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Fallback-Variablen, falls styles.css lokal noch nicht geladen ist */
+        :root {
+            --crest-dark: #0f172a;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #f8fafc;
+            --crest-border: #cbd5e1;
+            --text-muted: #64748b;
+        }
+
+        /* Theme-Farbschema (kompatibel mit deinem Theme-Picker) */
+        [data-theme="blue"]  { --crest-primary: #1d4ed8; }
+        [data-theme="green"] { --crest-primary: #15803d; }
+        [data-theme="red"]   { --crest-primary: #b91c1c; }
+        [data-theme="amber"] { --crest-primary: #b45309; }
+        [data-theme="slate"] { --crest-primary: #334155; }
+
+        /* Leere Navigations-Hinweise */
+        .nav-empty-hint {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-style: italic;
+            padding: 0.35rem 0.65rem;
+        }
+
+        /* --- Entwicklerzugang / Dev-Tools UI (gekapselt) --- */
+        .dev-fab {
+            position: fixed;
+            right: 1rem;
+            bottom: 1rem;
+            z-index: 9000;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.55rem 0.9rem;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        .dev-fab:hover {
+            background: #1e293b;
+            transform: translateY(-1px);
+        }
+
+        .dev-drawer {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: min(400px, 92vw);
+            z-index: 9500;
+            background: #ffffff;
+            color: #0f172a;
+            border-left: 1px solid #cbd5e1;
+            box-shadow: -8px 0 30px rgba(15, 23, 42, 0.18);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.22s ease;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .dev-drawer.open {
+            transform: translateX(0);
+        }
+        .dev-drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.85rem 1rem;
+            background: #0f172a;
+            color: #f8fafc;
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+        .dev-drawer-header button {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.25);
+            color: #f8fafc;
+            border-radius: 6px;
+            padding: 0.15rem 0.5rem;
+            cursor: pointer;
+        }
+        .dev-drawer-tabs {
+            display: flex;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            overflow-x: auto;
+        }
+        .dev-tab-btn {
+            flex: 1;
+            padding: 0.55rem 0.45rem;
+            border: none;
+            background: transparent;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #475569;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            white-space: nowrap;
+        }
+        .dev-tab-btn.active {
+            color: var(--crest-primary);
+            border-bottom-color: var(--crest-primary);
+            background: #ffffff;
+        }
+        .dev-drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.9rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        .dev-panel {
+            display: none;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+        .dev-panel.active {
+            display: flex;
+        }
+        .dev-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .dev-field label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #334155;
+        }
+        .dev-field input,
+        .dev-field select,
+        .dev-field textarea {
+            padding: 0.45rem 0.6rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            background: #f8fafc;
+            color: #0f172a;
+        }
+        .dev-field textarea {
+            min-height: 76px;
+            resize: vertical;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .dev-row {
+            display: flex;
+            gap: 0.45rem;
+        }
+        .dev-row > * {
+            flex: 1;
+        }
+        .dev-btn {
+            padding: 0.48rem 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .dev-btn:hover {
+            background: #e2e8f0;
+        }
+        .dev-btn-primary {
+            background: var(--crest-primary);
+            border-color: var(--crest-primary);
+            color: #ffffff;
+        }
+        .dev-btn-primary:hover {
+            filter: brightness(0.92);
+            background: var(--crest-primary);
+        }
+        .dev-btn-danger {
+            background: #fee2e2;
+            border-color: #fecaca;
+            color: #991b1b;
+        }
+        .dev-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+        .dev-list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            padding: 0.4rem 0.55rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+            font-size: 0.8rem;
+        }
+        .dev-list-item button {
+            border: none;
+            background: transparent;
+            color: #b91c1c;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0.1rem 0.3rem;
+        }
+        .dev-status {
+            font-size: 0.76rem;
+            color: #15803d;
+            font-weight: 600;
+            min-height: 1rem;
+        }
+        .dev-drawer-footer {
+            padding: 0.75rem 1rem;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+        .dev-hint {
+            font-size: 0.72rem;
+            color: #64748b;
+            line-height: 1.35;
+        }
+    </style>
+</head>
+<body data-theme="blue">
+
+<!-- ==================== HEADER (gleiche Größe & Struktur) ==================== -->
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Gesamtverein</h1>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Neuer Bereich</div>
+            </div>
+        </div>
+    </div>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">–</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<!-- ==================== SIDEBAR (leere Navigation: Verein & Sparten) ==================== -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="sidebar-section-label">Verein</div>
+    <div class="club-nav-list" id="sidebarClubList">
+        <div class="nav-empty-hint">Noch keine Einträge</div>
+    </div>
+
+    <div class="sidebar-section-label">Sparten</div>
+    <div id="sidebarDepartmentsContainer">
+        <div class="nav-empty-hint">Noch keine Sparten</div>
+    </div>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail">–</div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<!-- ==================== TAB-LEISTE (leer, befüllbar) ==================== -->
+<nav class="mgmt-tabs-bar" aria-label="Bereiche" id="mgmtTabsBarWrap">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar"></div>
+</nav>
+
+<!-- ==================== HAUPTBEREICH (leer, befüllbar) ==================== -->
+<main class="mgmt-scroll-body" id="mgmtScrollBody">
+    <div class="page-stack" id="pageStack">
+        <section id="emptyStatePanel">
+            <div class="panel-card">
+                <h2>Grundlayout bereit</h2>
+                <p class="admin-note">
+                    Dieser Bereich ist noch leer. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>), um Header, Navigation (<em>Verein</em> &amp; <em>Sparten</em>), Tabs und Inhalts-Karten aufzubauen.
+                </p>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- ==================== ENTWICKLERZUGANG (DEV-TOOLS) ==================== -->
+<button type="button" class="dev-fab" id="devOpenBtn" title="Entwicklerwerkzeuge öffnen (Strg+Umschalt+D)">
+    🛠️ Dev-Tools
+</button>
+
+<aside class="dev-drawer" id="devDrawer" aria-label="Entwicklerwerkzeuge">
+    <div class="dev-drawer-header">
+        <span>🛠️ Entwicklerzugang</span>
+        <button type="button" id="devCloseBtn" title="Schließen">✕</button>
+    </div>
+
+    <div class="dev-drawer-tabs">
+        <button type="button" class="dev-tab-btn active" data-dev-tab="header">Header</button>
+        <button type="button" class="dev-tab-btn" data-dev-tab="nav">Navigation</button>
+        <button type="button" class="dev-tab-btn" data-dev-tab="content">Tabs &amp; Inhalt</button>
+        <button type="button" class="dev-tab-btn" data-dev-tab="export">Export</button>
+    </div>
+
+    <div class="dev-drawer-body">
+        <!-- Tab 1: Header & Theme -->
+        <div class="dev-panel active" data-dev-panel="header">
+            <div class="dev-field">
+                <label for="devTitleInput">Header-Titel</label>
+                <input type="text" id="devTitleInput" value="Gesamtverein">
+            </div>
+            <div class="dev-field">
+                <label for="devSubtitleInput">Untertitel</label>
+                <input type="text" id="devSubtitleInput" value="Neuer Bereich">
+            </div>
+            <div class="dev-row">
+                <div class="dev-field">
+                    <label for="devRoleInput">Rollen-Badge</label>
+                    <input type="text" id="devRoleInput" value="–" placeholder="z. B. Admin">
+                </div>
+                <div class="dev-field">
+                    <label for="devLogoTextInput">Logo-Kürzel</label>
+                    <input type="text" id="devLogoTextInput" value="V" maxlength="3">
+                </div>
+            </div>
+            <div class="dev-field">
+                <label for="devUserEmailInput">Sidebar Benutzer-E-Mail</label>
+                <input type="text" id="devUserEmailInput" value="–" placeholder="name@verein.de">
+            </div>
+            <div class="dev-field">
+                <label for="devThemeSelect">Vereinsfarbe (Theme)</label>
+                <select id="devThemeSelect">
+                    <option value="blue">Blau (#1d4ed8)</option>
+                    <option value="green">Grün (#15803d)</option>
+                    <option value="red">Rot (#b91c1c)</option>
+                    <option value="amber">Amber (#b45309)</option>
+                    <option value="slate">Slate (#334155)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Tab 2: Navigation (Verein & Sparten) -->
+        <div class="dev-panel" data-dev-panel="nav">
+            <div class="dev-field">
+                <label>Bereich „Verein“ – Eintrag hinzufügen</label>
+                <div class="dev-row">
+                    <input type="text" id="devClubItemName" placeholder="z. B. Startseite">
+                    <input type="text" id="devClubItemHref" placeholder="z. B. index.html">
+                </div>
+                <button type="button" class="dev-btn dev-btn-primary" id="devAddClubItemBtn">+ Zu Verein hinzufügen</button>
+            </div>
+            <ul class="dev-list" id="devClubList"></ul>
+
+            <hr style="border:none; border-top:1px solid #e2e8f0; width:100%;">
+
+            <div class="dev-field">
+                <label>Bereich „Sparten“ – Sparte hinzufügen</label>
+                <div class="dev-row">
+                    <input type="text" id="devDeptIcon" value="🏅" style="max-width:52px; text-align:center;">
+                    <input type="text" id="devDeptName" placeholder="z. B. Tischtennis">
+                </div>
+                <button type="button" class="dev-btn dev-btn-primary" id="devAddDeptBtn">+ Zu Sparten hinzufügen</button>
+            </div>
+            <ul class="dev-list" id="devDeptList"></ul>
+        </div>
+
+        <!-- Tab 3: Tabs & Inhalt -->
+        <div class="dev-panel" data-dev-panel="content">
+            <div class="dev-field">
+                <label>Tab in der oberen Leiste anlegen</label>
+                <div class="dev-row">
+                    <input type="text" id="devTabLabelInput" placeholder="z. B. Übersicht">
+                    <button type="button" class="dev-btn dev-btn-primary" id="devAddTabBtn" style="flex:0 0 auto;">+ Tab</button>
+                </div>
+            </div>
+            <ul class="dev-list" id="devTabsList"></ul>
+
+            <hr style="border:none; border-top:1px solid #e2e8f0; width:100%;">
+
+            <div class="dev-field">
+                <label for="devCardTitleInput">Neue Inhalts-Karte (panel-card) im aktiven Tab</label>
+                <input type="text" id="devCardTitleInput" placeholder="Karten-Überschrift">
+                <textarea id="devCardHtmlInput" placeholder="<p class=&quot;admin-note&quot;>Beschreibung oder eigenes HTML…</p>"></textarea>
+                <button type="button" class="dev-btn dev-btn-primary" id="devAddCardBtn">+ Karte hinzufügen</button>
+            </div>
+        </div>
+
+        <!-- Tab 4: Export & Import -->
+        <div class="dev-panel" data-dev-panel="export">
+            <p class="dev-hint">
+                Exportiert das fertige Grundlayout als <strong>sauberes HTML ohne Dev-Tools</strong> oder sichert den aktuellen Arbeitsstand als JSON im Browser (<code>localStorage</code>).
+            </p>
+            <button type="button" class="dev-btn dev-btn-primary" id="devCopyHtmlBtn">📋 Sauberes HTML kopieren</button>
+            <button type="button" class="dev-btn" id="devDownloadHtmlBtn">⬇️ Saubere .html herunterladen</button>
+            <button type="button" class="dev-btn" id="devSaveLocalBtn">💾 Entwurf lokal speichern</button>
+            <button type="button" class="dev-btn dev-btn-danger" id="devResetBtn">🗑️ Alles zurücksetzen</button>
+            <div class="dev-status" id="devStatus"></div>
+        </div>
+    </div>
+
+    <div class="dev-drawer-footer">
+        <div class="dev-hint">Tipp: <strong>Strg + Umschalt + D</strong> öffnet/schließt dieses Menü. Änderungen erscheinen sofort live auf der Seite.</div>
+    </div>
+</aside>
+
+<script>
+(() => {
+    const STORAGE_KEY = "vereinsverwaltung_layout_builder_v1";
+
+    // Basis-Zustand (startet bewusst leer bei Verein, Sparten & Tabs)
+    const defaultState = () => ({
+        headerTitle: "Gesamtverein",
+        headerSubtitle: "Neuer Bereich",
+        roleBadge: "–",
+        logoText: "V",
+        userEmail: "–",
+        theme: "blue",
+        clubNav: [],     // [{ id, label, href }]
+        deptNav: [],     // [{ id, icon, name }]
+        tabs: [],        // [{ id, label, cards: [{ id, title, html }] }]
+        activeTabId: null
+    });
+
+    let state = loadState();
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return defaultState();
+            return { ...defaultState(), ...JSON.parse(raw) };
+        } catch {
+            return defaultState();
+        }
+    }
+
+    function saveState(showMsg = false) {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            if (showMsg) setStatus("Entwurf im Browser gespeichert.");
+        } catch {
+            if (showMsg) setStatus("Konnte nicht lokal speichern.");
+        }
+    }
+
+    function setStatus(msg) {
+        const el = document.getElementById("devStatus");
+        if (!el) return;
+        el.textContent = msg;
+        setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3000);
+    }
+
+    function uid(prefix = "id") {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    // ==================== SIDEBAR TOGGLE ====================
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
+    document.getElementById("openSidebar").addEventListener("click", () => toggleSidebar(true));
+    document.getElementById("closeSidebar").addEventListener("click", () => toggleSidebar(false));
+    sidebarOverlay.addEventListener("click", () => toggleSidebar(false));
+
+    // ==================== RENDER-FUNKTIONEN ====================
+    function renderAll() {
+        // Header & Theme
+        document.body.setAttribute("data-theme", state.theme || "blue");
+        document.getElementById("headerTitle").textContent = state.headerTitle || "Gesamtverein";
+        document.getElementById("headerSubtitle").textContent = state.headerSubtitle || "";
+        document.getElementById("roleBadge").textContent = state.roleBadge || "–";
+        document.getElementById("headerLogoFallback").textContent = state.logoText || "V";
+        document.getElementById("sidebarUserEmail").textContent = state.userEmail || "–";
+
+        // Sidebar: Verein
+        const clubWrap = document.getElementById("sidebarClubList");
+        clubWrap.innerHTML = "";
+        if (!state.clubNav.length) {
+            clubWrap.innerHTML = '<div class="nav-empty-hint">Noch keine Einträge</div>';
+        } else {
+            state.clubNav.forEach(item => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "nav-item";
+                btn.textContent = item.label;
+                btn.onclick = () => {
+                    if (item.href && item.href !== "#") window.location.href = item.href;
+                };
+                clubWrap.appendChild(btn);
+            });
+        }
+
+        // Sidebar: Sparten
+        const deptWrap = document.getElementById("sidebarDepartmentsContainer");
+        deptWrap.innerHTML = "";
+        if (!state.deptNav.length) {
+            deptWrap.innerHTML = '<div class="nav-empty-hint">Noch keine Sparten</div>';
+        } else {
+            state.deptNav.forEach(dept => {
+                const group = document.createElement("div");
+                group.className = "dept-group";
+                const toggle = document.createElement("button");
+                toggle.type = "button";
+                toggle.className = "dept-toggle-btn";
+                toggle.innerHTML = `
+                    <span class="dept-toggle-left">
+                        <span class="dept-icon">${escapeHtml(dept.icon || "🏅")}</span>
+                        <span class="dept-name">${escapeHtml(dept.name)}</span>
+                    </span>
+                    <span class="dept-chevron">▾</span>
+                `;
+                toggle.onclick = () => group.classList.toggle("collapsed");
+                group.appendChild(toggle);
+                deptWrap.appendChild(group);
+            });
+        }
+
+        // Tab-Leiste & Hauptbereich
+        const tabsBar = document.getElementById("mgmtTabsBar");
+        const pageStack = document.getElementById("pageStack");
+        tabsBar.innerHTML = "";
+        pageStack.innerHTML = "";
+
+        if (!state.tabs.length) {
+            const empty = document.createElement("section");
+            empty.innerHTML = `
+                <div class="panel-card">
+                    <h2>Grundlayout bereit</h2>
+                    <p class="admin-note">
+                        Dieser Bereich ist noch leer. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>), um Header, Navigation (<em>Verein</em> &amp; <em>Sparten</em>), Tabs und Inhalts-Karten aufzubauen.
+                    </p>
+                </div>`;
+            pageStack.appendChild(empty);
+        } else {
+            if (!state.tabs.some(t => t.id === state.activeTabId)) {
+                state.activeTabId = state.tabs[0].id;
+            }
+
+            state.tabs.forEach(tab => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "mgmt-tab-btn" + (tab.id === state.activeTabId ? " active" : "");
+                btn.dataset.mgmtTab = tab.id;
+                btn.textContent = tab.label;
+                btn.onclick = () => {
+                    state.activeTabId = tab.id;
+                    document.getElementById("headerSubtitle").textContent = tab.label;
+                    state.headerSubtitle = tab.label;
+                    document.getElementById("devSubtitleInput").value = tab.label;
+                    renderAll();
+                };
+                tabsBar.appendChild(btn);
+
+                const section = document.createElement("section");
+                section.id = `tabPanel_${tab.id}`;
+                if (tab.id !== state.activeTabId) section.classList.add("hidden");
+
+                if (!tab.cards || !tab.cards.length) {
+                    section.innerHTML = `
+                        <div class="panel-card">
+                            <h2>${escapeHtml(tab.label)}</h2>
+                            <p class="admin-note">Leerer Tab – füge über die Dev-Tools Karten hinzu.</p>
+                        </div>`;
+                } else {
+                    tab.cards.forEach((card, idx) => {
+                        const div = document.createElement("div");
+                        div.className = "panel-card";
+                        if (idx > 0) div.style.marginTop = "0.85rem";
+                        div.innerHTML = `<h2>${escapeHtml(card.title)}</h2>${card.html || ""}`;
+                        section.appendChild(div);
+                    });
+                }
+                pageStack.appendChild(section);
+            });
+        }
+
+        renderDevLists();
+    }
+
+    function renderDevLists() {
+        // Inputs synchronisieren
+        document.getElementById("devTitleInput").value = state.headerTitle;
+        document.getElementById("devSubtitleInput").value = state.headerSubtitle;
+        document.getElementById("devRoleInput").value = state.roleBadge;
+        document.getElementById("devLogoTextInput").value = state.logoText;
+        document.getElementById("devUserEmailInput").value = state.userEmail;
+        document.getElementById("devThemeSelect").value = state.theme;
+
+        // Verein-Liste
+        const devClubList = document.getElementById("devClubList");
+        devClubList.innerHTML = "";
+        state.clubNav.forEach(item => {
+            const li = document.createElement("li");
+            li.className = "dev-list-item";
+            li.innerHTML = `<span>${escapeHtml(item.label)} <small style="color:#64748b;">(${escapeHtml(item.href || "#")})</small></span>`;
+            const del = document.createElement("button");
+            del.textContent = "✕";
+            del.onclick = () => {
+                state.clubNav = state.clubNav.filter(x => x.id !== item.id);
+                renderAll();
+            };
+            li.appendChild(del);
+            devClubList.appendChild(li);
+        });
+
+        // Sparten-Liste
+        const devDeptList = document.getElementById("devDeptList");
+        devDeptList.innerHTML = "";
+        state.deptNav.forEach(dept => {
+            const li = document.createElement("li");
+            li.className = "dev-list-item";
+            li.innerHTML = `<span>${escapeHtml(dept.icon)} ${escapeHtml(dept.name)}</span>`;
+            const del = document.createElement("button");
+            del.textContent = "✕";
+            del.onclick = () => {
+                state.deptNav = state.deptNav.filter(x => x.id !== dept.id);
+                renderAll();
+            };
+            li.appendChild(del);
+            devDeptList.appendChild(li);
+        });
+
+        // Tabs-Liste
+        const devTabsList = document.getElementById("devTabsList");
+        devTabsList.innerHTML = "";
+        state.tabs.forEach(tab => {
+            const li = document.createElement("li");
+            li.className = "dev-list-item";
+            li.innerHTML = `<span>${escapeHtml(tab.label)} <small style="color:#64748b;">(${tab.cards.length} Karten)</small></span>`;
+            const del = document.createElement("button");
+            del.textContent = "✕";
+            del.onclick = () => {
+                state.tabs = state.tabs.filter(x => x.id !== tab.id);
+                if (state.activeTabId === tab.id) state.activeTabId = state.tabs[0]?.id || null;
+                renderAll();
+            };
+            li.appendChild(del);
+            devTabsList.appendChild(li);
+        });
+    }
+
+    // ==================== DEV-DRAWER EVENTS ====================
+    const devDrawer = document.getElementById("devDrawer");
+    const toggleDev = (force) => devDrawer.classList.toggle("open", force);
+
+    document.getElementById("devOpenBtn").addEventListener("click", () => toggleDev(true));
+    document.getElementById("devCloseBtn").addEventListener("click", () => toggleDev(false));
+    document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "d") {
+            e.preventDefault();
+            toggleDev();
+        }
+    });
+
+    document.querySelectorAll(".dev-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const target = btn.dataset.devTab;
+            document.querySelectorAll(".dev-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+            document.querySelectorAll(".dev-panel").forEach(p => p.classList.toggle("active", p.dataset.devPanel === target));
+        });
+    });
+
+    // Header Inputs live binden
+    ["devTitleInput", "devSubtitleInput", "devRoleInput", "devLogoTextInput", "devUserEmailInput"].forEach(id => {
+        document.getElementById(id).addEventListener("input", (e) => {
+            const map = {
+                devTitleInput: "headerTitle",
+                devSubtitleInput: "headerSubtitle",
+                devRoleInput: "roleBadge",
+                devLogoTextInput: "logoText",
+                devUserEmailInput: "userEmail"
+            };
+            state[map[id]] = e.target.value;
+            renderAll();
+        });
+    });
+
+    document.getElementById("devThemeSelect").addEventListener("change", (e) => {
+        state.theme = e.target.value;
+        renderAll();
+    });
+
+    // Verein hinzufügen
+    document.getElementById("devAddClubItemBtn").addEventListener("click", () => {
+        const label = document.getElementById("devClubItemName").value.trim();
+        const href = document.getElementById("devClubItemHref").value.trim() || "#";
+        if (!label) return;
+        state.clubNav.push({ id: uid("club"), label, href });
+        document.getElementById("devClubItemName").value = "";
+        document.getElementById("devClubItemHref").value = "";
+        renderAll();
+    });
+
+    // Sparte hinzufügen
+    document.getElementById("devAddDeptBtn").addEventListener("click", () => {
+        const icon = document.getElementById("devDeptIcon").value.trim() || "🏅";
+        const name = document.getElementById("devDeptName").value.trim();
+        if (!name) return;
+        state.deptNav.push({ id: uid("dept"), icon, name });
+        document.getElementById("devDeptName").value = "";
+        renderAll();
+    });
+
+    // Tab hinzufügen
+    document.getElementById("devAddTabBtn").addEventListener("click", () => {
+        const label = document.getElementById("devTabLabelInput").value.trim();
+        if (!label) return;
+        const newTab = { id: uid("tab"), label, cards: [] };
+        state.tabs.push(newTab);
+        state.activeTabId = newTab.id;
+        state.headerSubtitle = label;
+        document.getElementById("devTabLabelInput").value = "";
+        renderAll();
+    });
+
+    // Karte hinzufügen
+    document.getElementById("devAddCardBtn").addEventListener("click", () => {
+        if (!state.tabs.length) {
+            const firstTab = { id: uid("tab"), label: "Übersicht", cards: [] };
+            state.tabs.push(firstTab);
+            state.activeTabId = firstTab.id;
+        }
+        const activeTab = state.tabs.find(t => t.id === state.activeTabId) || state.tabs[0];
+        const title = document.getElementById("devCardTitleInput").value.trim() || "Neue Karte";
+        const html = document.getElementById("devCardHtmlInput").value.trim() || '<p class="admin-note">Inhalt hier einfügen.</p>';
+        activeTab.cards.push({ id: uid("card"), title, html });
+        document.getElementById("devCardTitleInput").value = "";
+        document.getElementById("devCardHtmlInput").value = "";
+        renderAll();
+    });
+
+    // ==================== EXPORT (sauberes HTML ohne Dev-Tools) ====================
+    function buildCleanHtml() {
+        const headerHtml = document.querySelector("header").outerHTML;
+        const overlayHtml = document.getElementById("sidebarOverlay").outerHTML;
+        const sidebarHtml = document.getElementById("sidebar").outerHTML;
+        const tabsHtml = document.getElementById("mgmtTabsBarWrap").outerHTML;
+        const mainHtml = document.getElementById("mgmtScrollBody").outerHTML;
+
+        return `<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${escapeHtml(state.headerTitle)} – ${escapeHtml(state.headerSubtitle)}</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="${escapeHtml(state.theme)}">
+
+${headerHtml}
+
+${overlayHtml}
+${sidebarHtml}
+
+${tabsHtml}
+
+${mainHtml}
+
+<script>
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
+    document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
+    document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
+    sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
+
+    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.dataset.mgmtTab;
+            document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+            document.querySelectorAll("main section").forEach(sec => sec.classList.toggle("hidden", sec.id !== "tabPanel_" + id));
+            const sub = document.getElementById("headerSubtitle");
+            if (sub) sub.textContent = btn.textContent;
+        });
+    });
+<\/script>
+</body>
+</html>`;
+    }
+
+    document.getElementById("devCopyHtmlBtn").addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(buildCleanHtml());
+            setStatus("Sauberes HTML in die Zwischenablage kopiert!");
+        } catch {
+            setStatus("Kopieren fehlgeschlagen – bitte Download nutzen.");
+        }
+    });
+
+    document.getElementById("devDownloadHtmlBtn").addEventListener("click", () => {
+        const blob = new Blob([buildCleanHtml()], { type: "text/html;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "neuer-bereich.html";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setStatus("Datei „neuer-bereich.html“ heruntergeladen.");
+    });
+
+    document.getElementById("devSaveLocalBtn").addEventListener("click", () => saveState(true));
+
+    document.getElementById("devResetBtn").addEventListener("click", () => {
+        if (!confirm("Wirklich alle Einträge im Builder zurücksetzen?")) return;
+        state = defaultState();
+        localStorage.removeItem(STORAGE_KEY);
+        renderAll();
+        setStatus("Zurückgesetzt.");
+    });
+
+    renderAll();
+})();
+</script>
+</body>
+</html>
