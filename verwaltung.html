@@ -13,6 +13,50 @@
             min-width: 105px;
             max-width: 155px;
         }
+        .btn-navy-gradient {
+            background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #93c5fd 100%);
+            color: #ffffff;
+            border: 1px solid rgba(15, 23, 42, 0.22);
+            font-weight: 700;
+        }
+        .btn-navy-gradient:hover:not(:disabled) {
+            filter: brightness(1.06);
+        }
+        .member-edit-btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.85rem;
+            line-height: 1;
+        }
+        .member-name-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            white-space: nowrap;
+        }
+        .fee-models-list {
+            display: grid;
+            gap: 0.55rem;
+            margin-top: 0.75rem;
+        }
+        .fee-model-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.65rem 0.85rem;
+            border: 1px solid var(--crest-border);
+            border-radius: 10px;
+            background: var(--crest-soft);
+        }
+        .fee-model-title {
+            font-weight: 700;
+            color: var(--crest-dark);
+        }
+        .fee-model-amount {
+            font-weight: 700;
+            color: #0f172a;
+            white-space: nowrap;
+        }
     </style>
 </head>
 <body>
@@ -62,8 +106,9 @@
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sportstaetten" data-mgmt-section="verein">Sportstätten</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="trainingszeiten" data-mgmt-section="verein">Trainingszeiten</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="dokumente" data-mgmt-section="verein">Dokumente</button>
-        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen" data-mgmt-section="mitglieder">Berechtigungen</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen" data-mgmt-section="mitglieder">Mitglieder</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="rechte" data-mgmt-section="mitglieder">Rechte</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="beitragsmodelle" data-mgmt-section="mitglieder">Beitragsmodelle</button>
         <button type="button" class="mgmt-tab-btn" data-mgmt-tab="kassenbuch" data-mgmt-section="mitglieder">Kassenbuch</button>
     </div>
 </nav>
@@ -118,7 +163,7 @@
                 <form id="createDeptForm" class="dept-create-row" style="margin-top:0.45rem;">
                     <button type="button" class="icon-picker-btn" id="newDeptIconBtn" title="Sport-Icon wählen" aria-expanded="false">🏅</button>
                     <input type="text" id="newDeptNameInput" placeholder="z. B. Fußball" required style="flex:1; min-width:200px; padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
-                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">Add</button>
+                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">+ Sparten hinzufügen</button>
                 </form>
 
                 <div class="icon-picker-popover hidden" id="newDeptIconPopover" role="listbox" aria-label="Sport-Icons"></div>
@@ -193,16 +238,31 @@
         <section id="tabPanelBerechtigungen" class="hidden">
             <div class="page-stack">
                 <div class="panel-card">
-                    <h2>Zugriffsberechtigungen (getrennte Vereins- &amp; Spartenrollen)</h2>
-                    <p class="admin-note">
-                        Klicke bei einem Mitglied auf <strong>Rollen &amp; Sparten</strong>, um im Zusatzfenster für <strong>Verwaltung</strong> (Vereinsrolle) sowie jede angelegte Sparte eine eigene Rolle per Dropdown zuzuweisen.
-                    </p>
+                    <div class="cashbook-header">
+                        <div>
+                            <h2 style="margin:0;">Mitgliederverwaltung</h2>
+                            <p class="admin-note" style="margin:0.2rem 0 0;">
+                                Hier werden die Stammdaten und Berechtigungen der Mitglieder des Vereins verwaltet. Über das Stiftsymbol vor einem Mitglied lassen sich die persönlichen Daten und das Beitragsmodell erfassen; über <strong>Rollen &amp; Sparten</strong> werden getrennte Vereins- und Spartenrollen vergeben.
+                            </p>
+                        </div>
+                        <button type="button" class="btn btn-navy-gradient" id="openNewMemberModalBtn">+Mitglied erfassen</button>
+                    </div>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
                         <table class="members-table">
                             <thead>
                                 <tr>
-                                    <th>Mitglied (E-Mail)</th>
+                                    <th>Mitglied</th>
+                                    <th>Nachname</th>
+                                    <th>Vorname</th>
+                                    <th>E-Mailadresse</th>
+                                    <th>Geburtsdatum</th>
+                                    <th>Telefonnummer</th>
+                                    <th>Anschrift</th>
+                                    <th>PLZ</th>
+                                    <th>Wohnort</th>
+                                    <th>Eintrittsdatum</th>
+                                    <th>Beitragsmodell</th>
                                     <th>Rollen &amp; Sparten</th>
                                     <th>Aktion</th>
                                 </tr>
@@ -283,6 +343,22 @@
             </div>
         </section>
 
+        <section id="tabPanelBeitragsmodelle" class="hidden">
+            <div class="panel-card">
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Beitragsmodelle</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Beitragsmodelle anlegen und verwalten. Die Bezeichnungen stehen anschließend im Mitglieder-Bearbeitungsfenster zur Auswahl.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-navy-gradient" id="openFeeModelModalBtn">+ Beitragsmodell anlegen</button>
+                </div>
+                <div class="profile-feedback" id="feeModelsFeedback"></div>
+                <div class="fee-models-list" id="feeModelsListContainer"></div>
+            </div>
+        </section>
+
         <section id="tabPanelDokumente" class="hidden">
             <div class="panel-card">
                 <div class="cashbook-header">
@@ -357,6 +433,101 @@
         </section>
     </div>
 </main>
+
+<!-- Modal: Mitglied anlegen / Stammdaten bearbeiten -->
+<div class="modal-backdrop hidden" id="memberDetailsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="memberDetailsModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="memberDetailsModalTitle">Mitglied bearbeiten</h3>
+            <button type="button" class="btn" id="closeMemberDetailsModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="memberDetailsForm" class="modal-body">
+            <div id="memberDetailsEmailInfo" style="font-size:0.84rem; font-weight:700; color:var(--crest-dark);"></div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdLastName">Nachname</label>
+                    <input type="text" id="mdLastName" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdFirstName">Vorname</label>
+                    <input type="text" id="mdFirstName" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="mdEmail">E-Mailadresse</label>
+                <input type="email" id="mdEmail" placeholder="name@beispiel.de" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdBirthDate">Geburtsdatum</label>
+                    <input type="date" id="mdBirthDate" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdPhone">Telefonnummer</label>
+                    <input type="tel" id="mdPhone" placeholder="z. B. 04401 123456" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="mdAddress">Anschrift</label>
+                <input type="text" id="mdAddress" placeholder="Straße & Hausnummer" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdPostalCode">Postleitzahl</label>
+                    <input type="text" id="mdPostalCode" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdCity">Wohnort</label>
+                    <input type="text" id="mdCity" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdJoinDate">Eintrittsdatum</label>
+                    <input type="date" id="mdJoinDate" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdFeeModel">Beitragsmodell</label>
+                    <select id="mdFeeModel" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);"></select>
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="mdIban">IBAN</label>
+                <input type="text" id="mdIban" placeholder="DE00 0000 0000 0000 0000 00" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="profile-feedback" id="memberDetailsFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelMemberDetailsModalBtn">Abbrechen</button>
+            <button type="submit" form="memberDetailsForm" class="btn btn-primary" id="saveMemberDetailsBtn">Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Beitragsmodell anlegen -->
+<div class="modal-backdrop hidden" id="feeModelModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="feeModelModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="feeModelModalTitle">Beitragsmodell anlegen</h3>
+            <button type="button" class="btn" id="closeFeeModelModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="feeModelForm" class="modal-body">
+            <div class="field-group">
+                <label for="feeModelName">Bezeichnung</label>
+                <input type="text" id="feeModelName" placeholder="z. B. Erwachsene Aktiv" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="field-group">
+                <label for="feeModelAmount">Betrag (€)</label>
+                <input type="number" id="feeModelAmount" step="0.01" placeholder="z. B. 120.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="profile-feedback" id="feeModelFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelFeeModelModalBtn">Abbrechen</button>
+            <button type="submit" form="feeModelForm" class="btn btn-navy-gradient" id="saveFeeModelBtn">Speichern</button>
+        </div>
+    </div>
+</div>
 
 <!-- Modal: Rollen & Sparten zuordnen -->
 <div class="modal-backdrop hidden" id="rolesDeptsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="rolesDeptsModalTitle">
@@ -564,12 +735,13 @@
         "trainingszeiten",
         "berechtigungen",
         "rechte",
+        "beitragsmodelle",
         "dokumente"
     ];
 
     const MGMT_SECTIONS = {
         verein: ["verwaltung", "sparten", "sportstaetten", "trainingszeiten", "dokumente"],
-        mitglieder: ["berechtigungen", "rechte", "kassenbuch"]
+        mitglieder: ["berechtigungen", "rechte", "beitragsmodelle", "kassenbuch"]
     };
 
     function getSectionForTab(tabKey) {
@@ -596,6 +768,10 @@
     let membersMap = {};
     let pendingRequestsMap = {};
     let bannedUsersMap = {};
+    let feeModelsList = [];
+    let feeModelsRef = null;
+    let editingMemberUid = null;
+    let isCreatingNewMember = false;
     let roleMatrixState = cloneDefaultRoleMatrix();
     let roleMatrixRef = null;
     let clubDocsRef = null;
@@ -637,6 +813,7 @@
         "trainingszeiten",
         "berechtigungen",
         "rechte",
+        "beitragsmodelle",
         "dokumente",
         "kassenbuch"
     ]);
@@ -647,6 +824,11 @@
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
     const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
+
+    const memberDetailsModalBackdrop = document.getElementById("memberDetailsModalBackdrop");
+    const memberDetailsForm = document.getElementById("memberDetailsForm");
+    const feeModelModalBackdrop = document.getElementById("feeModelModalBackdrop");
+    const feeModelForm = document.getElementById("feeModelForm");
 
     const rolesDeptsModalBackdrop = document.getElementById("rolesDeptsModalBackdrop");
     const rolesDeptsModalTableBody = document.getElementById("rolesDeptsModalTableBody");
@@ -748,6 +930,260 @@
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;");
+    }
+
+    function getFeeModelNameById(feeModelId) {
+        if (!feeModelId) return "–";
+        const found = feeModelsList.find(f => f.id === feeModelId);
+        return found ? found.name : "–";
+    }
+
+    function populateFeeModelSelect(selectedId = "") {
+        const sel = document.getElementById("mdFeeModel");
+        if (!sel) return;
+        sel.innerHTML = "";
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "— Kein Beitragsmodell —";
+        sel.appendChild(emptyOpt);
+
+        feeModelsList.forEach((model) => {
+            const opt = document.createElement("option");
+            opt.value = model.id;
+            opt.textContent = model.name;
+            if (model.id === selectedId) opt.selected = true;
+            sel.appendChild(opt);
+        });
+    }
+
+    function openNewMemberModal() {
+        if (!canAccessMgmtWithoutLedger()) {
+            setFeedback("membersFeedback", "Keine Berechtigung zum Anlegen von Mitgliedern.", true);
+            return;
+        }
+        editingMemberUid = null;
+        isCreatingNewMember = true;
+
+        document.getElementById("memberDetailsModalTitle").textContent = "Mitglied erfassen";
+        document.getElementById("memberDetailsEmailInfo").textContent = "Neues Mitglied ohne Login über index.html anlegen";
+        document.getElementById("mdLastName").value = "";
+        document.getElementById("mdFirstName").value = "";
+        document.getElementById("mdEmail").value = "";
+        document.getElementById("mdBirthDate").value = "";
+        document.getElementById("mdPhone").value = "";
+        document.getElementById("mdAddress").value = "";
+        document.getElementById("mdPostalCode").value = "";
+        document.getElementById("mdCity").value = "";
+        document.getElementById("mdJoinDate").value = new Date().toISOString().slice(0, 10);
+        document.getElementById("mdIban").value = "";
+        populateFeeModelSelect("");
+        setFeedback("memberDetailsFeedback", "");
+
+        memberDetailsModalBackdrop.classList.remove("hidden");
+        document.getElementById("mdLastName").focus();
+    }
+
+    function openMemberDetailsModal(uid) {
+        if (!canAccessMgmtWithoutLedger()) return;
+        const member = membersMap?.[uid];
+        if (!member) return;
+        editingMemberUid = uid;
+        isCreatingNewMember = false;
+
+        document.getElementById("memberDetailsModalTitle").textContent = "Mitglied bearbeiten";
+        document.getElementById("memberDetailsEmailInfo").textContent = member.email || uid;
+        document.getElementById("mdLastName").value = member.lastName || "";
+        document.getElementById("mdFirstName").value = member.firstName || "";
+        document.getElementById("mdEmail").value = member.email || "";
+        document.getElementById("mdBirthDate").value = member.birthDate || "";
+        document.getElementById("mdPhone").value = member.phone || "";
+        document.getElementById("mdAddress").value = member.address || "";
+        document.getElementById("mdPostalCode").value = member.postalCode || "";
+        document.getElementById("mdCity").value = member.city || "";
+        document.getElementById("mdJoinDate").value = member.joinDate || "";
+        document.getElementById("mdIban").value = member.iban || "";
+        populateFeeModelSelect(member.feeModelId || "");
+        setFeedback("memberDetailsFeedback", "");
+
+        memberDetailsModalBackdrop.classList.remove("hidden");
+        document.getElementById("mdLastName").focus();
+    }
+
+    function closeMemberDetailsModal() {
+        editingMemberUid = null;
+        isCreatingNewMember = false;
+        memberDetailsModalBackdrop.classList.add("hidden");
+        memberDetailsForm.reset();
+        setFeedback("memberDetailsFeedback", "");
+    }
+
+    document.getElementById("openNewMemberModalBtn").addEventListener("click", openNewMemberModal);
+    document.getElementById("closeMemberDetailsModalBtn").addEventListener("click", closeMemberDetailsModal);
+    document.getElementById("cancelMemberDetailsModalBtn").addEventListener("click", closeMemberDetailsModal);
+    memberDetailsModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === memberDetailsModalBackdrop) closeMemberDetailsModal();
+    });
+
+    memberDetailsForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!canAccessMgmtWithoutLedger() || !clubId) return;
+
+        const saveBtn = document.getElementById("saveMemberDetailsBtn");
+        saveBtn.disabled = true;
+        setFeedback("memberDetailsFeedback", "Speichere Stammdaten …");
+
+        const emailVal = document.getElementById("mdEmail").value.trim();
+        const payload = {
+            lastName: document.getElementById("mdLastName").value.trim(),
+            firstName: document.getElementById("mdFirstName").value.trim(),
+            email: emailVal,
+            birthDate: document.getElementById("mdBirthDate").value || "",
+            phone: document.getElementById("mdPhone").value.trim(),
+            address: document.getElementById("mdAddress").value.trim(),
+            postalCode: document.getElementById("mdPostalCode").value.trim(),
+            city: document.getElementById("mdCity").value.trim(),
+            joinDate: document.getElementById("mdJoinDate").value || "",
+            iban: document.getElementById("mdIban").value.trim(),
+            feeModelId: document.getElementById("mdFeeModel").value || ""
+        };
+
+        try {
+            if (isCreatingNewMember) {
+                const newUid = `manual_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                await set(ref(db, `clubs/${clubId}/members/${newUid}`), {
+                    uid: newUid,
+                    role: "reader",
+                    status: "approved",
+                    approved: true,
+                    manualEntry: true,
+                    departmentIds: [],
+                    departmentRoles: {},
+                    createdAt: new Date().toISOString(),
+                    ...payload
+                });
+                closeMemberDetailsModal();
+                setFeedback("membersFeedback", "Neues Mitglied wurde erfasst.");
+            } else if (editingMemberUid) {
+                await update(ref(db, `clubs/${clubId}/members/${editingMemberUid}`), payload);
+                closeMemberDetailsModal();
+                setFeedback("membersFeedback", "Mitgliederdaten gespeichert.");
+            }
+        } catch (err) {
+            console.error("Member details save error:", err);
+            setFeedback("memberDetailsFeedback", `Speichern fehlgeschlagen (${err?.code || err?.message || "Firebase-Regeln prüfen"})`, true);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+
+    function openFeeModelModal() {
+        if (!canAccessMgmtWithoutLedger()) {
+            setFeedback("feeModelsFeedback", "Keine Berechtigung zum Anlegen von Beitragsmodellen.", true);
+            return;
+        }
+        feeModelForm.reset();
+        setFeedback("feeModelFormFeedback", "");
+        feeModelModalBackdrop.classList.remove("hidden");
+        document.getElementById("feeModelName").focus();
+    }
+
+    function closeFeeModelModal() {
+        feeModelModalBackdrop.classList.add("hidden");
+        feeModelForm.reset();
+        setFeedback("feeModelFormFeedback", "");
+    }
+
+    document.getElementById("openFeeModelModalBtn").addEventListener("click", openFeeModelModal);
+    document.getElementById("closeFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
+    document.getElementById("cancelFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
+    feeModelModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === feeModelModalBackdrop) closeFeeModelModal();
+    });
+
+    feeModelForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!canAccessMgmtWithoutLedger() || !clubId || !feeModelsRef) return;
+
+        const name = document.getElementById("feeModelName").value.trim();
+        const amount = Number(document.getElementById("feeModelAmount").value);
+        if (!name || Number.isNaN(amount)) {
+            setFeedback("feeModelFormFeedback", "Bitte Bezeichnung und Betrag angeben.", true);
+            return;
+        }
+
+        const saveBtn = document.getElementById("saveFeeModelBtn");
+        saveBtn.disabled = true;
+        setFeedback("feeModelFormFeedback", "Speichere Beitragsmodell …");
+
+        try {
+            const newRef = push(feeModelsRef);
+            await set(newRef, {
+                id: newRef.key,
+                name,
+                amount,
+                createdAt: Date.now()
+            });
+            closeFeeModelModal();
+            setFeedback("feeModelsFeedback", `Beitragsmodell „${name}“ gespeichert.`);
+        } catch (err) {
+            console.error("Fee model save error:", err);
+            setFeedback("feeModelFormFeedback", `Speichern fehlgeschlagen (${err?.code || err?.message || "Firebase-Regeln prüfen"})`, true);
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+
+    function renderFeeModels() {
+        const container = document.getElementById("feeModelsListContainer");
+        const openBtn = document.getElementById("openFeeModelModalBtn");
+        const canEdit = canAccessMgmtWithoutLedger();
+        if (openBtn) openBtn.disabled = !canEdit;
+        if (!container) return;
+
+        container.innerHTML = "";
+        if (!feeModelsList.length) {
+            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Noch keine Beitragsmodelle angelegt.</p>';
+            return;
+        }
+
+        feeModelsList.forEach((model) => {
+            const card = document.createElement("div");
+            card.className = "fee-model-card";
+
+            const left = document.createElement("div");
+            left.innerHTML = `<div class="fee-model-title">${escapeHtml(model.name || "Beitragsmodell")}</div>`;
+
+            const right = document.createElement("div");
+            right.style.display = "flex";
+            right.style.alignItems = "center";
+            right.style.gap = "0.6rem";
+
+            const amt = document.createElement("span");
+            amt.className = "fee-model-amount";
+            amt.textContent = formatEur(model.amount);
+            right.appendChild(amt);
+
+            if (canEdit) {
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn team-move-btn";
+                delBtn.textContent = "✕";
+                delBtn.title = "Beitragsmodell löschen";
+                delBtn.onclick = async () => {
+                    if (!confirm(`Beitragsmodell „${model.name}“ wirklich löschen?`)) return;
+                    try {
+                        await remove(ref(db, `clubs/${clubId}/feeModels/${model.id}`));
+                        setFeedback("feeModelsFeedback", "Beitragsmodell gelöscht.");
+                    } catch (err) {
+                        setFeedback("feeModelsFeedback", `Löschen fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
+                    }
+                };
+                right.appendChild(delBtn);
+            }
+
+            card.append(left, right);
+            container.appendChild(card);
+        });
     }
 
     function openRolesDeptsModal(uid) {
@@ -1672,6 +2108,7 @@
             trainingszeiten: "tabPanelTrainingszeiten",
             berechtigungen: "tabPanelBerechtigungen",
             rechte: "tabPanelRechte",
+            beitragsmodelle: "tabPanelBeitragsmodelle",
             dokumente: "tabPanelDokumente",
             kassenbuch: "tabPanelKassenbuch"
         };
@@ -1712,6 +2149,8 @@
             renderBannedUsers(bannedUsersMap);
         } else if (safeTab === "rechte" && canAccessMgmtWithoutLedger()) {
             renderRolePermissionsMatrix();
+        } else if (safeTab === "beitragsmodelle" && canAccessMgmtWithoutLedger()) {
+            renderFeeModels();
         } else if (safeTab === "dokumente" && canAccessMgmtWithoutLedger()) {
             renderClubDocs();
         } else if (safeTab === "kassenbuch" && canAccessLedger()) {
@@ -1742,6 +2181,9 @@
         document.getElementById("newDeptNameInput").disabled = !canEditMgmt;
         document.getElementById("saveDeptBtn").disabled = !canEditMgmt;
 
+        const openNewMemberBtn = document.getElementById("openNewMemberModalBtn");
+        if (openNewMemberBtn) openNewMemberBtn.disabled = !canEditMgmt;
+
         document.getElementById("newHallInput").disabled = !canEditMgmt;
         document.getElementById("addHallBtn").disabled = !canEditMgmt;
         scheduleDepartmentSelect.disabled = !canEditMgmt;
@@ -1755,6 +2197,7 @@
 
         applyTabVisibilityAndAccess();
         renderRolePermissionsMatrix();
+        renderFeeModels();
         renderClubDocs();
         renderCashbook();
         renderSidebarClubs();
@@ -1918,9 +2361,22 @@
             return `${VIRTUAL_ADMIN_DEPT.icon} ${VIRTUAL_ADMIN_DEPT.name}`;
         }
         const found = departments.find(d => d.id === deptId);
-        if (found) return `${found.icon || DEFAULT_DEPARTMENT_ICON} ${found.name}`;
-        if (fallbackName) return fallbackName;
-        return deptId === DEFAULT_DEPARTMENT_ID || !deptId ? DEFAULT_DEPARTMENT_NAME : deptId;
+        if (found) {
+            const icon = found.icon || DEFAULT_DEPARTMENT_ICON;
+            return `${icon} ${found.name}`;
+        }
+        const raw = rawDepartmentsMap?.[deptId];
+        if (raw && typeof raw === "object") {
+            const rawIcon = raw.icon || DEFAULT_DEPARTMENT_ICON;
+            const rawName = raw.name || fallbackName || (deptId === DEFAULT_DEPARTMENT_ID ? DEFAULT_DEPARTMENT_NAME : deptId);
+            return `${rawIcon} ${rawName}`;
+        }
+        if (fallbackName) {
+            return `${DEFAULT_DEPARTMENT_ICON} ${fallbackName}`;
+        }
+        return deptId === DEFAULT_DEPARTMENT_ID || !deptId
+            ? `${DEFAULT_DEPARTMENT_ICON} ${DEFAULT_DEPARTMENT_NAME}`
+            : `${DEFAULT_DEPARTMENT_ICON} ${deptId}`;
     }
 
     function renderTrainingSchedules() {
@@ -2068,7 +2524,9 @@
             updates[`clubs/${clubId}/members/${uid}/role`] = normalizedNext;
             updates[`clubs/${clubId}/members/${uid}/roleUpdatedAt`] = nowMs;
             updates[`clubs/${clubId}/members/${uid}/roleUpdatedBy`] = currentUser.uid;
-            updates[`users/${uid}/memberships/${clubId}/role`] = normalizedNext;
+            if (!member?.manualEntry) {
+                updates[`users/${uid}/memberships/${clubId}/role`] = normalizedNext;
+            }
 
             const permSnap = await get(ref(db, `clubs/${clubId}/permissions/${uid}`)).catch(() => null);
             if (permSnap?.exists()) {
@@ -2097,7 +2555,7 @@
                 createdAt: nowMs
             }).catch(() => {});
 
-            setFeedback(feedbackTargetId, `Rolle für Verwaltung (${email}) auf „${roleLabels[normalizedNext]}“ gesetzt.`);
+            setFeedback(feedbackTargetId, `Rolle für Verwaltung (${email || uid}) auf „${roleLabels[normalizedNext]}“ gesetzt.`);
         } catch (err) {
             console.error("Club role update error:", err);
             setFeedback(feedbackTargetId, `Rollenänderung fehlgeschlagen (${err?.code || "Firebase-Regeln prüfen"})`, true);
@@ -2124,10 +2582,12 @@
                 currentAssigned.delete(deptId);
                 const nextIds = Array.from(currentAssigned);
                 updates[`clubs/${clubId}/members/${uid}/departmentIds`] = nextIds;
-                updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
+                if (!member?.manualEntry) {
+                    updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
+                    updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = null;
+                }
                 updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = null;
                 updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = null;
-                updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = null;
                 updates[`clubs/${clubId}/permissions/${uid}/roles/dept:${deptId}`] = null;
                 updates[`clubs/${clubId}/permissions/${uid}/scopes/dept:${deptId}`] = null;
                 updates[`clubs/${clubId}/permissions/${uid}/statuses/dept:${deptId}`] = null;
@@ -2140,7 +2600,10 @@
                 const nextIds = Array.from(currentAssigned);
 
                 updates[`clubs/${clubId}/members/${uid}/departmentIds`] = nextIds;
-                updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
+                if (!member?.manualEntry) {
+                    updates[`users/${uid}/memberships/${clubId}/departmentIds`] = nextIds;
+                    updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = normalizedNext;
+                }
                 updates[`clubs/${clubId}/departments/${deptId}/members/${uid}`] = {
                     uid,
                     email,
@@ -2154,7 +2617,6 @@
                     updatedAt: new Date().toISOString()
                 };
                 updates[`clubs/${clubId}/members/${uid}/departmentRoles/${deptId}`] = normalizedNext;
-                updates[`users/${uid}/memberships/${clubId}/departmentRoles/${deptId}`] = normalizedNext;
 
                 await update(ref(db), updates);
 
@@ -2240,6 +2702,7 @@
                 firstName: reqEntry?.firstName || "",
                 lastName: reqEntry?.lastName || "",
                 birthDate: reqEntry?.birthDate || "",
+                phone: reqEntry?.phone || "",
                 team,
                 departmentIds,
                 approvedBy: currentUser.uid,
@@ -2416,6 +2879,7 @@
                 firstName: member?.firstName || "",
                 lastName: member?.lastName || "",
                 birthDate: member?.birthDate || "",
+                phone: member?.phone || "",
                 team: member?.team || "",
                 departmentIds: getValidAssignedDepartmentIds(member),
                 bannedAt: nowIso,
@@ -2429,6 +2893,11 @@
                 updates[`clubs/${clubId}/departments/${dId}/members/${uid}`] = null;
             });
             await update(ref(db), updates);
+
+            if (member?.manualEntry) {
+                setFeedback("membersFeedback", `${email || uid} wurde aus „${clubName}“ entfernt und gesperrt.`);
+                return;
+            }
 
             const targetUserSnap = await get(ref(db, `users/${uid}`));
             const targetUserData = targetUserSnap.val() || {};
@@ -2503,6 +2972,7 @@
             });
 
             await remove(ref(db, `clubs/${clubId}/bannedUsers/${uid}`));
+            const isManual = String(uid).startsWith("manual_");
             await set(ref(db, `clubs/${clubId}/members/${uid}`), {
                 uid,
                 email,
@@ -2511,8 +2981,10 @@
                 firstName: banEntry?.firstName || "",
                 lastName: banEntry?.lastName || "",
                 birthDate: banEntry?.birthDate || "",
+                phone: banEntry?.phone || "",
                 team: banEntry?.team || "",
                 departmentIds: restoredDepts,
+                manualEntry: isManual || null,
                 joinedAt: nowIso
             });
 
@@ -2531,43 +3003,45 @@
                 }
             }
 
-            let targetUserData = {};
-            try {
-                const targetUserSnap = await get(ref(db, `users/${uid}`));
-                targetUserData = targetUserSnap.val() || {};
-            } catch (_) {}
-
-            const restoredTeam =
-                targetUserData.memberships?.[clubId]?.team ||
-                banEntry?.team ||
-                "";
-
-            await set(ref(db, `users/${uid}/memberships/${clubId}`), {
-                clubId,
-                clubName,
-                role: restoredRole,
-                departmentRoles: restoredDeptRoles,
-                team: restoredTeam,
-                departmentIds: restoredDepts
-            });
-
-            const canUpdateRootUser =
-                !targetUserData.clubId ||
-                targetUserData.clubId === clubId ||
-                targetUserData.bannedFromClub?.clubId === clubId;
-
-            if (canUpdateRootUser) {
+            if (!isManual) {
+                let targetUserData = {};
                 try {
-                    await update(ref(db, `users/${uid}`), {
-                        email: targetUserData.email || email,
-                        clubId,
-                        clubName,
-                        role: restoredRole,
-                        bannedFromClub: null,
-                        updatedAt: nowIso
-                    });
-                } catch (rootErr) {
-                    console.warn("Root users update skipped (user belongs to another club):", rootErr?.code || rootErr);
+                    const targetUserSnap = await get(ref(db, `users/${uid}`));
+                    targetUserData = targetUserSnap.val() || {};
+                } catch (_) {}
+
+                const restoredTeam =
+                    targetUserData.memberships?.[clubId]?.team ||
+                    banEntry?.team ||
+                    "";
+
+                await set(ref(db, `users/${uid}/memberships/${clubId}`), {
+                    clubId,
+                    clubName,
+                    role: restoredRole,
+                    departmentRoles: restoredDeptRoles,
+                    team: restoredTeam,
+                    departmentIds: restoredDepts
+                });
+
+                const canUpdateRootUser =
+                    !targetUserData.clubId ||
+                    targetUserData.clubId === clubId ||
+                    targetUserData.bannedFromClub?.clubId === clubId;
+
+                if (canUpdateRootUser) {
+                    try {
+                        await update(ref(db, `users/${uid}`), {
+                            email: targetUserData.email || email,
+                            clubId,
+                            clubName,
+                            role: restoredRole,
+                            bannedFromClub: null,
+                            updatedAt: nowIso
+                        });
+                    } catch (rootErr) {
+                        console.warn("Root users update skipped (user belongs to another club):", rootErr?.code || rootErr);
+                    }
                 }
             }
 
@@ -2636,7 +3110,7 @@
         if (!entries.length) {
             const tr = document.createElement("tr");
             const td = document.createElement("td");
-            td.colSpan = 3;
+            td.colSpan = 13;
             td.style.color = "var(--text-muted)";
             td.textContent = "Keine Mitglieder in diesem Verein.";
             tr.appendChild(td);
@@ -2649,9 +3123,55 @@
         entries.forEach(([uid, m]) => {
             const tr = document.createElement("tr");
 
+            const tdEdit = document.createElement("td");
+            const nameWrap = document.createElement("div");
+            nameWrap.className = "member-name-cell";
+
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "btn member-edit-btn";
+            editBtn.title = "Mitgliederdaten bearbeiten";
+            editBtn.setAttribute("aria-label", `Daten von ${m.email || uid} bearbeiten`);
+            editBtn.textContent = "✎";
+            editBtn.disabled = !canEdit;
+            editBtn.addEventListener("click", () => openMemberDetailsModal(uid));
+
+            const badgeSpan = document.createElement("span");
+            badgeSpan.textContent = m.manualEntry ? "Manuell" : "Account";
+            badgeSpan.style.fontSize = "0.78rem";
+            badgeSpan.style.color = "var(--text-muted)";
+            nameWrap.append(editBtn, badgeSpan);
+            tdEdit.appendChild(nameWrap);
+
+            const tdLastName = document.createElement("td");
+            tdLastName.textContent = m.lastName || "–";
+
+            const tdFirstName = document.createElement("td");
+            tdFirstName.textContent = m.firstName || "–";
+
             const tdEmail = document.createElement("td");
-            const fullName = `${m.firstName || ""} ${m.lastName || ""}`.trim();
-            tdEmail.textContent = fullName ? `${fullName} (${m.email || uid})` : (m.email || uid);
+            tdEmail.textContent = m.email || "–";
+
+            const tdBirthDate = document.createElement("td");
+            tdBirthDate.textContent = formatDateDe(m.birthDate);
+
+            const tdPhone = document.createElement("td");
+            tdPhone.textContent = m.phone || "–";
+
+            const tdAddress = document.createElement("td");
+            tdAddress.textContent = m.address || "–";
+
+            const tdPostalCode = document.createElement("td");
+            tdPostalCode.textContent = m.postalCode || "–";
+
+            const tdCity = document.createElement("td");
+            tdCity.textContent = m.city || "–";
+
+            const tdJoinDate = document.createElement("td");
+            tdJoinDate.textContent = formatDateDe(m.joinDate);
+
+            const tdFeeModel = document.createElement("td");
+            tdFeeModel.textContent = getFeeModelNameById(m.feeModelId);
 
             const tdRolesDepts = document.createElement("td");
             const openModalBtn = document.createElement("button");
@@ -2676,7 +3196,21 @@
             actionsWrap.appendChild(banBtn);
             tdActions.appendChild(actionsWrap);
 
-            tr.append(tdEmail, tdRolesDepts, tdActions);
+            tr.append(
+                tdEdit,
+                tdLastName,
+                tdFirstName,
+                tdEmail,
+                tdBirthDate,
+                tdPhone,
+                tdAddress,
+                tdPostalCode,
+                tdCity,
+                tdJoinDate,
+                tdFeeModel,
+                tdRolesDepts,
+                tdActions
+            );
             tbody.appendChild(tr);
         });
     }
@@ -2717,7 +3251,7 @@
 
             const goClubSection = (sectionKey) => {
                 const defaultTab = sectionKey === "mitglieder"
-                    ? (isTabAllowed("berechtigungen") ? "berechtigungen" : (isTabAllowed("rechte") ? "rechte" : "kassenbuch"))
+                    ? (isTabAllowed("berechtigungen") ? "berechtigungen" : (isTabAllowed("rechte") ? "rechte" : (isTabAllowed("beitragsmodelle") ? "beitragsmodelle" : "kassenbuch")))
                     : "verwaltung";
 
                 if (isCurrentClub) {
@@ -2913,6 +3447,7 @@
         departments = ordered;
         syncScheduleDepartmentOptions();
         renderDepartmentsManager();
+        renderTrainingSchedules();
         renderSidebarDepartments();
         if (canAccessMgmtWithoutLedger()) renderMembers(membersMap);
         if (activeRolesDeptsUid) renderRolesDeptsModalContent(activeRolesDeptsUid);
@@ -3264,6 +3799,7 @@
         schedulesRef = ref(db, `clubs/${clubId}/trainingSchedules`);
         joinRequestsRef = ref(db, `clubs/${clubId}/joinRequests`);
         bannedRef = ref(db, `clubs/${clubId}/bannedUsers`);
+        feeModelsRef = ref(db, `clubs/${clubId}/feeModels`);
         roleMatrixRef = ref(db, `clubs/${clubId}/rolePermissionsMatrix`);
         clubDocsRef = ref(db, `clubs/${clubId}/documents`);
         cashbookRef = ref(db, `clubs/${clubId}/cashbook`);
@@ -3291,6 +3827,20 @@
             const data = snap.val();
             trainingSchedules = data ? Object.values(data) : [];
             renderTrainingSchedules();
+        });
+
+        onValue(feeModelsRef, (snap) => {
+            const raw = snap.val() || {};
+            feeModelsList = Object.entries(raw)
+                .map(([id, val]) => ({ id, ...(val || {}) }))
+                .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "de"));
+            renderFeeModels();
+            if (editingMemberUid || isCreatingNewMember) {
+                populateFeeModelSelect(document.getElementById("mdFeeModel").value);
+            }
+            if (canAccessMgmtWithoutLedger()) {
+                renderMembers(membersMap);
+            }
         });
 
         onValue(clubDocsRef, async (snap) => {
@@ -3369,6 +3919,7 @@
                 }).catch(() => {});
             }
             syncScheduleDepartmentOptions();
+            renderTrainingSchedules();
             renderSidebarDepartments();
             renderDepartmentsManager();
             renderClubDocs();
