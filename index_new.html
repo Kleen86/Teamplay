@@ -36,6 +36,66 @@
             padding: 0.35rem 0.65rem;
         }
 
+        /* Untermenüs in der Sidebar */
+        .nav-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+        .nav-item-row {
+            display: flex;
+            align-items: center;
+            gap: 0.2rem;
+        }
+        .nav-sub-toggle {
+            border: none;
+            background: transparent;
+            color: var(--crest-dark, #08437d);
+            cursor: pointer;
+            font-size: 0.75rem;
+            padding: 0.25rem 0.35rem;
+            border-radius: 6px;
+        }
+        .nav-sub-toggle:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+        .nav-submenu {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            padding-left: 1.25rem;
+            margin-bottom: 0.25rem;
+        }
+        .nav-submenu.collapsed {
+            display: none;
+        }
+        .nav-subitem {
+            font-size: 0.82rem;
+            padding: 0.32rem 0.55rem;
+            border-radius: 6px;
+            text-align: left;
+            border: none;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+        }
+        .nav-subitem:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+        .dept-submenu {
+            padding-left: 1.35rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            margin-top: 0.2rem;
+        }
+        .dept-group.collapsed .dept-submenu {
+            display: none;
+        }
+        .nav-locked {
+            opacity: 0.52;
+        }
+
         /* --- Entwicklerzugang / Dev-Tools UI (gekapselt) --- */
         .dev-fab {
             position: fixed;
@@ -66,7 +126,7 @@
             top: 0;
             right: 0;
             bottom: 0;
-            width: min(400px, 92vw);
+            width: min(440px, 94vw);
             z-index: 9500;
             background: #ffffff;
             color: #0f172a;
@@ -110,7 +170,7 @@
             padding: 0.55rem 0.45rem;
             border: none;
             background: transparent;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
             color: #475569;
             cursor: pointer;
@@ -154,12 +214,12 @@
             padding: 0.45rem 0.6rem;
             border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
-            font-size: 0.84rem;
+            font-size: 0.82rem;
             background: var(--crest-soft, #eef4fa);
             color: #0f172a;
         }
         .dev-field textarea {
-            min-height: 76px;
+            min-height: 72px;
             resize: vertical;
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         }
@@ -171,12 +231,12 @@
             flex: 1;
         }
         .dev-btn {
-            padding: 0.48rem 0.75rem;
+            padding: 0.45rem 0.7rem;
             border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
             background: var(--crest-soft, #eef4fa);
             color: var(--crest-dark, #08437d);
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 700;
             cursor: pointer;
         }
@@ -206,22 +266,78 @@
         }
         .dev-list-item {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.4rem;
-            padding: 0.4rem 0.55rem;
+            flex-direction: column;
+            gap: 0.3rem;
+            padding: 0.45rem 0.55rem;
             border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
             background: var(--crest-soft, #eef4fa);
-            font-size: 0.8rem;
+            font-size: 0.78rem;
         }
-        .dev-list-item button {
-            border: none;
-            background: transparent;
-            color: #b91c1c;
+        .dev-list-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+        }
+        .dev-list-actions {
+            display: flex;
+            gap: 0.3rem;
+            flex-wrap: wrap;
+        }
+        .dev-mini-btn {
+            border: 1px solid var(--crest-border, #c6d8ec);
+            background: #ffffff;
+            color: var(--crest-dark, #08437d);
+            border-radius: 6px;
+            font-size: 0.72rem;
             font-weight: 700;
+            padding: 0.15rem 0.4rem;
             cursor: pointer;
-            padding: 0.1rem 0.3rem;
+        }
+        .dev-mini-btn.danger {
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+        .dev-sublist {
+            margin: 0.15rem 0 0 0.75rem;
+            padding: 0;
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .dev-subitem-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #ffffff;
+            border: 1px dashed var(--crest-border, #c6d8ec);
+            border-radius: 6px;
+            padding: 0.25rem 0.45rem;
+            font-size: 0.74rem;
+        }
+        .dev-box {
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            padding: 0.55rem;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .dev-checks {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem 0.7rem;
+            font-size: 0.76rem;
+        }
+        .dev-checks label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-weight: 600;
+            color: #0f172a;
         }
         .dev-status {
             font-size: 0.76rem;
@@ -266,7 +382,7 @@
     </div>
 </header>
 
-<!-- ==================== SIDEBAR (leere Navigation: Verein & Sparten) ==================== -->
+<!-- ==================== SIDEBAR (Navigation: Verein & Sparten mit Untermenüs) ==================== -->
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
@@ -301,7 +417,7 @@
             <div class="panel-card">
                 <h2>Grundlayout bereit</h2>
                 <p class="admin-note">
-                    Dieser Bereich ist noch leer. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>), um Header, Navigation (<em>Verein</em> &amp; <em>Sparten</em>), Tabs und Inhalts-Karten aufzubauen.
+                    Dieser Bereich ist noch leer. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>), um Header, Navigation (<em>Verein</em> &amp; <em>Sparten</em> inkl. Untermenüs), Rechte, Tabs und Inhalts-Karten aufzubauen.
                 </p>
             </div>
         </section>
@@ -321,8 +437,9 @@
 
     <div class="dev-drawer-tabs">
         <button type="button" class="dev-tab-btn active" data-dev-tab="header">Header</button>
-        <button type="button" class="dev-tab-btn" data-dev-tab="nav">Navigation</button>
-        <button type="button" class="dev-tab-btn" data-dev-tab="content">Tabs &amp; Inhalt</button>
+        <button type="button" class="dev-tab-btn" data-dev-tab="nav">Menü &amp; Untermenü</button>
+        <button type="button" class="dev-tab-btn" data-dev-tab="rights">Rechte &amp; Bindung</button>
+        <button type="button" class="dev-tab-btn" data-dev-tab="content">Tabs</button>
         <button type="button" class="dev-tab-btn" data-dev-tab="export">Export</button>
     </div>
 
@@ -330,20 +447,20 @@
         <!-- Tab 1: Header & Theme -->
         <div class="dev-panel active" data-dev-panel="header">
             <div class="dev-field">
-                <label for="devTitleInput">Header-Titel</label>
+                <label for="devTitleInput">Standard Header-Titel</label>
                 <input type="text" id="devTitleInput" value="Gesamtverein">
             </div>
             <div class="dev-field">
-                <label for="devSubtitleInput">Untertitel</label>
+                <label for="devSubtitleInput">Standard Untertitel</label>
                 <input type="text" id="devSubtitleInput" value="Neuer Bereich">
             </div>
             <div class="dev-row">
                 <div class="dev-field">
-                    <label for="devRoleInput">Rollen-Badge</label>
+                    <label for="devRoleInput">Standard Rollen-Badge</label>
                     <input type="text" id="devRoleInput" value="–" placeholder="z. B. Admin">
                 </div>
                 <div class="dev-field">
-                    <label for="devLogoTextInput">Logo-Kürzel</label>
+                    <label for="devLogoTextInput">Standard Logo-Kürzel</label>
                     <input type="text" id="devLogoTextInput" value="V" maxlength="3">
                 </div>
             </div>
@@ -363,32 +480,110 @@
             </div>
         </div>
 
-        <!-- Tab 2: Navigation (Verein & Sparten) -->
+        <!-- Tab 2: Navigation (Verein & Sparten + Untermenüs) -->
         <div class="dev-panel" data-dev-panel="nav">
-            <div class="dev-field">
-                <label>Bereich „Verein“ – Eintrag hinzufügen</label>
-                <div class="dev-row">
-                    <input type="text" id="devClubItemName" placeholder="z. B. Startseite">
-                    <input type="text" id="devClubItemHref" placeholder="z. B. index.html">
+            <div class="dev-box">
+                <div class="dev-field">
+                    <label>Bereich „Verein“ – Eintrag hinzufügen</label>
+                    <div class="dev-row">
+                        <input type="text" id="devClubItemName" placeholder="z. B. Vereinsheim">
+                        <input type="text" id="devClubItemHref" placeholder="z. B. verein.html oder #">
+                    </div>
+                    <button type="button" class="dev-btn dev-btn-primary" id="devAddClubItemBtn">+ Zu Verein hinzufügen</button>
                 </div>
-                <button type="button" class="dev-btn dev-btn-primary" id="devAddClubItemBtn">+ Zu Verein hinzufügen</button>
+                <div class="dev-field">
+                    <label for="devClubSubParent">Untermenü zu Verein-Punkt hinzufügen</label>
+                    <select id="devClubSubParent"></select>
+                    <div class="dev-row">
+                        <input type="text" id="devClubSubName" placeholder="Unterpunkt (z. B. Satzung)">
+                        <input type="text" id="devClubSubHref" placeholder="Ziel / #">
+                    </div>
+                    <button type="button" class="dev-btn" id="devAddClubSubBtn">+ Unterpunkt anlegen</button>
+                </div>
             </div>
             <ul class="dev-list" id="devClubList"></ul>
 
-            <hr style="border:none; border-top:1px solid var(--crest-border, #c6d8ec); width:100%;">
-
-            <div class="dev-field">
-                <label>Bereich „Sparten“ – Sparte hinzufügen</label>
-                <div class="dev-row">
-                    <input type="text" id="devDeptIcon" value="🏅" style="max-width:52px; text-align:center;">
-                    <input type="text" id="devDeptName" placeholder="z. B. Tischtennis">
+            <div class="dev-box">
+                <div class="dev-field">
+                    <label>Bereich „Sparten“ – Sparte hinzufügen</label>
+                    <div class="dev-row">
+                        <input type="text" id="devDeptIcon" value="🏅" style="max-width:52px; text-align:center;">
+                        <input type="text" id="devDeptName" placeholder="z. B. Tischtennis">
+                    </div>
+                    <button type="button" class="dev-btn dev-btn-primary" id="devAddDeptBtn">+ Zu Sparten hinzufügen</button>
                 </div>
-                <button type="button" class="dev-btn dev-btn-primary" id="devAddDeptBtn">+ Zu Sparten hinzufügen</button>
+                <div class="dev-field">
+                    <label for="devDeptSubParent">Untermenü zu Sparte hinzufügen</label>
+                    <select id="devDeptSubParent"></select>
+                    <div class="dev-row">
+                        <input type="text" id="devDeptSubName" placeholder="Unterpunkt (z. B. Jugend)">
+                        <input type="text" id="devDeptSubHref" placeholder="Ziel / #">
+                    </div>
+                    <button type="button" class="dev-btn" id="devAddDeptSubBtn">+ Sparten-Unterpunkt anlegen</button>
+                </div>
             </div>
             <ul class="dev-list" id="devDeptList"></ul>
         </div>
 
-        <!-- Tab 3: Tabs & Inhalt -->
+        <!-- Tab 3: Rechte & Header-Bindung -->
+        <div class="dev-panel" data-dev-panel="rights">
+            <div class="dev-box">
+                <div class="dev-field">
+                    <label for="devActiveRoleSelect">Aktive Rolle (Simulation)</label>
+                    <select id="devActiveRoleSelect">
+                        <option value="Gast">Gast</option>
+                        <option value="Mitglied">Mitglied</option>
+                        <option value="Spartenleiter">Spartenleiter</option>
+                        <option value="Vorstand">Vorstand</option>
+                        <option value="Admin">Admin</option>
+                    </select>
+                </div>
+                <label class="dev-checks">
+                    <input type="checkbox" id="devHideLockedCheckbox">
+                    Nicht berechtigte Menüpunkte/Tabs ausblenden
+                </label>
+            </div>
+
+            <div class="dev-box">
+                <div class="dev-field">
+                    <label for="devBindTargetSelect">Header-Details &amp; Rechte knüpfen an</label>
+                    <select id="devBindTargetSelect"></select>
+                </div>
+                <div class="dev-row">
+                    <div class="dev-field">
+                        <label for="devBindTitle">Header-Titel (optional)</label>
+                        <input type="text" id="devBindTitle" placeholder="leer = Standard">
+                    </div>
+                    <div class="dev-field">
+                        <label for="devBindSubtitle">Untertitel (optional)</label>
+                        <input type="text" id="devBindSubtitle" placeholder="leer = Name">
+                    </div>
+                </div>
+                <div class="dev-row">
+                    <div class="dev-field">
+                        <label for="devBindBadge">Badge (optional)</label>
+                        <input type="text" id="devBindBadge" placeholder="z. B. Sparte">
+                    </div>
+                    <div class="dev-field">
+                        <label for="devBindLogo">Logo-Kürzel (optional)</label>
+                        <input type="text" id="devBindLogo" maxlength="3" placeholder="z. B. TT">
+                    </div>
+                </div>
+                <div class="dev-field">
+                    <label>Erlaubte Rollen (leer = alle erlaubt)</label>
+                    <div class="dev-checks" id="devBindRolesChecks">
+                        <label><input type="checkbox" value="Gast"> Gast</label>
+                        <label><input type="checkbox" value="Mitglied"> Mitglied</label>
+                        <label><input type="checkbox" value="Spartenleiter"> Spartenleiter</label>
+                        <label><input type="checkbox" value="Vorstand"> Vorstand</label>
+                        <label><input type="checkbox" value="Admin"> Admin</label>
+                    </div>
+                </div>
+                <button type="button" class="dev-btn dev-btn-primary" id="devSaveBindBtn">Bindung &amp; Rechte speichern</button>
+            </div>
+        </div>
+
+        <!-- Tab 4: Tabs & Inhalt -->
         <div class="dev-panel" data-dev-panel="content">
             <div class="dev-field">
                 <label>Tab in der oberen Leiste anlegen</label>
@@ -409,7 +604,7 @@
             </div>
         </div>
 
-        <!-- Tab 4: Export & Import -->
+        <!-- Tab 5: Export & Import -->
         <div class="dev-panel" data-dev-panel="export">
             <p class="dev-hint">
                 Exportiert das fertige Grundlayout als <strong>sauberes HTML ohne Dev-Tools</strong> oder sichert den aktuellen Arbeitsstand als JSON im Browser (<code>localStorage</code>).
@@ -429,9 +624,9 @@
 
 <script>
 (() => {
-    const STORAGE_KEY = "vereinsverwaltung_layout_builder_v1";
+    const STORAGE_KEY = "vereinsverwaltung_layout_builder_v2";
+    const ROLES = ["Gast", "Mitglied", "Spartenleiter", "Vorstand", "Admin"];
 
-    // Basis-Zustand (startet bewusst leer bei Verein, Sparten & Tabs)
     const defaultState = () => ({
         headerTitle: "Gesamtverein",
         headerSubtitle: "Neuer Bereich",
@@ -439,9 +634,11 @@
         logoText: "V",
         userEmail: "–",
         theme: "blue",
-        clubNav: [],     // [{ id, label, href }]
-        deptNav: [],     // [{ id, icon, name }]
-        tabs: [],        // [{ id, label, cards: [{ id, title, html }] }]
+        activeRole: "Admin",
+        hideLocked: false,
+        clubNav: [],     // [{ id, label, href, collapsed, header: { title, subtitle, badge, logoText }, roles: [], children: [...] }]
+        deptNav: [],     // [{ id, icon, name, collapsed, header: { title, subtitle, badge, logoText }, roles: [], children: [...] }]
+        tabs: [],        // [{ id, label, header: { title, subtitle, badge, logoText }, roles: [], cards: [...] }]
         activeTabId: null
     });
 
@@ -485,6 +682,52 @@
             .replace(/"/g, "&quot;");
     }
 
+    function isAllowed(entry) {
+        const roles = entry?.roles;
+        if (!Array.isArray(roles) || roles.length === 0) return true;
+        return roles.includes(state.activeRole);
+    }
+
+    function applyHeaderBinding(entry, fallbackSubtitle = "") {
+        const h = entry?.header || {};
+        if (h.title) state.headerTitle = h.title;
+        state.headerSubtitle = h.subtitle || fallbackSubtitle || state.headerSubtitle;
+        if (h.badge) state.roleBadge = h.badge;
+        if (h.logoText) state.logoText = h.logoText;
+        renderAll();
+    }
+
+    function navigateEntry(entry, fallbackLabel) {
+        if (!isAllowed(entry)) {
+            alert(`Für die Rolle „${state.activeRole}“ besteht kein Zugriff auf „${fallbackLabel}“.`);
+            return;
+        }
+        applyHeaderBinding(entry, fallbackLabel);
+        if (entry.href && entry.href !== "#") {
+            window.location.href = entry.href;
+        }
+    }
+
+    function collectBindTargets() {
+        const targets = [];
+        state.clubNav.forEach(item => {
+            targets.push({ key: `club:${item.id}`, label: `Verein: ${item.label}`, ref: item, defaultSub: item.label });
+            (item.children || []).forEach(sub => {
+                targets.push({ key: `clubsub:${item.id}:${sub.id}`, label: `  ↳ ${item.label} / ${sub.label}`, ref: sub, defaultSub: sub.label });
+            });
+        });
+        state.deptNav.forEach(dept => {
+            targets.push({ key: `dept:${dept.id}`, label: `Sparte: ${dept.name}`, ref: dept, defaultSub: dept.name });
+            (dept.children || []).forEach(sub => {
+                targets.push({ key: `deptsub:${dept.id}:${sub.id}`, label: `  ↳ ${dept.name} / ${sub.label}`, ref: sub, defaultSub: sub.label });
+            });
+        });
+        state.tabs.forEach(tab => {
+            targets.push({ key: `tab:${tab.id}`, label: `Tab: ${tab.label}`, ref: tab, defaultSub: tab.label });
+        });
+        return targets;
+    }
+
     // ==================== SIDEBAR TOGGLE ====================
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -498,7 +741,6 @@
 
     // ==================== RENDER-FUNKTIONEN ====================
     function renderAll() {
-        // Header & Theme
         document.body.setAttribute("data-theme", state.theme || "blue");
         document.getElementById("headerTitle").textContent = state.headerTitle || "Gesamtverein";
         document.getElementById("headerSubtitle").textContent = state.headerSubtitle || "";
@@ -506,45 +748,101 @@
         document.getElementById("headerLogoFallback").textContent = state.logoText || "V";
         document.getElementById("sidebarUserEmail").textContent = state.userEmail || "–";
 
-        // Sidebar: Verein
+        // Sidebar: Verein (mit Untermenüs)
         const clubWrap = document.getElementById("sidebarClubList");
         clubWrap.innerHTML = "";
-        if (!state.clubNav.length) {
+        const visibleClub = state.clubNav.filter(item => !state.hideLocked || isAllowed(item));
+        if (!visibleClub.length) {
             clubWrap.innerHTML = '<div class="nav-empty-hint">Noch keine Einträge</div>';
         } else {
-            state.clubNav.forEach(item => {
+            visibleClub.forEach(item => {
+                const group = document.createElement("div");
+                group.className = "nav-group";
+
+                const row = document.createElement("div");
+                row.className = "nav-item-row";
+
+                const subs = (item.children || []).filter(sub => !state.hideLocked || isAllowed(sub));
+                if (subs.length) {
+                    const expBtn = document.createElement("button");
+                    expBtn.type = "button";
+                    expBtn.className = "nav-sub-toggle";
+                    expBtn.textContent = item.collapsed ? "▸" : "▾";
+                    expBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        item.collapsed = !item.collapsed;
+                        renderAll();
+                    };
+                    row.appendChild(expBtn);
+                }
+
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.className = "nav-item";
-                btn.textContent = item.label;
-                btn.onclick = () => {
-                    if (item.href && item.href !== "#") window.location.href = item.href;
-                };
-                clubWrap.appendChild(btn);
+                btn.className = "nav-item" + (isAllowed(item) ? "" : " nav-locked");
+                btn.style.flex = "1";
+                btn.textContent = item.label + (isAllowed(item) ? "" : " 🔒");
+                btn.onclick = () => navigateEntry(item, item.label);
+                row.appendChild(btn);
+                group.appendChild(row);
+
+                if (subs.length) {
+                    const subWrap = document.createElement("div");
+                    subWrap.className = "nav-submenu" + (item.collapsed ? " collapsed" : "");
+                    subs.forEach(sub => {
+                        const sBtn = document.createElement("button");
+                        sBtn.type = "button";
+                        sBtn.className = "nav-subitem" + (isAllowed(sub) ? "" : " nav-locked");
+                        sBtn.textContent = sub.label + (isAllowed(sub) ? "" : " 🔒");
+                        sBtn.onclick = () => navigateEntry(sub, sub.label);
+                        subWrap.appendChild(sBtn);
+                    });
+                    group.appendChild(subWrap);
+                }
+                clubWrap.appendChild(group);
             });
         }
 
-        // Sidebar: Sparten
+        // Sidebar: Sparten (mit Untermenüs)
         const deptWrap = document.getElementById("sidebarDepartmentsContainer");
         deptWrap.innerHTML = "";
-        if (!state.deptNav.length) {
+        const visibleDepts = state.deptNav.filter(dept => !state.hideLocked || isAllowed(dept));
+        if (!visibleDepts.length) {
             deptWrap.innerHTML = '<div class="nav-empty-hint">Noch keine Sparten</div>';
         } else {
-            state.deptNav.forEach(dept => {
+            visibleDepts.forEach(dept => {
                 const group = document.createElement("div");
-                group.className = "dept-group";
+                group.className = "dept-group" + (dept.collapsed ? " collapsed" : "");
                 const toggle = document.createElement("button");
                 toggle.type = "button";
-                toggle.className = "dept-toggle-btn";
+                toggle.className = "dept-toggle-btn" + (isAllowed(dept) ? "" : " nav-locked");
                 toggle.innerHTML = `
                     <span class="dept-toggle-left">
                         <span class="dept-icon">${escapeHtml(dept.icon || "🏅")}</span>
-                        <span class="dept-name">${escapeHtml(dept.name)}</span>
+                        <span class="dept-name">${escapeHtml(dept.name)}${isAllowed(dept) ? "" : " 🔒"}</span>
                     </span>
                     <span class="dept-chevron">▾</span>
                 `;
-                toggle.onclick = () => group.classList.toggle("collapsed");
+                toggle.onclick = () => {
+                    dept.collapsed = !dept.collapsed;
+                    if (isAllowed(dept)) applyHeaderBinding(dept, dept.name);
+                    else renderAll();
+                };
                 group.appendChild(toggle);
+
+                const subs = (dept.children || []).filter(sub => !state.hideLocked || isAllowed(sub));
+                if (subs.length) {
+                    const subWrap = document.createElement("div");
+                    subWrap.className = "dept-submenu";
+                    subs.forEach(sub => {
+                        const sBtn = document.createElement("button");
+                        sBtn.type = "button";
+                        sBtn.className = "nav-subitem" + (isAllowed(sub) ? "" : " nav-locked");
+                        sBtn.textContent = sub.label + (isAllowed(sub) ? "" : " 🔒");
+                        sBtn.onclick = () => navigateEntry(sub, sub.label);
+                        subWrap.appendChild(sBtn);
+                    });
+                    group.appendChild(subWrap);
+                }
                 deptWrap.appendChild(group);
             });
         }
@@ -555,33 +853,36 @@
         tabsBar.innerHTML = "";
         pageStack.innerHTML = "";
 
-        if (!state.tabs.length) {
+        const visibleTabs = state.tabs.filter(t => !state.hideLocked || isAllowed(t));
+
+        if (!visibleTabs.length) {
             const empty = document.createElement("section");
             empty.innerHTML = `
                 <div class="panel-card">
                     <h2>Grundlayout bereit</h2>
                     <p class="admin-note">
-                        Dieser Bereich ist noch leer. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>), um Header, Navigation (<em>Verein</em> &amp; <em>Sparten</em>), Tabs und Inhalts-Karten aufzubauen.
+                        Dieser Bereich ist noch leer oder für die Rolle „${escapeHtml(state.activeRole)}“ ausgeblendet. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>).
                     </p>
                 </div>`;
             pageStack.appendChild(empty);
         } else {
-            if (!state.tabs.some(t => t.id === state.activeTabId)) {
-                state.activeTabId = state.tabs[0].id;
+            if (!visibleTabs.some(t => t.id === state.activeTabId)) {
+                state.activeTabId = visibleTabs[0].id;
             }
 
-            state.tabs.forEach(tab => {
+            visibleTabs.forEach(tab => {
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.className = "mgmt-tab-btn" + (tab.id === state.activeTabId ? " active" : "");
+                btn.className = "mgmt-tab-btn" + (tab.id === state.activeTabId ? " active" : "") + (isAllowed(tab) ? "" : " nav-locked");
                 btn.dataset.mgmtTab = tab.id;
-                btn.textContent = tab.label;
+                btn.textContent = tab.label + (isAllowed(tab) ? "" : " 🔒");
                 btn.onclick = () => {
+                    if (!isAllowed(tab)) {
+                        alert(`Für die Rolle „${state.activeRole}“ besteht kein Zugriff auf den Tab „${tab.label}“.`);
+                        return;
+                    }
                     state.activeTabId = tab.id;
-                    document.getElementById("headerSubtitle").textContent = tab.label;
-                    state.headerSubtitle = tab.label;
-                    document.getElementById("devSubtitleInput").value = tab.label;
-                    renderAll();
+                    applyHeaderBinding(tab, tab.label);
                 };
                 tabsBar.appendChild(btn);
 
@@ -612,66 +913,148 @@
     }
 
     function renderDevLists() {
-        // Inputs synchronisieren
         document.getElementById("devTitleInput").value = state.headerTitle;
         document.getElementById("devSubtitleInput").value = state.headerSubtitle;
         document.getElementById("devRoleInput").value = state.roleBadge;
         document.getElementById("devLogoTextInput").value = state.logoText;
         document.getElementById("devUserEmailInput").value = state.userEmail;
         document.getElementById("devThemeSelect").value = state.theme;
+        document.getElementById("devActiveRoleSelect").value = state.activeRole;
+        document.getElementById("devHideLockedCheckbox").checked = !!state.hideLocked;
 
-        // Verein-Liste
+        // Parent-Selects für Untermenüs
+        const clubSel = document.getElementById("devClubSubParent");
+        const prevClub = clubSel.value;
+        clubSel.innerHTML = state.clubNav.map(i => `<option value="${i.id}">${escapeHtml(i.label)}</option>`).join("");
+        if (prevClub) clubSel.value = prevClub;
+
+        const deptSel = document.getElementById("devDeptSubParent");
+        const prevDept = deptSel.value;
+        deptSel.innerHTML = state.deptNav.map(d => `<option value="${d.id}">${escapeHtml(d.icon)} ${escapeHtml(d.name)}</option>`).join("");
+        if (prevDept) deptSel.value = prevDept;
+
+        // Verein-Liste im Dev-Drawer
         const devClubList = document.getElementById("devClubList");
         devClubList.innerHTML = "";
         state.clubNav.forEach(item => {
             const li = document.createElement("li");
             li.className = "dev-list-item";
-            li.innerHTML = `<span>${escapeHtml(item.label)} <small style="color:#64748b;">(${escapeHtml(item.href || "#")})</small></span>`;
-            const del = document.createElement("button");
-            del.textContent = "✕";
-            del.onclick = () => {
-                state.clubNav = state.clubNav.filter(x => x.id !== item.id);
-                renderAll();
-            };
-            li.appendChild(del);
+            const rolesTxt = item.roles?.length ? item.roles.join(", ") : "Alle";
+            li.innerHTML = `
+                <div class="dev-list-top">
+                    <span><strong>${escapeHtml(item.label)}</strong> <small style="color:#64748b;">[${escapeHtml(rolesTxt)}]</small></span>
+                    <div class="dev-list-actions">
+                        <button type="button" class="dev-mini-btn danger" data-del="club:${item.id}">✕</button>
+                    </div>
+                </div>
+            `;
+            if (item.children?.length) {
+                const ul = document.createElement("ul");
+                ul.className = "dev-sublist";
+                item.children.forEach(sub => {
+                    const sLi = document.createElement("li");
+                    sLi.className = "dev-subitem-row";
+                    sLi.innerHTML = `<span>↳ ${escapeHtml(sub.label)}</span><button type="button" class="dev-mini-btn danger" data-del="clubsub:${item.id}:${sub.id}">✕</button>`;
+                    ul.appendChild(sLi);
+                });
+                li.appendChild(ul);
+            }
             devClubList.appendChild(li);
         });
 
-        // Sparten-Liste
+        // Sparten-Liste im Dev-Drawer
         const devDeptList = document.getElementById("devDeptList");
         devDeptList.innerHTML = "";
         state.deptNav.forEach(dept => {
             const li = document.createElement("li");
             li.className = "dev-list-item";
-            li.innerHTML = `<span>${escapeHtml(dept.icon)} ${escapeHtml(dept.name)}</span>`;
-            const del = document.createElement("button");
-            del.textContent = "✕";
-            del.onclick = () => {
-                state.deptNav = state.deptNav.filter(x => x.id !== dept.id);
-                renderAll();
-            };
-            li.appendChild(del);
+            const rolesTxt = dept.roles?.length ? dept.roles.join(", ") : "Alle";
+            li.innerHTML = `
+                <div class="dev-list-top">
+                    <span>${escapeHtml(dept.icon)} <strong>${escapeHtml(dept.name)}</strong> <small style="color:#64748b;">[${escapeHtml(rolesTxt)}]</small></span>
+                    <div class="dev-list-actions">
+                        <button type="button" class="dev-mini-btn danger" data-del="dept:${dept.id}">✕</button>
+                    </div>
+                </div>
+            `;
+            if (dept.children?.length) {
+                const ul = document.createElement("ul");
+                ul.className = "dev-sublist";
+                dept.children.forEach(sub => {
+                    const sLi = document.createElement("li");
+                    sLi.className = "dev-subitem-row";
+                    sLi.innerHTML = `<span>↳ ${escapeHtml(sub.label)}</span><button type="button" class="dev-mini-btn danger" data-del="deptsub:${dept.id}:${sub.id}">✕</button>`;
+                    ul.appendChild(sLi);
+                });
+                li.appendChild(ul);
+            }
             devDeptList.appendChild(li);
         });
 
-        // Tabs-Liste
+        // Tabs-Liste im Dev-Drawer
         const devTabsList = document.getElementById("devTabsList");
         devTabsList.innerHTML = "";
         state.tabs.forEach(tab => {
             const li = document.createElement("li");
             li.className = "dev-list-item";
-            li.innerHTML = `<span>${escapeHtml(tab.label)} <small style="color:#64748b;">(${tab.cards.length} Karten)</small></span>`;
-            const del = document.createElement("button");
-            del.textContent = "✕";
-            del.onclick = () => {
-                state.tabs = state.tabs.filter(x => x.id !== tab.id);
-                if (state.activeTabId === tab.id) state.activeTabId = state.tabs[0]?.id || null;
-                renderAll();
-            };
-            li.appendChild(del);
+            const rolesTxt = tab.roles?.length ? tab.roles.join(", ") : "Alle";
+            li.innerHTML = `
+                <div class="dev-list-top">
+                    <span><strong>${escapeHtml(tab.label)}</strong> <small style="color:#64748b;">(${tab.cards.length} Karten · [${escapeHtml(rolesTxt)}])</small></span>
+                    <button type="button" class="dev-mini-btn danger" data-del="tab:${tab.id}">✕</button>
+                </div>
+            `;
             devTabsList.appendChild(li);
         });
+
+        // Bind-Target-Select aktualisieren
+        const bindSel = document.getElementById("devBindTargetSelect");
+        const prevBind = bindSel.value;
+        const targets = collectBindTargets();
+        bindSel.innerHTML = targets.map(t => `<option value="${t.key}">${escapeHtml(t.label)}</option>`).join("");
+        if (targets.some(t => t.key === prevBind)) bindSel.value = prevBind;
+        syncBindForm();
     }
+
+    function findTargetByKey(key) {
+        return collectBindTargets().find(t => t.key === key)?.ref || null;
+    }
+
+    function syncBindForm() {
+        const key = document.getElementById("devBindTargetSelect").value;
+        const ref = findTargetByKey(key);
+        const h = ref?.header || {};
+        document.getElementById("devBindTitle").value = h.title || "";
+        document.getElementById("devBindSubtitle").value = h.subtitle || "";
+        document.getElementById("devBindBadge").value = h.badge || "";
+        document.getElementById("devBindLogo").value = h.logoText || "";
+        const roles = ref?.roles || [];
+        document.querySelectorAll("#devBindRolesChecks input[type='checkbox']").forEach(cb => {
+            cb.checked = roles.includes(cb.value);
+        });
+    }
+
+    // Delegiertes Löschen in Dev-Listen
+    document.getElementById("devDrawer").addEventListener("click", (e) => {
+        const delKey = e.target.dataset?.del;
+        if (!delKey) return;
+        const parts = delKey.split(":");
+        if (parts[0] === "club") state.clubNav = state.clubNav.filter(x => x.id !== parts[1]);
+        if (parts[0] === "clubsub") {
+            const p = state.clubNav.find(x => x.id === parts[1]);
+            if (p) p.children = (p.children || []).filter(c => c.id !== parts[2]);
+        }
+        if (parts[0] === "dept") state.deptNav = state.deptNav.filter(x => x.id !== parts[1]);
+        if (parts[0] === "deptsub") {
+            const p = state.deptNav.find(x => x.id === parts[1]);
+            if (p) p.children = (p.children || []).filter(c => c.id !== parts[2]);
+        }
+        if (parts[0] === "tab") {
+            state.tabs = state.tabs.filter(x => x.id !== parts[1]);
+            if (state.activeTabId === parts[1]) state.activeTabId = state.tabs[0]?.id || null;
+        }
+        renderAll();
+    });
 
     // ==================== DEV-DRAWER EVENTS ====================
     const devDrawer = document.getElementById("devDrawer");
@@ -694,7 +1077,6 @@
         });
     });
 
-    // Header Inputs live binden
     ["devTitleInput", "devSubtitleInput", "devRoleInput", "devLogoTextInput", "devUserEmailInput"].forEach(id => {
         document.getElementById(id).addEventListener("input", (e) => {
             const map = {
@@ -714,32 +1096,84 @@
         renderAll();
     });
 
-    // Verein hinzufügen
+    document.getElementById("devActiveRoleSelect").addEventListener("change", (e) => {
+        state.activeRole = e.target.value;
+        renderAll();
+    });
+
+    document.getElementById("devHideLockedCheckbox").addEventListener("change", (e) => {
+        state.hideLocked = e.target.checked;
+        renderAll();
+    });
+
+    document.getElementById("devBindTargetSelect").addEventListener("change", syncBindForm);
+
+    document.getElementById("devSaveBindBtn").addEventListener("click", () => {
+        const key = document.getElementById("devBindTargetSelect").value;
+        const ref = findTargetByKey(key);
+        if (!ref) return;
+        ref.header = {
+            title: document.getElementById("devBindTitle").value.trim(),
+            subtitle: document.getElementById("devBindSubtitle").value.trim(),
+            badge: document.getElementById("devBindBadge").value.trim(),
+            logoText: document.getElementById("devBindLogo").value.trim()
+        };
+        ref.roles = Array.from(document.querySelectorAll("#devBindRolesChecks input[type='checkbox']:checked")).map(cb => cb.value);
+        renderAll();
+    });
+
+    // Verein + Untermenü
     document.getElementById("devAddClubItemBtn").addEventListener("click", () => {
         const label = document.getElementById("devClubItemName").value.trim();
         const href = document.getElementById("devClubItemHref").value.trim() || "#";
         if (!label) return;
-        state.clubNav.push({ id: uid("club"), label, href });
+        state.clubNav.push({ id: uid("club"), label, href, collapsed: false, header: {}, roles: [], children: [] });
         document.getElementById("devClubItemName").value = "";
         document.getElementById("devClubItemHref").value = "";
         renderAll();
     });
 
-    // Sparte hinzufügen
+    document.getElementById("devAddClubSubBtn").addEventListener("click", () => {
+        const parentId = document.getElementById("devClubSubParent").value;
+        const label = document.getElementById("devClubSubName").value.trim();
+        const href = document.getElementById("devClubSubHref").value.trim() || "#";
+        const parent = state.clubNav.find(x => x.id === parentId);
+        if (!parent || !label) return;
+        parent.children = parent.children || [];
+        parent.children.push({ id: uid("csub"), label, href, header: {}, roles: [] });
+        document.getElementById("devClubSubName").value = "";
+        document.getElementById("devClubSubHref").value = "";
+        renderAll();
+    });
+
+    // Sparte + Untermenü
     document.getElementById("devAddDeptBtn").addEventListener("click", () => {
         const icon = document.getElementById("devDeptIcon").value.trim() || "🏅";
         const name = document.getElementById("devDeptName").value.trim();
         if (!name) return;
-        state.deptNav.push({ id: uid("dept"), icon, name });
+        state.deptNav.push({ id: uid("dept"), icon, name, collapsed: false, header: {}, roles: [], children: [] });
         document.getElementById("devDeptName").value = "";
         renderAll();
     });
 
-    // Tab hinzufügen
+    document.getElementById("devAddDeptSubBtn").addEventListener("click", () => {
+        const parentId = document.getElementById("devDeptSubParent").value;
+        const label = document.getElementById("devDeptSubName").value.trim();
+        const href = document.getElementById("devDeptSubHref").value.trim() || "#";
+        const parent = state.deptNav.find(x => x.id === parentId);
+        if (!parent || !label) return;
+        parent.children = parent.children || [];
+        parent.children.push({ id: uid("dsub"), label, href, header: {}, roles: [] });
+        document.getElementById("devDeptSubName").value = "";
+        document.getElementById("devDeptSubHref").value = "";
+        renderAll();
+    });
+
+    // Tab + Karte
     document.getElementById("devAddTabBtn").addEventListener("click", () => {
         const label = document.getElementById("devTabLabelInput").value.trim();
         if (!label) return;
-        const newTab = { id: uid("tab"), label, cards: [] };
+        const newTab = { id: uid("tab"), label, header: {}, roles: [], cards: [] };
         state.tabs.push(newTab);
         state.activeTabId = newTab.id;
         state.headerSubtitle = label;
@@ -747,10 +1181,9 @@
         renderAll();
     });
 
-    // Karte hinzufügen
     document.getElementById("devAddCardBtn").addEventListener("click", () => {
         if (!state.tabs.length) {
-            const firstTab = { id: uid("tab"), label: "Übersicht", cards: [] };
+            const firstTab = { id: uid("tab"), label: "Übersicht", header: {}, roles: [], cards: [] };
             state.tabs.push(firstTab);
             state.activeTabId = firstTab.id;
         }
@@ -770,6 +1203,13 @@
         const sidebarHtml = document.getElementById("sidebar").outerHTML;
         const tabsHtml = document.getElementById("mgmtTabsBarWrap").outerHTML;
         const mainHtml = document.getElementById("mgmtScrollBody").outerHTML;
+        const configJson = JSON.stringify({
+            activeRole: state.activeRole,
+            hideLocked: state.hideLocked,
+            clubNav: state.clubNav,
+            deptNav: state.deptNav,
+            tabs: state.tabs
+        });
 
         return `<!DOCTYPE html>
 <html lang="de">
@@ -791,6 +1231,7 @@ ${tabsHtml}
 ${mainHtml}
 
 <script>
+    const cfg = ${configJson};
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
     function toggleSidebar(open) {
@@ -801,13 +1242,21 @@ ${mainHtml}
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
 
+    function applyHeader(entry, fallbackSub) {
+        const h = entry?.header || {};
+        if (h.title) document.getElementById("headerTitle").textContent = h.title;
+        document.getElementById("headerSubtitle").textContent = h.subtitle || fallbackSub || "";
+        if (h.badge) document.getElementById("roleBadge").textContent = h.badge;
+        if (h.logoText) document.getElementById("headerLogoFallback").textContent = h.logoText;
+    }
+
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
         btn.addEventListener("click", () => {
             const id = btn.dataset.mgmtTab;
             document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
             document.querySelectorAll("main section").forEach(sec => sec.classList.toggle("hidden", sec.id !== "tabPanel_" + id));
-            const sub = document.getElementById("headerSubtitle");
-            if (sub) sub.textContent = btn.textContent;
+            const tab = cfg.tabs.find(t => t.id === id);
+            applyHeader(tab, btn.textContent);
         });
     });
 <\/script>
