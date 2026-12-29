@@ -401,14 +401,14 @@
 
     <form id="authForm" novalidate>
       <div class="field hidden" id="clubSelectField">
-        <label for="registerClub">Verein auswählen</label>
+        <label for="registerClub">Verein auswählen *</label>
         <select id="registerClub">
           <option value="">Vereine werden geladen...</option>
         </select>
       </div>
 
       <div class="field hidden" id="nameField">
-        <label for="fullName">Name</label>
+        <label for="fullName">Name *</label>
         <input type="text" id="fullName" placeholder="Max Mustermann" autocomplete="name" />
       </div>
 
@@ -502,12 +502,14 @@
   <script>
     // Firebase Realtime Database Basis-URL (Region: europe-west1 / westeurope)
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
+    const MAIN_PAGE = "Hauptseite.html";
 
     const SESSION_KEY = "teamplay_boardadmin_session";
     const USER_SESSION_KEY = "teamplay_user_session";
 
     let authMode = "login"; // "login" | "register"
     let adminModalMode = "login"; // "setup" | "login" | "error"
+    let clubsCache = {};
 
     // DOM Elemente
     const authCard = document.getElementById("authCard");
@@ -544,6 +546,13 @@
     function clearStatus(el) {
       el.textContent = "";
       el.className = "status";
+    }
+
+    function emailToKey(email) {
+      return email
+        .trim()
+        .toLowerCase()
+        .replace(/[.#$[\]/]/g, "_");
     }
 
     async function sha256(text) {
@@ -587,6 +596,13 @@
         .slice(0, 40) || "verein";
     }
 
+    function redirectToMainPage(sessionData) {
+      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(sessionData));
+      setTimeout(() => {
+        window.location.href = MAIN_PAGE;
+      }, 350);
+    }
+
     // Login / Registrieren Toggle
     function setAuthMode(mode) {
       authMode = mode;
@@ -614,12 +630,14 @@
       const select = document.getElementById("registerClub");
       try {
         const clubs = await dbGet("/clubs");
+        clubsCache = clubs || {};
         select.innerHTML = '<option value="">Bitte Verein wählen…</option>';
-        if (!clubs) {
+        const entries = Object.entries(clubsCache);
+        if (!entries.length) {
           select.innerHTML = '<option value="">Noch keine Vereine angelegt</option>';
           return;
         }
-        Object.entries(clubs).forEach(([id, club]) => {
+        entries.forEach(([id, club]) => {
           const opt = document.createElement("option");
           opt.value = id;
           opt.textContent = club.name + (club.city ? ` (${club.city})` : "");
@@ -628,6 +646,41 @@
       } catch (err) {
         select.innerHTML = '<option value="">Vereine konnten nicht geladen werden</option>';
       }
+    }
+
+    async function findUserForLogin(userKey) {
+      // 1. Direkter Lookup über /users/<userKey>
+      const indexUser = await dbGet(`/users/${userKey}`);
+      if (indexUser && indexUser.clubId) {
+        const clubUser = await dbGet(`/clubs/${indexUser.clubId}/users/${userKey}`);
+        if (clubUser) {
+          return {
+            clubId: indexUser.clubId,
+            clubName: clubsCache[indexUser.clubId]?.name || indexUser.clubId,
+            user: clubUser
+          };
+        }
+        return {
+          clubId: indexUser.clubId,
+          clubName: indexUser.clubName || indexUser.clubId,
+          user: indexUser
+        };
+      }
+
+      // 2. Fallback: Alle Vereine nach dem User durchsuchen
+      const clubs = await dbGet("/clubs");
+      clubsCache = clubs || {};
+      for (const [clubId, club] of Object.entries(clubsCache)) {
+        const member = club?.users?.[userKey];
+        if (member) {
+          return {
+            clubId,
+            clubName: club.name || clubId,
+            user: member
+          };
+        }
+      }
+      return null;
     }
 
     // Mitglieder Login / Registrierung
@@ -647,40 +700,74 @@
 
       try {
         const pwHash = await sha256(password);
-        const userKey = encodeURIComponent(email.replace(/\./g, ","));
+        const userKey = emailToKey(email);
 
         if (authMode === "register") {
+          if (!clubId) {
+            setStatus(authStatus, "Bitte wähle einen Verein aus, dem du beitreten möchtest.", "error");
+            return;
+          }
           if (!fullName) {
             setStatus(authStatus, "Bitte deinen Namen eingeben.", "error");
             return;
           }
-          const existing = await dbGet(`/users/${userKey}`);
-          if (existing) {
+
+          const existingClubUser = await dbGet(`/clubs/${clubId}/users/${userKey}`);
+          const existingIndexUser = await dbGet(`/users/${userKey}`);
+          if (existingClubUser || existingIndexUser) {
             setStatus(authStatus, "Für diese E-Mail existiert bereits ein Zugang.", "error");
             return;
           }
+
+          const clubName = clubsCache[clubId]?.name || clubId;
+          const now = new Date().toISOString();
           const userRecord = {
             name: fullName,
             email,
-            clubId: clubId || null,
+            clubId,
+            clubName,
+            role: "member",
             passwordHash: pwHash,
-            createdAt: new Date().toISOString()
+            createdAt: now
           };
-          await dbPut(`/users/${userKey}`, userRecord);
-          localStorage.setItem(USER_SESSION_KEY, JSON.stringify({ email, name: fullName, clubId }));
-          setStatus(authStatus, "Registrierung erfolgreich! Du bist jetzt eingeloggt.", "success");
+
+          // Nutzer direkt im Verein speichern
+          await dbPut(`/clubs/${clubId}/users/${userKey}`, userRecord);
+          // Index-Eintrag für schnellen Login über E-Mail speichern
+          await dbPut(`/users/${userKey}`, {
+            email,
+            name: fullName,
+            clubId,
+            clubName,
+            passwordHash: pwHash,
+            createdAt: now
+          });
+
+          setStatus(authStatus, `Registrierung in „${clubName}“ erfolgreich! Weiterleitung…`, "success");
+          redirectToMainPage({
+            email,
+            name: fullName,
+            clubId,
+            clubName,
+            loggedInAt: now
+          });
         } else {
-          const user = await dbGet(`/users/${userKey}`);
-          if (!user || user.passwordHash !== pwHash) {
+          const found = await findUserForLogin(userKey);
+          if (!found || !found.user || found.user.passwordHash !== pwHash) {
             setStatus(authStatus, "E-Mail-Adresse oder Passwort ist ungültig.", "error");
             return;
           }
-          localStorage.setItem(USER_SESSION_KEY, JSON.stringify({
-            email: user.email,
-            name: user.name || "",
-            clubId: user.clubId || null
-          }));
-          setStatus(authStatus, `Willkommen zurück, ${user.name || user.email}!`, "success");
+
+          const sessionData = {
+            email: found.user.email,
+            name: found.user.name || "",
+            clubId: found.clubId,
+            clubName: found.clubName,
+            loggedInAt: new Date().toISOString()
+          };
+
+          setStatus(authStatus, `Willkommen zurück! Öffne ${MAIN_PAGE}…`, "success");
+          redirectToMainPage(sessionData);
         }
       } catch (err) {
         setStatus(authStatus, `Fehler bei der Verbindung zu Firebase: ${err.message}`, "error");
@@ -805,6 +892,7 @@
     document.getElementById("backToLoginBtn").addEventListener("click", () => {
       adminDashboard.classList.remove("open");
       authCard.classList.remove("hidden");
+      if (authMode === "register") loadClubsForRegistration();
     });
 
     document.getElementById("adminLogoutBtn").addEventListener("click", () => {
@@ -851,13 +939,15 @@
       clubList.innerHTML = '<div class="club-meta">Lade Vereine aus Firebase…</div>';
       try {
         const clubs = await dbGet("/clubs");
-        if (!clubs) {
+        clubsCache = clubs || {};
+        if (!Object.keys(clubsCache).length) {
           clubList.innerHTML = '<div class="club-meta">Noch keine Vereine unter <code>clubs</code> gespeichert.</div>';
           return;
         }
 
         clubList.innerHTML = "";
-        Object.entries(clubs).forEach(([id, club]) => {
+        Object.entries(clubsCache).forEach(([id, club]) => {
+          const memberCount = club.users ? Object.keys(club.users).length : 0;
           const item = document.createElement("div");
           item.className = "club-item";
 
@@ -866,7 +956,12 @@
           title.textContent = club.name + (club.shortName ? ` (${club.shortName})` : "");
           const meta = document.createElement("div");
           meta.className = "club-meta";
-          meta.textContent = [club.city, club.contactEmail, `ID: ${id}`].filter(Boolean).join(" • ");
+          meta.textContent = [
+            club.city,
+            club.contactEmail,
+            `Mitglieder: ${memberCount}`,
+            `ID: ${id}`
+          ].filter(Boolean).join(" • ");
           info.append(title, meta);
 
           const delBtn = document.createElement("button");
