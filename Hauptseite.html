@@ -95,6 +95,176 @@
             color: var(--crest-dark, #08437d);
             font-weight: 700;
         }
+
+        /* --- Rollen & Rechte Matrix --- */
+        .perm-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.9rem;
+            padding: 0.75rem 0.9rem;
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 10px;
+        }
+
+        .perm-toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            align-items: center;
+        }
+
+        .perm-toolbar label {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--crest-dark, #08437d);
+        }
+
+        .perm-input,
+        .perm-select {
+            padding: 0.42rem 0.65rem;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 0.84rem;
+        }
+
+        .perm-btn {
+            padding: 0.42rem 0.72rem;
+            border: 1px solid var(--crest-dark, #08437d);
+            border-radius: 8px;
+            background: var(--crest-dark, #08437d);
+            color: #ffffff;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .perm-btn:hover {
+            background: #0a549c;
+        }
+
+        .perm-btn-secondary {
+            background: #ffffff;
+            color: var(--crest-dark, #08437d);
+            border-color: var(--crest-border, #c6d8ec);
+        }
+
+        .perm-btn-secondary:hover {
+            background: #dce8f5;
+        }
+
+        .perm-roles-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .perm-role-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.3rem 0.55rem;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .perm-chip-btn {
+            border: none;
+            background: transparent;
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0 0.15rem;
+            font-size: 0.75rem;
+        }
+
+        .perm-chip-btn.danger {
+            color: #b91c1c;
+        }
+
+        .perm-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 10px;
+            background: #ffffff;
+        }
+
+        .perm-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+        }
+
+        .perm-table th,
+        .perm-table td {
+            padding: 0.55rem 0.7rem;
+            border-bottom: 1px solid var(--crest-border, #c6d8ec);
+            text-align: left;
+        }
+
+        .perm-table thead th {
+            background: var(--crest-dark, #08437d);
+            color: #f8fafc;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .perm-table th.role-col,
+        .perm-table td.role-col {
+            text-align: center;
+            width: 96px;
+        }
+
+        .perm-section-row td {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        .perm-mode-pill {
+            display: inline-block;
+            margin-left: 0.45rem;
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            font-weight: 600;
+        }
+
+        .perm-tag-future {
+            margin-left: 0.4rem;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        .perm-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--crest-dark, #08437d);
+            cursor: pointer;
+        }
+
+        .perm-denied-banner {
+            padding: 0.85rem 1rem;
+            border-radius: 8px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body data-theme="blue">
@@ -133,9 +303,9 @@
                 <span class="menu-chevron">▾</span>
             </button>
             <ul class="submenu-list">
-                <li><button type="button" class="submenu-btn" data-section="Verein" data-group-title="Gesamtverein">Verein</button></li>
-                <li><button type="button" class="submenu-btn" data-section="Mitglieder" data-group-title="Gesamtverein">Mitglieder</button></li>
-                <li><button type="button" class="submenu-btn" data-section="Rollen & Rechte" data-group-title="Gesamtverein">Rollen & Rechte</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Verein" data-group-title="Gesamtverein" data-perm-key="verein">Verein</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Mitglieder" data-group-title="Gesamtverein" data-perm-key="mitglieder">Mitglieder</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Rollen & Rechte" data-group-title="Gesamtverein" data-perm-key="rollen_rechte">Rollen &amp; Rechte</button></li>
             </ul>
         </div>
     </div>
@@ -148,10 +318,10 @@
                 <span class="menu-chevron">▾</span>
             </button>
             <ul class="submenu-list">
-                <li><button type="button" class="submenu-btn" data-section="Mein Verein" data-group-title="Allgemein">Mein Verein</button></li>
-                <li><button type="button" class="submenu-btn" data-section="Termine" data-group-title="Allgemein">Termine</button></li>
-                <li><button type="button" class="submenu-btn" data-section="Kapitän" data-group-title="Allgemein">Kapitän</button></li>
-                <li><button type="button" class="submenu-btn" data-section="Spartenverwaltung" data-group-title="Allgemein">Spartenverwaltung</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Mein Verein" data-group-title="Allgemein" data-perm-key="mein_verein">Mein Verein</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Termine" data-group-title="Allgemein" data-perm-key="termine">Termine</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Kapitän" data-group-title="Allgemein" data-perm-key="kapitaen">Kapitän</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Spartenverwaltung" data-group-title="Allgemein" data-perm-key="spartenverwaltung">Spartenverwaltung</button></li>
             </ul>
         </div>
     </div>
@@ -167,7 +337,7 @@
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack" id="pageStack">
-        <section>
+        <section id="defaultSection">
             <div class="panel-card">
                 <h2 id="activeSectionHeading">Grundlayout bereit</h2>
                 <p class="admin-note" id="activeSectionNote">
@@ -175,31 +345,354 @@
                 </p>
             </div>
         </section>
+
+        <section id="permissionsSection" class="hidden">
+            <div class="panel-card">
+                <h2>Rollen &amp; Rechte – Berechtigungsmatrix</h2>
+                <p class="admin-note">
+                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Fehlt einer Rolle der Haken, ist der Eintrag für diese Rolle unsichtbar.
+                </p>
+
+                <div class="perm-toolbar">
+                    <div class="perm-toolbar-group">
+                        <label for="activeRoleSelect">Aktive Rolle:</label>
+                        <select id="activeRoleSelect" class="perm-select"></select>
+                    </div>
+                    <div class="perm-toolbar-group">
+                        <input type="text" id="newRoleInput" class="perm-input" placeholder="Neue Rolle (z. B. Kassenwart)">
+                        <button type="button" id="addRoleBtn" class="perm-btn">+ Rolle anlegen</button>
+                        <button type="button" id="resetMatrixBtn" class="perm-btn perm-btn-secondary">Standard</button>
+                    </div>
+                </div>
+
+                <div class="perm-roles-bar" id="rolesOrderBar"></div>
+
+                <div class="perm-table-wrap">
+                    <table class="perm-table" id="permissionsMatrixTable">
+                        <thead>
+                            <tr id="permissionsMatrixHead"></tr>
+                        </thead>
+                        <tbody id="permissionsMatrixBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </div>
 </main>
 
 <script>
+    const STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
+
     const cfg = {
         activeRole: "Admin",
-        hideLocked: false,
+        hideLocked: true,
         clubNav: [
             {
                 id: "gesamtverein",
                 label: "Gesamtverein",
                 dynamicClubName: true,
-                children: ["Verein", "Mitglieder", "Rechte"]
+                children: [
+                    { key: "verein", label: "Verein" },
+                    { key: "mitglieder", label: "Mitglieder" },
+                    { key: "rollen_rechte", label: "Rollen & Rechte" }
+                ]
             }
         ],
         deptNav: [
             {
                 id: "allgemein",
                 label: "Allgemein",
-                children: ["Mein Verein", "Termine", "Kapitän", "Spartenverwaltung"]
+                children: [
+                    { key: "mein_verein", label: "Mein Verein" },
+                    { key: "termine", label: "Termine" },
+                    { key: "kapitaen", label: "Kapitän" },
+                    { key: "spartenverwaltung", label: "Spartenverwaltung" }
+                ]
             }
         ],
         tabs: []
     };
 
+    const EXTRA_ADMIN_ROWS = [
+        { key: "beitrittsfreigaben", label: "Beitrittsfreigaben", futureHint: "wird später eingerichtet" },
+        { key: "mitglieder_sperren", label: "Mitglieder sperren", futureHint: "wird später eingerichtet" },
+        { key: "kassenbuch", label: "Kassenbuch", futureHint: "Reiter unter Mitglieder (später)" }
+    ];
+
+    function slugKey(label) {
+        return String(label || "")
+            .toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_|_$/g, "");
+    }
+
+    function buildDefaultMatrix(roles) {
+        const matrix = {
+            admin: {},
+            sparte_edit: {},
+            sparte_read: {}
+        };
+        const allKeys = [
+            ...cfg.clubNav.flatMap(g => g.children.map(c => c.key)),
+            ...EXTRA_ADMIN_ROWS.map(r => r.key),
+            ...cfg.deptNav.flatMap(g => g.children.map(c => c.key)),
+            ...cfg.tabs.map(t => t.permKey || slugKey(t.label))
+        ];
+
+        ["admin", "sparte_edit", "sparte_read"].forEach(area => {
+            allKeys.forEach(key => {
+                matrix[area][key] = {};
+                roles.forEach(role => {
+                    matrix[area][key][role] = role === "Admin";
+                });
+            });
+        });
+
+        // Rollen & Rechte standardmäßig für Admin aktiv
+        matrix.admin.rollen_rechte = matrix.admin.rollen_rechte || {};
+        matrix.admin.rollen_rechte.Admin = true;
+        return matrix;
+    }
+
+    let permState = loadPermState();
+
+    function loadPermState() {
+        const defaultRoles = ["Admin", "Mitglied"];
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) {
+                return {
+                    roles: defaultRoles,
+                    activeRole: "Admin",
+                    matrix: buildDefaultMatrix(defaultRoles)
+                };
+            }
+            const parsed = JSON.parse(raw);
+            const roles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : defaultRoles;
+            if (!roles.includes("Admin")) roles.unshift("Admin");
+            const activeRole = roles.includes(parsed.activeRole) ? parsed.activeRole : roles[0];
+            return {
+                roles,
+                activeRole,
+                matrix: parsed.matrix || buildDefaultMatrix(roles)
+            };
+        } catch {
+            return {
+                roles: defaultRoles,
+                activeRole: "Admin",
+                matrix: buildDefaultMatrix(defaultRoles)
+            };
+        }
+    }
+
+    function savePermState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(permState));
+        } catch {}
+    }
+
+    function syncMatrixWithMenu() {
+        const vereinItems = cfg.clubNav.flatMap(g => g.children.map(c => ({ key: c.key, label: c.label })));
+        const spartenItems = cfg.deptNav.flatMap(g => g.children.map(c => ({ key: c.key, label: c.label })));
+        const tabItems = cfg.tabs.map(t => ({ key: t.permKey || slugKey(t.label), label: t.label }));
+
+        const adminRows = [
+            ...vereinItems,
+            ...EXTRA_ADMIN_ROWS.map(r => ({ key: r.key, label: r.label, futureHint: r.futureHint })),
+            ...tabItems.filter(t => !vereinItems.some(v => v.key === t.key))
+        ];
+
+        const ensureEntries = (area, items) => {
+            permState.matrix[area] = permState.matrix[area] || {};
+            items.forEach(item => {
+                permState.matrix[area][item.key] = permState.matrix[area][item.key] || {};
+                permState.roles.forEach(role => {
+                    if (typeof permState.matrix[area][item.key][role] !== "boolean") {
+                        permState.matrix[area][item.key][role] = role === "Admin";
+                    }
+                });
+            });
+        };
+
+        ensureEntries("admin", adminRows);
+        ensureEntries("sparte_edit", spartenItems);
+        ensureEntries("sparte_read", spartenItems);
+
+        return { adminRows, spartenItems };
+    }
+
+    /**
+     * Zentraler Rechteabgleich für Seiten, Untermenüs und Reiter:
+     * mode: "any" (sichtbar/zugänglich bei beliebigem Haken) | "admin" | "edit" | "read"
+     */
+    function hasPermission(permKey, mode = "any") {
+        if (!permKey) return true;
+        const role = permState.activeRole;
+        if (role === "Admin" && permKey === "rollen_rechte") return true;
+
+        const m = permState.matrix || {};
+        const inAdmin = !!m.admin?.[permKey]?.[role];
+        const inEdit  = !!m.sparte_edit?.[permKey]?.[role];
+        const inRead  = !!m.sparte_read?.[permKey]?.[role];
+
+        if (mode === "admin") return inAdmin;
+        if (mode === "edit")  return inEdit;
+        if (mode === "read")  return inRead || inEdit;
+        return inAdmin || inEdit || inRead;
+    }
+
+    function getAccessModeLabel(permKey) {
+        const role = permState.activeRole;
+        const m = permState.matrix || {};
+        if (m.admin?.[permKey]?.[role]) return "Lesen & Schreiben (Verwaltung)";
+        if (m.sparte_edit?.[permKey]?.[role]) return "Lesen & Schreiben (Sparte)";
+        if (m.sparte_read?.[permKey]?.[role]) return "Nur Lesen (Sparte)";
+        return "Kein Zugriff";
+    }
+
+    function renderRoleControls() {
+        const select = document.getElementById("activeRoleSelect");
+        select.innerHTML = permState.roles
+            .map(r => `<option value="${escapeAttr(r)}" ${r === permState.activeRole ? "selected" : ""}>${escapeHtml(r)}</option>`)
+            .join("");
+
+        document.getElementById("roleBadge").textContent = permState.activeRole;
+        cfg.activeRole = permState.activeRole;
+
+        const chipBar = document.getElementById("rolesOrderBar");
+        chipBar.innerHTML = "";
+        permState.roles.forEach((role, idx) => {
+            const chip = document.createElement("span");
+            chip.className = "perm-role-chip";
+            chip.innerHTML = `
+                <span>${escapeHtml(role)}</span>
+                <button type="button" class="perm-chip-btn" title="Nach links/oben" data-move="${idx}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>▲</button>
+                <button type="button" class="perm-chip-btn" title="Nach rechts/unten" data-move="${idx}" data-dir="1" ${idx === permState.roles.length - 1 ? "disabled" : ""}>▼</button>
+                ${role !== "Admin" ? `<button type="button" class="perm-chip-btn danger" title="Rolle löschen" data-del-role="${escapeAttr(role)}">✕</button>` : ""}
+            `;
+            chipBar.appendChild(chip);
+        });
+    }
+
+    function renderPermissionsMatrix() {
+        const { adminRows, spartenItems } = syncMatrixWithMenu();
+        renderRoleControls();
+
+        const headRow = document.getElementById("permissionsMatrixHead");
+        headRow.innerHTML = `
+            <th>Bereich / Reiter</th>
+            ${permState.roles.map(r => `<th class="role-col">${escapeHtml(r)}</th>`).join("")}
+        `;
+
+        const tbody = document.getElementById("permissionsMatrixBody");
+        tbody.innerHTML = "";
+
+        const sections = [
+            { area: "admin", title: "Verwaltung", modeText: "Lesen & Schreiben", rows: adminRows },
+            { area: "sparte_edit", title: "Sparten bearbeiten", modeText: "Lesen & Schreiben", rows: spartenItems },
+            { area: "sparte_read", title: "Sparten lesen", modeText: "Nur Lesen", rows: spartenItems }
+        ];
+
+        sections.forEach(sec => {
+            const secTr = document.createElement("tr");
+            secTr.className = "perm-section-row";
+            secTr.innerHTML = `
+                <td colspan="${permState.roles.length + 1}">
+                    ${escapeHtml(sec.title)}
+                    <span class="perm-mode-pill">${escapeHtml(sec.modeText)}</span>
+                </td>
+            `;
+            tbody.appendChild(secTr);
+
+            sec.rows.forEach(row => {
+                const tr = document.createElement("tr");
+                const hint = row.futureHint ? `<span class="perm-tag-future">(${escapeHtml(row.futureHint)})</span>` : "";
+                let cells = `<td>${escapeHtml(row.label)}${hint}</td>`;
+
+                permState.roles.forEach(role => {
+                    const checked = !!permState.matrix[sec.area]?.[row.key]?.[role];
+                    cells += `
+                        <td class="role-col">
+                            <input type="checkbox"
+                                class="perm-checkbox"
+                                data-area="${escapeAttr(sec.area)}"
+                                data-key="${escapeAttr(row.key)}"
+                                data-role="${escapeAttr(role)}"
+                                ${checked ? "checked" : ""}>
+                        </td>
+                    `;
+                });
+
+                tr.innerHTML = cells;
+                tbody.appendChild(tr);
+            });
+        });
+    }
+
+    function enforcePermissions() {
+        // Sidebar-Unterpunkte filtern
+        document.querySelectorAll(".submenu-btn").forEach(btn => {
+            const key = btn.dataset.permKey;
+            const allowed = hasPermission(key, "any");
+            const li = btn.closest("li");
+            if (li) li.classList.toggle("hidden", !allowed);
+        });
+
+        // Hauptgruppen ausblenden, falls kein Unterpunkt sichtbar ist
+        document.querySelectorAll(".menu-group").forEach(group => {
+            const visibleSubs = Array.from(group.querySelectorAll(".submenu-btn"))
+                .filter(btn => !btn.closest("li")?.classList.contains("hidden"));
+            group.classList.toggle("hidden", visibleSubs.length === 0);
+        });
+
+        // Reiter (Tabs) filtern
+        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+            const key = btn.dataset.permKey || slugKey(btn.textContent);
+            btn.classList.toggle("hidden", !hasPermission(key, "any"));
+        });
+
+        // Aktiven Unterpunkt prüfen
+        const activeBtn = document.querySelector(".submenu-btn.is-active");
+        const activeKey = activeBtn?.dataset.permKey;
+        const permSec = document.getElementById("permissionsSection");
+        const defSec = document.getElementById("defaultSection");
+
+        if (activeKey && !hasPermission(activeKey, "any")) {
+            activeBtn.classList.remove("is-active");
+            permSec.classList.add("hidden");
+            defSec.classList.remove("hidden");
+            document.getElementById("activeSectionHeading").textContent = "Kein Zugriff";
+            document.getElementById("activeSectionNote").innerHTML =
+                `<div class="perm-denied-banner">Die Rolle „${escapeHtml(permState.activeRole)}“ besitzt keine Berechtigung für diesen Bereich.</div>`;
+        } else if (activeKey === "rollen_rechte") {
+            defSec.classList.add("hidden");
+            permSec.classList.remove("hidden");
+            renderPermissionsMatrix();
+        } else if (activeKey) {
+            permSec.classList.add("hidden");
+            defSec.classList.remove("hidden");
+            const section = activeBtn.dataset.section || "";
+            const groupTitle = activeBtn.dataset.groupTitle || "";
+            document.getElementById("activeSectionHeading").textContent = section;
+            document.getElementById("activeSectionNote").textContent =
+                `Bereich „${section}“ (${groupTitle}) ausgewählt – Rechte: ${getAccessModeLabel(activeKey)}.`;
+        }
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+        return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    // Sidebar Toggle
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
 
@@ -222,24 +715,91 @@
         });
     });
 
-    // Unterpunkte aktivieren und Header-Untertitel aktualisieren
+    // Unterpunkte aktivieren (mit Rechteabgleich)
     document.querySelectorAll(".submenu-btn").forEach(btn => {
         btn.addEventListener("click", () => {
+            const key = btn.dataset.permKey;
+            if (!hasPermission(key, "any")) {
+                alert(`Kein Zugriff auf „${btn.dataset.section}“ für die Rolle „${permState.activeRole}“.`);
+                return;
+            }
             document.querySelectorAll(".submenu-btn").forEach(b => b.classList.remove("is-active"));
             btn.classList.add("is-active");
-
-            const section = btn.dataset.section || "";
-            const groupTitle = btn.dataset.groupTitle || "";
-            document.getElementById("headerSubtitle").textContent = section;
-            document.getElementById("activeSectionHeading").textContent = section;
-            document.getElementById("activeSectionNote").textContent =
-                `Bereich „${section}“ (${groupTitle}) ausgewählt.`;
-
+            document.getElementById("headerSubtitle").textContent = btn.dataset.section || "";
+            enforcePermissions();
             toggleSidebar(false);
         });
     });
 
-    // Platzhalter-Hook für den späteren Login: Vereinsnamen zentral setzen
+    // Matrix-Events
+    document.getElementById("activeRoleSelect").addEventListener("change", (e) => {
+        permState.activeRole = e.target.value;
+        savePermState();
+        enforcePermissions();
+    });
+
+    document.getElementById("addRoleBtn").addEventListener("click", () => {
+        const input = document.getElementById("newRoleInput");
+        const roleName = input.value.trim();
+        if (!roleName) return;
+        if (permState.roles.some(r => r.toLowerCase() === roleName.toLowerCase())) {
+            alert("Diese Rolle existiert bereits.");
+            return;
+        }
+        permState.roles.push(roleName);
+        input.value = "";
+        syncMatrixWithMenu();
+        savePermState();
+        renderPermissionsMatrix();
+        enforcePermissions();
+    });
+
+    document.getElementById("resetMatrixBtn").addEventListener("click", () => {
+        if (!confirm("Rollen- und Rechtematrix auf Standard (Admin, Mitglied) zurücksetzen?")) return;
+        const roles = ["Admin", "Mitglied"];
+        permState = { roles, activeRole: "Admin", matrix: buildDefaultMatrix(roles) };
+        savePermState();
+        renderPermissionsMatrix();
+        enforcePermissions();
+    });
+
+    document.getElementById("rolesOrderBar").addEventListener("click", (e) => {
+        const moveIdx = e.target.dataset?.move;
+        if (moveIdx !== undefined) {
+            const idx = Number(moveIdx);
+            const dir = Number(e.target.dataset.dir);
+            const target = idx + dir;
+            if (target < 0 || target >= permState.roles.length) return;
+            const copy = [...permState.roles];
+            [copy[idx], copy[target]] = [copy[target], copy[idx]];
+            permState.roles = copy;
+            savePermState();
+            renderPermissionsMatrix();
+            return;
+        }
+
+        const delRole = e.target.dataset?.delRole;
+        if (delRole && delRole !== "Admin") {
+            permState.roles = permState.roles.filter(r => r !== delRole);
+            if (permState.activeRole === delRole) permState.activeRole = "Admin";
+            savePermState();
+            renderPermissionsMatrix();
+            enforcePermissions();
+        }
+    });
+
+    document.getElementById("permissionsMatrixBody").addEventListener("change", (e) => {
+        const cb = e.target;
+        if (!cb.classList.contains("perm-checkbox")) return;
+        const { area, key, role } = cb.dataset;
+        permState.matrix[area] = permState.matrix[area] || {};
+        permState.matrix[area][key] = permState.matrix[area][key] || {};
+        permState.matrix[area][key][role] = cb.checked;
+        savePermState();
+        enforcePermissions();
+    });
+
+    // Platzhalter-Hook für den späteren Login
     function setClubDisplayName(clubName) {
         const cleanName = (clubName || "").trim() || "Gesamtverein";
         document.querySelectorAll("[data-club-label]").forEach(el => {
@@ -260,6 +820,11 @@
 
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
         btn.addEventListener("click", () => {
+            const key = btn.dataset.permKey || slugKey(btn.textContent);
+            if (!hasPermission(key, "any")) {
+                alert(`Kein Zugriff auf den Reiter „${btn.textContent}“ für die Rolle „${permState.activeRole}“.`);
+                return;
+            }
             const id = btn.dataset.mgmtTab;
             document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
             document.querySelectorAll("main section").forEach(sec => sec.classList.toggle("hidden", sec.id !== "tabPanel_" + id));
@@ -267,6 +832,11 @@
             applyHeader(tab, btn.textContent);
         });
     });
+
+    // Initiale Synchronisation & Rechteprüfung
+    syncMatrixWithMenu();
+    renderPermissionsMatrix();
+    enforcePermissions();
 </script>
 </body>
 </html>
