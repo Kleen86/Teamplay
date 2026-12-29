@@ -3,8 +3,99 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hauptseite</title>
+    <title>Gesamtverein – Neuer Bereich</title>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        :root {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+            --text-muted: #64748b;
+        }
+
+        /* Hauptpunkte im Königsblauen Design wie der Header */
+        .menu-group {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 0.35rem;
+        }
+
+        .menu-main-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.62rem 0.85rem;
+            border: none;
+            border-radius: 8px;
+            background: var(--crest-dark, #08437d);
+            color: #f8fafc;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .menu-main-btn:hover {
+            background: #0a549c;
+        }
+
+        .menu-chevron {
+            font-size: 0.78rem;
+            transition: transform 0.18s ease;
+        }
+
+        .menu-group.is-collapsed .menu-chevron {
+            transform: rotate(-90deg);
+        }
+
+        /* Moderne Untermenüs ohne Rahmen und Ränder */
+        .submenu-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+            padding: 0.25rem 0 0.2rem 0.7rem;
+            margin: 0;
+            list-style: none;
+            border: none;
+            background: transparent;
+        }
+
+        .menu-group.is-collapsed .submenu-list {
+            display: none;
+        }
+
+        .submenu-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0.48rem 0.7rem;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #1e293b;
+            font-size: 0.86rem;
+            font-weight: 500;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease, padding-left 0.14s ease;
+        }
+
+        .submenu-btn:hover {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            padding-left: 0.9rem;
+        }
+
+        .submenu-btn.is-active {
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+        }
+    </style>
 </head>
 <body data-theme="blue">
 
@@ -35,10 +126,35 @@
     </div>
 
     <div class="sidebar-section-label">Verein</div>
-    <div class="club-nav-list" id="sidebarClubList"><div class="nav-empty-hint">Noch keine Einträge</div></div>
+    <div class="club-nav-list" id="sidebarClubList">
+        <div class="menu-group" data-menu-group="verein-gesamt">
+            <button type="button" class="menu-main-btn" data-menu-toggle aria-expanded="true">
+                <span data-club-label>Gesamtverein</span>
+                <span class="menu-chevron">▾</span>
+            </button>
+            <ul class="submenu-list">
+                <li><button type="button" class="submenu-btn" data-section="Verein" data-group-title="Gesamtverein">Verein</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Mitglieder" data-group-title="Gesamtverein">Mitglieder</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Rechte" data-group-title="Gesamtverein">Rechte</button></li>
+            </ul>
+        </div>
+    </div>
 
-    <div class="sidebar-section-label">Sparten</div>
-    <div id="sidebarDepartmentsContainer"><div class="nav-empty-hint">Noch keine Sparten</div></div>
+    <div class="sidebar-section-label">Sparte</div>
+    <div id="sidebarDepartmentsContainer">
+        <div class="menu-group" data-menu-group="sparte-allgemein">
+            <button type="button" class="menu-main-btn" data-menu-toggle aria-expanded="true">
+                <span>Allgemein</span>
+                <span class="menu-chevron">▾</span>
+            </button>
+            <ul class="submenu-list">
+                <li><button type="button" class="submenu-btn" data-section="Mein Verein" data-group-title="Allgemein">Mein Verein</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Termine" data-group-title="Allgemein">Termine</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Kapitän" data-group-title="Allgemein">Kapitän</button></li>
+                <li><button type="button" class="submenu-btn" data-section="Spartenverwaltung" data-group-title="Allgemein">Spartenverwaltung</button></li>
+            </ul>
+        </div>
+    </div>
 
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user" id="sidebarUserEmail">–</div>
@@ -50,26 +166,89 @@
 </nav>
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
-    <div class="page-stack" id="pageStack"><section>
-                <div class="panel-card">
-                    <h2>Grundlayout bereit</h2>
-                    <p class="admin-note">
-                        Dieser Bereich ist noch leer oder für die Rolle „Admin“ ausgeblendet. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>).
-                    </p>
-                </div></section></div>
+    <div class="page-stack" id="pageStack">
+        <section>
+            <div class="panel-card">
+                <h2 id="activeSectionHeading">Grundlayout bereit</h2>
+                <p class="admin-note" id="activeSectionNote">
+                    Wähle links im Menü einen Unterpunkt aus. Nach dem Login kann der Vereinsname über <code>setClubDisplayName("Dein Verein")</code> gesetzt werden.
+                </p>
+            </div>
+        </section>
+    </div>
 </main>
 
 <script>
-    const cfg = {"activeRole":"Admin","hideLocked":false,"clubNav":[],"deptNav":[],"tabs":[]};
+    const cfg = {
+        activeRole: "Admin",
+        hideLocked: false,
+        clubNav: [
+            {
+                id: "gesamtverein",
+                label: "Gesamtverein",
+                dynamicClubName: true,
+                children: ["Verein", "Mitglieder", "Rechte"]
+            }
+        ],
+        deptNav: [
+            {
+                id: "allgemein",
+                label: "Allgemein",
+                children: ["Mein Verein", "Termine", "Kapitän", "Spartenverwaltung"]
+            }
+        ],
+        tabs: []
+    };
+
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
+
     function toggleSidebar(open) {
         sidebar.classList.toggle("open", open);
         sidebarOverlay.style.display = open ? "block" : "none";
     }
+
     document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
+
+    // Hauptpunkte per Klick ein-/ausklappen
+    document.querySelectorAll("[data-menu-toggle]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const group = btn.closest(".menu-group");
+            if (!group) return;
+            const collapsed = group.classList.toggle("is-collapsed");
+            btn.setAttribute("aria-expanded", String(!collapsed));
+        });
+    });
+
+    // Unterpunkte aktivieren und Header-Untertitel aktualisieren
+    document.querySelectorAll(".submenu-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".submenu-btn").forEach(b => b.classList.remove("is-active"));
+            btn.classList.add("is-active");
+
+            const section = btn.dataset.section || "";
+            const groupTitle = btn.dataset.groupTitle || "";
+            document.getElementById("headerSubtitle").textContent = section;
+            document.getElementById("activeSectionHeading").textContent = section;
+            document.getElementById("activeSectionNote").textContent =
+                `Bereich „${section}“ (${groupTitle}) ausgewählt.`;
+
+            toggleSidebar(false);
+        });
+    });
+
+    // Platzhalter-Hook für den späteren Login: Vereinsnamen zentral setzen
+    function setClubDisplayName(clubName) {
+        const cleanName = (clubName || "").trim() || "Gesamtverein";
+        document.querySelectorAll("[data-club-label]").forEach(el => {
+            el.textContent = cleanName;
+        });
+        document.getElementById("headerTitle").textContent = cleanName;
+        document.title = `${cleanName} – Neuer Bereich`;
+        if (cfg.clubNav[0]) cfg.clubNav[0].label = cleanName;
+    }
 
     function applyHeader(entry, fallbackSub) {
         const h = entry?.header || {};
