@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verein</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        :root {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+            --text-muted: #64748b;
+        }
+
+        /* --- Sidebar Menü (Verein) --- */
+        .menu-group {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 0.35rem;
+        }
+
+        .menu-main-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.62rem 0.85rem;
+            border: none;
+            border-radius: 8px;
+            background: var(--crest-dark, #08437d);
+            color: #f8fafc;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .menu-main-btn:hover {
+            background: #0a549c;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- Ergänzende Layouts aus Vorlagencode (Bereich Verein) --- */
+        #scheduleTargetMode {
+            width: auto;
+            min-width: 105px;
+            max-width: 155px;
+        }
+        .dept-create-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+            position: relative;
+        }
+        .icon-picker-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 1px solid var(--crest-border);
+            background: var(--crest-soft);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .icon-picker-popover {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+            gap: 0.35rem;
+            padding: 0.6rem;
+            margin-top: 0.5rem;
+            border: 1px solid var(--crest-border);
+            border-radius: 10px;
+            background: #ffffff;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+        }
+        .icon-choice-btn {
+            height: 36px;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            background: var(--crest-soft);
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+        .icon-choice-btn.selected,
+        .icon-choice-btn:hover {
+            border-color: var(--crest-primary);
+            background: #dbeafe;
+        }
+        .schedule-form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.6rem;
+            align-items: end;
+            margin-top: 0.65rem;
+        }
+        .schedule-form-grid .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .schedule-form-grid label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--crest-dark);
+        }
+        .schedule-form-grid input,
+        .schedule-form-grid select {
+            padding: 0.48rem 0.6rem;
+            border: 1px solid var(--crest-border);
+            border-radius: 8px;
+            background: var(--crest-soft);
+        }
+        .schedule-custom-wrap {
+            display: flex;
+            gap: 0.45rem;
+            margin-top: 0.55rem;
+        }
+        .schedule-list {
+            list-style: none;
+            padding: 0;
+            margin: 0.75rem 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+        .schedule-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            padding: 0.6rem 0.8rem;
+            border-radius: 8px;
+            border: 1px solid var(--crest-border);
+            background: #ffffff;
+            font-size: 0.88rem;
+        }
+        .doc-depts-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 0.9rem;
+            padding: 0.5rem 0.65rem;
+            border: 1px solid var(--crest-border);
+            border-radius: 8px;
+            background: var(--crest-soft);
+        }
+        .doc-depts-grid label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        .doc-scope-pill {
+            display: inline-block;
+            margin-right: 0.3rem;
+            padding: 0.12rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            border: 1px solid var(--crest-border);
+        }
+        .team-item.dragging {
+            opacity: 0.55;
+        }
+    </style>
+</head>
+<body data-theme="blue">
+
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Verein</h1>
+            <div class="header-subtitle-row hidden">
+                <div class="header-subtitle" id="headerSubtitle"></div>
+            </div>
+        </div>
+    </div>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">Admin</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay" style="display: none;"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="club-nav-list" id="sidebarClubList">
+        <div class="menu-group">
+            <button type="button" class="menu-main-btn" id="sidebarVereinBtn">
+                <span>Verein</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail">Lokal-Modus</div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<nav class="mgmt-tabs-bar" aria-label="Vereinsbereiche">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="verwaltung" data-mgmt-section="verein">Verwaltung</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sparten" data-mgmt-section="verein">Sparten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sportstaetten" data-mgmt-section="verein">Sportstätten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="trainingszeiten" data-mgmt-section="verein">Trainingszeiten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="dokumente" data-mgmt-section="verein">Dokumente</button>
+    </div>
+</nav>
+
+<main class="mgmt-scroll-body" id="mgmtScrollBody">
+    <div class="page-stack">
+
+        <!-- Reiter 1: Verwaltung -->
+        <section id="tabPanelVerwaltung">
+            <div class="panel-card">
+                <h2>Vereinslogo</h2>
+                <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht.</p>
+                <div class="logo-preview-box" style="margin-top:0.65rem;">
+                    <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+                    <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                        <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Vereinslogo hochladen</label>
+                        <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                        <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Logo entfernen</button>
+                    </div>
+                </div>
+                <div class="profile-feedback" id="logoFeedback"></div>
+            </div>
+
+            <div class="panel-card" style="margin-top:0.85rem;">
+                <h2>Vereinsfarbe</h2>
+                <p class="admin-note">Farbschema für den gesamten Verein.</p>
+                <div class="theme-picker" id="clubThemePicker" style="margin-top:0.65rem;">
+                    <button type="button" class="theme-btn" data-theme="blue"><span class="theme-swatch" style="background:#1d4ed8;"></span>Blau</button>
+                    <button type="button" class="theme-btn" data-theme="green"><span class="theme-swatch" style="background:#15803d;"></span>Grün</button>
+                    <button type="button" class="theme-btn" data-theme="red"><span class="theme-swatch" style="background:#b91c1c;"></span>Rot</button>
+                    <button type="button" class="theme-btn" data-theme="amber"><span class="theme-swatch" style="background:#b45309;"></span>Amber</button>
+                    <button type="button" class="theme-btn" data-theme="slate"><span class="theme-swatch" style="background:#334155;"></span>Slate</button>
+                </div>
+                <div class="profile-feedback" id="themeFeedback"></div>
+            </div>
+        </section>
+
+        <!-- Reiter 2: Sparten -->
+        <section id="tabPanelSparten" class="hidden">
+            <div class="panel-card">
+                <h2>Sparten verwalten</h2>
+                <p class="admin-note">
+                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht oder verschoben werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen.
+                </p>
+
+                <form id="createDeptForm" class="dept-create-row" style="margin-top:0.45rem;">
+                    <button type="button" class="icon-picker-btn" id="newDeptIconBtn" title="Sport-Icon wählen" aria-expanded="false">🏅</button>
+                    <input type="text" id="newDeptNameInput" placeholder="z. B. Fußball" required style="flex:1; min-width:200px; padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">+ Sparten hinzufügen</button>
+                </form>
+
+                <div class="icon-picker-popover hidden" id="newDeptIconPopover" role="listbox" aria-label="Sport-Icons"></div>
+                <div class="icon-picker-popover hidden" id="editDeptIconPopover" role="listbox" aria-label="Sport-Icon ändern"></div>
+                <div class="profile-feedback" id="deptFeedback"></div>
+
+                <ul class="team-list" id="departmentsManageList"></ul>
+            </div>
+        </section>
+
+        <!-- Reiter 3: Sportstätten -->
+        <section id="tabPanelSportstaetten" class="hidden">
+            <div class="panel-card">
+                <h2>Sportstätten anlegen</h2>
+                <div style="display:flex; gap:0.45rem;">
+                    <input type="text" id="newHallInput" placeholder="z. B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+                </div>
+                <div class="profile-feedback" id="hallFeedback"></div>
+                <ul class="team-list" id="hallList"></ul>
+            </div>
+        </section>
+
+        <!-- Reiter 4: Trainingszeiten -->
+        <section id="tabPanelTrainingszeiten" class="hidden">
+            <div class="panel-card">
+                <h2>Trainingszeiten anlegen (Regelzeiten)</h2>
+                <form id="trainingScheduleForm" class="schedule-form-grid">
+                    <div class="field-group">
+                        <label for="scheduleDepartment">Sparte</label>
+                        <select id="scheduleDepartment"></select>
+                    </div>
+                    <div class="field-group">
+                        <label for="scheduleWeekday">Wochentag</label>
+                        <select id="scheduleWeekday">
+                            <option value="1">Montag</option>
+                            <option value="2">Dienstag</option>
+                            <option value="3">Mittwoch</option>
+                            <option value="4">Donnerstag</option>
+                            <option value="5">Freitag</option>
+                            <option value="6">Samstag</option>
+                            <option value="0">Sonntag</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="scheduleStart">Startzeit</label>
+                        <input type="time" id="scheduleStart" value="20:00" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="scheduleEnd">Endzeit</label>
+                        <input type="time" id="scheduleEnd" value="22:00" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="scheduleHall">Halle</label>
+                        <select id="scheduleHall"></select>
+                    </div>
+                    <div class="field-group">
+                        <label for="scheduleTargetMode">Für wen ist das Training?</label>
+                        <select id="scheduleTargetMode">
+                            <option value="__ALL__">Alle</option>
+                            <option value="__CUSTOM__">Freitext…</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="addScheduleBtn">Hinzufügen</button>
+                </form>
+                <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap">
+                    <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="flex:1; min-width:200px; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="profile-feedback" id="scheduleFeedback"></div>
+                <ul class="schedule-list" id="trainingScheduleList"></ul>
+            </div>
+        </section>
+
+        <!-- Reiter 5: Dokumente -->
+        <section id="tabPanelDokumente" class="hidden">
+            <div class="panel-card">
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Dokumente (zentral)</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Zentrale Vereinsdokumente hochladen und für alle oder ausgewählte Sparten im Reiter <strong>Downloads</strong> bereitstellen. Abgelaufene Dokumente werden automatisch entfernt.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openClubDocModalBtn">+ Dokument hochladen</button>
+                </div>
+
+                <div class="profile-feedback" id="clubDocsFeedback"></div>
+                <div class="download-list" id="clubDocsListContainer"></div>
+            </div>
+        </section>
+
+    </div>
+</main>
+
+<!-- Modal: Zentrales Dokument hochladen -->
+<div class="modal-backdrop hidden" id="clubDocModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="clubDocModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="clubDocModalTitle">Dokument hochladen</h3>
+            <button type="button" class="btn" id="closeClubDocModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="clubDocForm" class="modal-body">
+            <div class="field-group">
+                <label for="clubDocTitle">Bezeichnung</label>
+                <input type="text" id="clubDocTitle" placeholder="z. B. Vereinssatzung 2026" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+
+            <div class="field-group">
+                <label for="clubDocExpires">Gültig bis (automatische Löschung)</label>
+                <input type="date" id="clubDocExpires" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+
+            <div class="field-group">
+                <label>Sichtbar in folgenden Sparten</label>
+                <div class="doc-depts-grid" id="clubDocDeptsContainer"></div>
+            </div>
+
+            <div class="doc-drop-box">
+                <label for="clubDocFileInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Datei (max. 2 MB)</label>
+                <input type="file" id="clubDocFileInput" required>
+                <div id="clubDocFileInfo" style="font-size:0.8rem; color:var(--text-muted);">Keine Datei ausgewählt.</div>
+            </div>
+
+            <div class="profile-feedback" id="clubDocFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelClubDocModalBtn">Abbrechen</button>
+            <button type="submit" form="clubDocForm" class="btn btn-primary" id="saveClubDocBtn">Hochladen</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Dokumentenvorschau -->
+<div class="modal-overlay" id="docPreviewModal">
+    <div class="modal modal-preview">
+        <h2 id="docPreviewTitle">Vorschau</h2>
+        <div class="preview-frame-wrap" id="docPreviewBody"></div>
+        <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const STORAGE_KEY = "verein_local_v1";
+    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
+    const DEFAULT_DEPARTMENT_ID = "allgemein";
+    const DEFAULT_DEPARTMENT_NAME = "Allgemein";
+    const DEFAULT_DEPARTMENT_ICON = "🏅";
+
+    const SPORT_ICONS = [
+        { icon: "🏅", label: "Allgemein" },
+        { icon: "⚽", label: "Fußball" },
+        { icon: "🏓", label: "Tischtennis" },
+        { icon: "🏀", label: "Basketball" },
+        { icon: "🏐", label: "Volleyball" },
+        { icon: "🎾", label: "Tennis" },
+        { icon: "🤾", label: "Handball" },
+        { icon: "🏃", label: "Leichtathletik" },
+        { icon: "🏊", label: "Schwimmen" },
+        { icon: "体操", label: "Turnen" },
+        { icon: "🏸", label: "Badminton" },
+        { icon: "🚴", label: "Radsport" }
+    ].map(item => item.icon === "体操" ? { icon: "🤸", label: item.label } : item);
+
+    const weekdayNames = {
+        0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch",
+        4: "Donnerstag", 5: "Freitag", 6: "Samstag"
+    };
+
+    const THEME_CLASSES = {
+        blue: "theme-blue",
+        green: "theme-green",
+        red: "theme-red",
+        amber: "theme-amber",
+        slate: "theme-slate"
+    };
+
+    function createInitialState() {
+        return {
+            theme: "blue",
+            logo: "",
+            departments: [
+                { id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: 0, isDefault: true }
+            ],
+            teams: ["1. Herren", "2. Herren", "1. Jugend"],
+            halls: ["Sporthalle Mitte"],
+            trainingSchedules: [],
+            documents: []
+        };
+    }
+
+    function sortDepartmentsWithDefaultFirst(list) {
+        const arr = Array.isArray(list) ? list.slice() : [];
+        const hasDefault = arr.some(d => d && (d.id === DEFAULT_DEPARTMENT_ID || d.isDefault));
+        if (!hasDefault) {
+            arr.unshift({ id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: 0, isDefault: true });
+        }
+        const normalized = arr.map((d, idx) => {
+            const id = String(d?.id || `dept_${idx}`).trim();
+            const isDefault = id === DEFAULT_DEPARTMENT_ID || Boolean(d?.isDefault);
+            return {
+                id,
+                name: String(d?.name || (isDefault ? DEFAULT_DEPARTMENT_NAME : id)).trim(),
+                icon: String(d?.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON,
+                order: Number.isFinite(Number(d?.order)) ? Number(d.order) : idx,
+                isDefault
+            };
+        });
+        normalized.sort((a, b) => {
+            if (a.isDefault && !b.isDefault) return -1;
+            if (!a.isDefault && b.isDefault) return 1;
+            return a.order - b.order;
+        });
+        return normalized.map((d, idx) => ({ ...d, order: idx }));
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return createInitialState();
+            const parsed = JSON.parse(raw);
+            const base = createInitialState();
+            return {
+                ...base,
+                ...parsed,
+                theme: parsed.theme || base.theme,
+                logo: parsed.logo || "",
+                departments: sortDepartmentsWithDefaultFirst(parsed.departments),
+                teams: Array.isArray(parsed.teams) ? parsed.teams : base.teams,
+                halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
+                trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules : [],
+                documents: Array.isArray(parsed.documents) ? parsed.documents : []
+            };
+        } catch {
+            return createInitialState();
+        }
+    }
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (err) {
+            console.warn("LocalStorage speichern fehlgeschlagen:", err);
+        }
+    }
+
+    let appState = loadState();
+    let activeMgmtTab = "verwaltung";
+    let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
+    let editingIconDeptId = null;
+    let draggedDeptId = null;
+    let activePreviewBlobUrl = null;
+    let previewToken = 0;
+
+    function setFeedback(elId, message, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle("error", isError);
+        el.textContent = message;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function formatDateDe(isoDate) {
+        if (!isoDate) return "–";
+        const parts = String(isoDate).split("-");
+        if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        return isoDate;
+    }
+
+    /* --- Sidebar & Navigation --- */
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
+
+    document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
+    document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
+    sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
+    document.getElementById("sidebarVereinBtn")?.addEventListener("click", () => {
+        switchMgmtTab(activeMgmtTab);
+        toggleSidebar(false);
+    });
+    document.getElementById("logoutBtn")?.addEventListener("click", () => {
+        toggleSidebar(false);
+        window.location.href = "index.html";
+    });
+
+    function switchMgmtTab(tabKey) {
+        const panelIds = {
+            verwaltung: "tabPanelVerwaltung",
+            sparten: "tabPanelSparten",
+            sportstaetten: "tabPanelSportstaetten",
+            trainingszeiten: "tabPanelTrainingszeiten",
+            dokumente: "tabPanelDokumente"
+        };
+        const safeTab = panelIds[tabKey] ? tabKey : "verwaltung";
+        activeMgmtTab = safeTab;
+
+        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.mgmtTab === safeTab);
+        });
+        Object.entries(panelIds).forEach(([key, id]) => {
+            document.getElementById(id)?.classList.toggle("hidden", key !== safeTab);
+        });
+
+        const tabLabel = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${safeTab}"]`)?.textContent || "Verwaltung";
+        document.title = `Verein – ${tabLabel}`;
+        document.getElementById("headerTitle").textContent = "Verein";
+        document.getElementById("headerSubtitle").textContent = tabLabel;
+        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
+
+        if (safeTab === "sparten") renderDepartmentsManager();
+        else if (safeTab === "sportstaetten") renderHalls();
+        else if (safeTab === "trainingszeiten") {
+            syncScheduleDepartmentOptions();
+            syncScheduleTargetOptions();
+            renderHalls();
+            renderTrainingSchedules();
+        } else if (safeTab === "dokumente") renderClubDocs();
+    }
+
+    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchMgmtTab(btn.dataset.mgmtTab));
+    });
+
+    /* --- 1. Verwaltung (Logo & Farbe) --- */
+    function applyTheme(themeKey) {
+        const safe = THEME_CLASSES[themeKey] ? themeKey : "blue";
+        appState.theme = safe;
+        document.body.dataset.theme = safe;
+        Object.values(THEME_CLASSES).forEach(cls => document.body.classList.remove(cls));
+        document.body.classList.add(THEME_CLASSES[safe]);
+        document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.theme === safe);
+        });
+    }
+
+    document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            applyTheme(btn.dataset.theme);
+            saveState();
+            setFeedback("themeFeedback", "Vereinsfarbe lokal gespeichert.");
+        });
+    });
+
+    function applyLogo(dataUrl) {
+        const hImg = document.getElementById("headerLogoImg");
+        const hFb = document.getElementById("headerLogoFallback");
+        const pImg = document.getElementById("previewLogoImg");
+        if (dataUrl) {
+            hImg.src = dataUrl; hImg.classList.add("visible"); hFb.style.display = "none";
+            pImg.src = dataUrl; pImg.classList.add("visible");
+        } else {
+            hImg.removeAttribute("src"); hImg.classList.remove("visible"); hFb.style.display = "flex";
+            pImg.removeAttribute("src"); pImg.classList.remove("visible");
+        }
+    }
+
+    document.getElementById("logoFileInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement("canvas");
+                canvas.width = 160; canvas.height = 160;
+                const ctx = canvas.getContext("2d");
+                const scale = Math.max(160 / img.width, 160 / img.height);
+                const w = img.width * scale, h = img.height * scale;
+                ctx.drawImage(img, (160 - w) / 2, (160 - h) / 2, w, h);
+                const dataUrl = canvas.toDataURL("image/png", 0.9);
+                appState.logo = dataUrl;
+                applyLogo(dataUrl);
+                saveState();
+                setFeedback("logoFeedback", "Vereinslogo lokal gespeichert.");
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+    });
+
+    document.getElementById("removeLogoBtn").addEventListener("click", () => {
+        appState.logo = "";
+        applyLogo("");
+        saveState();
+        setFeedback("logoFeedback", "Vereinslogo entfernt.");
+    });
+
+    /* --- 2. Sparten --- */
+    const newDeptIconBtn = document.getElementById("newDeptIconBtn");
+    const newDeptIconPopover = document.getElementById("newDeptIconPopover");
+    const editDeptIconPopover = document.getElementById("editDeptIconPopover");
+
+    function buildIconPopover(popoverEl, currentIcon, onSelect) {
+        popoverEl.innerHTML = "";
+        SPORT_ICONS.forEach(({ icon, label }) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "icon-choice-btn" + (icon === currentIcon ? " selected" : "");
+            btn.textContent = icon;
+            btn.title = label;
+            btn.onclick = () => onSelect(icon);
+            popoverEl.appendChild(btn);
+        });
+    }
+
+    newDeptIconBtn.addEventListener("click", () => {
+        editingIconDeptId = null;
+        editDeptIconPopover.classList.add("hidden");
+        const willOpen = newDeptIconPopover.classList.contains("hidden");
+        newDeptIconPopover.classList.toggle("hidden", !willOpen);
+        newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+            buildIconPopover(newDeptIconPopover, selectedNewIcon, (icon) => {
+                selectedNewIcon = icon;
+                newDeptIconBtn.textContent = icon;
+                newDeptIconPopover.classList.add("hidden");
+                newDeptIconBtn.setAttribute("aria-expanded", "false");
+            });
+        }
+    });
+
+    async function moveDepartmentById(deptId, delta) {
+        const fromIdx = appState.departments.findIndex(d => d.id === deptId);
+        if (fromIdx === -1) return;
+        const toIdx = fromIdx + delta;
+        if (toIdx < 1 || toIdx >= appState.departments.length) return;
+        if (appState.departments[fromIdx]?.isDefault || appState.departments[toIdx]?.isDefault) return;
+        const copy = appState.departments.slice();
+        const [moved] = copy.splice(fromIdx, 1);
+        copy.splice(toIdx, 0, moved);
+        appState.departments = sortDepartmentsWithDefaultFirst(copy);
+        saveState();
+        renderDepartmentsManager();
+        syncScheduleDepartmentOptions();
+    }
+
+    async function moveDepartmentBetweenIds(sourceId, targetId) {
+        const fromIdx = appState.departments.findIndex(d => d.id === sourceId);
+        const toIdx = appState.departments.findIndex(d => d.id === targetId);
+        if (fromIdx < 1 || toIdx < 1) return;
+        const copy = appState.departments.slice();
+        const [moved] = copy.splice(fromIdx, 1);
+        copy.splice(toIdx, 0, moved);
+        appState.departments = sortDepartmentsWithDefaultFirst(copy);
+        saveState();
+        renderDepartmentsManager();
+        syncScheduleDepartmentOptions();
+    }
+
+    function renderDepartmentsManager() {
+        const listEl = document.getElementById("departmentsManageList");
+        listEl.innerHTML = "";
+        appState.departments = sortDepartmentsWithDefaultFirst(appState.departments);
+
+        appState.departments.forEach((dept, idx) => {
+            const li = document.createElement("li");
+            li.className = "team-item";
+            const isDefault = dept.id === DEFAULT_DEPARTMENT_ID || Boolean(dept.isDefault);
+            li.draggable = !isDefault;
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "team-name";
+            nameSpan.textContent = `${idx + 1}. ${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
+
+            const actions = document.createElement("div");
+            actions.className = "team-actions";
+
+            const iconBtn = document.createElement("button");
+            iconBtn.type = "button";
+            iconBtn.className = "btn team-move-btn";
+            iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON;
+            iconBtn.title = "Sport-Icon ändern";
+            iconBtn.onclick = () => {
+                newDeptIconPopover.classList.add("hidden");
+                if (editingIconDeptId === dept.id && !editDeptIconPopover.classList.contains("hidden")) {
+                    editingIconDeptId = null;
+                    editDeptIconPopover.classList.add("hidden");
+                    return;
+                }
+                editingIconDeptId = dept.id;
+                editDeptIconPopover.classList.remove("hidden");
+                buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, (chosen) => {
+                    dept.icon = chosen;
+                    saveState();
+                    editingIconDeptId = null;
+                    editDeptIconPopover.classList.add("hidden");
+                    renderDepartmentsManager();
+                    syncScheduleDepartmentOptions();
+                    setFeedback("deptFeedback", `Icon für „${dept.name}“ aktualisiert.`);
+                });
+            };
+
+            const renameBtn = document.createElement("button");
+            renameBtn.type = "button";
+            renameBtn.className = "btn team-move-btn";
+            renameBtn.textContent = "✎";
+            renameBtn.title = "Sparte umbenennen";
+            renameBtn.onclick = () => {
+                const nextName = prompt("Neuer Name für die Sparte:", dept.name);
+                if (nextName === null) return;
+                const trimmed = nextName.trim();
+                if (!trimmed || trimmed === dept.name) return;
+                dept.name = trimmed;
+                saveState();
+                renderDepartmentsManager();
+                syncScheduleDepartmentOptions();
+                setFeedback("deptFeedback", `Sparte umbenannt in „${trimmed}“.`);
+            };
+
+            const upBtn = document.createElement("button");
+            upBtn.type = "button";
+            upBtn.className = "btn team-move-btn";
+            upBtn.textContent = "▲";
+            upBtn.title = "Nach oben";
+            upBtn.disabled = isDefault || idx <= 1;
+            upBtn.onclick = () => moveDepartmentById(dept.id, -1);
+
+            const downBtn = document.createElement("button");
+            downBtn.type = "button";
+            downBtn.className = "btn team-move-btn";
+            downBtn.textContent = "▼";
+            downBtn.title = "Nach unten";
+            downBtn.disabled = isDefault || idx >= appState.departments.length - 1;
+            downBtn.onclick = () => moveDepartmentById(dept.id, 1);
+
+            actions.append(iconBtn, renameBtn, upBtn, downBtn);
+
+            if (!isDefault) {
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn";
+                delBtn.textContent = "✕";
+                delBtn.style.padding = "0.2rem 0.45rem";
+                delBtn.title = "Sparte löschen";
+                delBtn.onclick = () => {
+                    if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
+                    appState.departments = appState.departments.filter(d => d.id !== dept.id);
+                    saveState();
+                    renderDepartmentsManager();
+                    syncScheduleDepartmentOptions();
+                    setFeedback("deptFeedback", `Sparte „${dept.name}“ gelöscht.`);
+                };
+                actions.appendChild(delBtn);
+
+                li.addEventListener("dragstart", (e) => {
+                    draggedDeptId = dept.id;
+                    li.classList.add("dragging");
+                    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dept.id); }
+                });
+                li.addEventListener("dragend", () => { draggedDeptId = null; li.classList.remove("dragging"); });
+                li.addEventListener("dragover", (e) => e.preventDefault());
+                li.addEventListener("drop", (e) => {
+                    e.preventDefault();
+                    const sourceId = draggedDeptId || e.dataTransfer?.getData("text/plain");
+                    if (sourceId && sourceId !== dept.id) moveDepartmentBetweenIds(sourceId, dept.id);
+                });
+            }
+
+            li.append(nameSpan, actions);
+            listEl.appendChild(li);
+        });
+    }
+
+    document.getElementById("createDeptForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("newDeptNameInput");
+        const name = input.value.trim();
+        if (!name) return;
+        const slug = name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "sparte";
+        const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
+        appState.departments.push({
+            id,
+            name,
+            icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON,
+            order: appState.departments.length,
+            isDefault: false
+        });
+        saveState();
+        input.value = "";
+        selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
+        newDeptIconBtn.textContent = DEFAULT_DEPARTMENT_ICON;
+        newDeptIconPopover.classList.add("hidden");
+        renderDepartmentsManager();
+        syncScheduleDepartmentOptions();
+        setFeedback("deptFeedback", `Sparte „${name}“ angelegt.`);
+    });
+
+    /* --- 3. Sportstätten --- */
+    const scheduleDepartmentSelect = document.getElementById("scheduleDepartment");
+    const scheduleTargetMode = document.getElementById("scheduleTargetMode");
+    const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
+    const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
+
+    function renderHalls() {
+        const list = document.getElementById("hallList");
+        const schedSelect = document.getElementById("scheduleHall");
+        const prevSched = schedSelect.value;
+        list.innerHTML = "";
+        schedSelect.innerHTML = "";
+
+        const effectiveHalls = appState.halls.length ? appState.halls : ["Haupthalle"];
+        appState.halls.forEach((hall, idx) => {
+            const li = document.createElement("li");
+            li.className = "team-item";
+            const span = document.createElement("span");
+            span.className = "team-name";
+            span.textContent = hall;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.onclick = () => {
+                appState.halls = appState.halls.filter((_, i) => i !== idx);
+                saveState();
+                renderHalls();
+                setFeedback("hallFeedback", "Halle gelöscht.");
+            };
+            li.append(span, delBtn);
+            list.appendChild(li);
+        });
+
+        effectiveHalls.forEach((hall) => {
+            const opt = document.createElement("option");
+            opt.value = hall;
+            opt.textContent = hall;
+            schedSelect.appendChild(opt);
+        });
+        schedSelect.value = effectiveHalls.includes(prevSched) ? prevSched : effectiveHalls[0];
+    }
+
+    document.getElementById("addHallBtn").addEventListener("click", () => {
+        const input = document.getElementById("newHallInput");
+        const name = input.value.trim();
+        if (!name) return;
+        if (appState.halls.includes(name)) {
+            setFeedback("hallFeedback", "Diese Halle existiert bereits.", true);
+            return;
+        }
+        appState.halls.push(name);
+        saveState();
+        input.value = "";
+        renderHalls();
+        setFeedback("hallFeedback", "Halle gespeichert.");
+    });
+
+    /* --- 4. Trainingszeiten --- */
+    function syncScheduleDepartmentOptions() {
+        const prev = scheduleDepartmentSelect.value;
+        scheduleDepartmentSelect.innerHTML = "";
+        appState.departments.forEach((dept) => {
+            const opt = document.createElement("option");
+            opt.value = dept.id;
+            opt.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
+            scheduleDepartmentSelect.appendChild(opt);
+        });
+        if (prev && appState.departments.some(d => d.id === prev)) scheduleDepartmentSelect.value = prev;
+    }
+
+    scheduleTargetMode.addEventListener("change", () => {
+        const isCustom = scheduleTargetMode.value === "__CUSTOM__";
+        scheduleCustomWrap.classList.toggle("hidden", !isCustom);
+        if (isCustom) scheduleTargetCustom.focus();
+    });
+
+    function syncScheduleTargetOptions() {
+        const prev = scheduleTargetMode.value;
+        scheduleTargetMode.innerHTML = '<option value="__ALL__">Alle</option>';
+        (appState.teams || []).forEach((team) => {
+            const opt = document.createElement("option");
+            opt.value = team;
+            opt.textContent = team;
+            scheduleTargetMode.appendChild(opt);
+        });
+        const optCustom = document.createElement("option");
+        optCustom.value = "__CUSTOM__";
+        optCustom.textContent = "Freitext…";
+        scheduleTargetMode.appendChild(optCustom);
+        const valid = ["__ALL__", "__CUSTOM__", ...(appState.teams || [])];
+        scheduleTargetMode.value = valid.includes(prev) ? prev : "__ALL__";
+        scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__");
+    }
+
+    function getDepartmentLabel(deptId, fallbackName) {
+        const found = appState.departments.find(d => d.id === deptId);
+        if (found) return `${found.icon || DEFAULT_DEPARTMENT_ICON} ${found.name}`;
+        return `${DEFAULT_DEPARTMENT_ICON} ${fallbackName || DEFAULT_DEPARTMENT_NAME}`;
+    }
+
+    function renderTrainingSchedules() {
+        const list = document.getElementById("trainingScheduleList");
+        list.innerHTML = "";
+        appState.trainingSchedules.forEach((sch) => {
+            const li = document.createElement("li");
+            li.className = "schedule-item";
+            const info = document.createElement("span");
+            info.textContent = `[${getDepartmentLabel(sch.departmentId, sch.departmentName)}] ${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${sch.targetGroup || "Alle"}`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.onclick = () => {
+                appState.trainingSchedules = appState.trainingSchedules.filter(item => item.id !== sch.id);
+                saveState();
+                renderTrainingSchedules();
+                setFeedback("scheduleFeedback", "Trainingstag gelöscht.");
+            };
+            li.append(info, delBtn);
+            list.appendChild(li);
+        });
+    }
+
+    document.getElementById("trainingScheduleForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const departmentId = scheduleDepartmentSelect.value || DEFAULT_DEPARTMENT_ID;
+        const deptObj = appState.departments.find(d => d.id === departmentId);
+        const departmentName = deptObj?.name || DEFAULT_DEPARTMENT_NAME;
+        const weekday = Number(document.getElementById("scheduleWeekday").value);
+        const startTime = document.getElementById("scheduleStart").value;
+        const endTime = document.getElementById("scheduleEnd").value;
+        const hall = document.getElementById("scheduleHall").value || (appState.halls[0] || "Haupthalle");
+
+        let targetGroup = "Alle";
+        if (scheduleTargetMode.value === "__CUSTOM__") {
+            targetGroup = scheduleTargetCustom.value.trim();
+            if (!targetGroup) {
+                setFeedback("scheduleFeedback", "Bitte eine Bezeichnung im Freitextfeld eingeben.", true);
+                scheduleTargetCustom.focus();
+                return;
+            }
+        } else if (scheduleTargetMode.value !== "__ALL__") {
+            targetGroup = scheduleTargetMode.value;
+        }
+
+        const id = `${departmentId}_${weekday}_${startTime.replace(":", "")}_${endTime.replace(":", "")}_${Date.now()}`;
+        appState.trainingSchedules.push({ id, departmentId, departmentName, weekday, startTime, endTime, hall, targetGroup });
+        saveState();
+        scheduleTargetCustom.value = "";
+        renderTrainingSchedules();
+        setFeedback("scheduleFeedback", `Trainingstag für „${departmentName}“ gespeichert.`);
+    });
+
+    /* --- 5. Dokumente & Vorschau --- */
+    const clubDocModalBackdrop = document.getElementById("clubDocModalBackdrop");
+    const clubDocForm = document.getElementById("clubDocForm");
+    const clubDocFileInput = document.getElementById("clubDocFileInput");
+    const clubDocFileInfo = document.getElementById("clubDocFileInfo");
+
+    function renderClubDocDeptsCheckboxes() {
+        const wrap = document.getElementById("clubDocDeptsContainer");
+        wrap.innerHTML = "";
+        const allLabel = document.createElement("label");
+        allLabel.style.fontWeight = "700";
+        const allCb = document.createElement("input");
+        allCb.type = "checkbox";
+        allCb.id = "clubDocTargetAll";
+        allCb.checked = true;
+        allLabel.append(allCb, document.createTextNode("Alle Sparten (Gesamtverein)"));
+        wrap.appendChild(allLabel);
+
+        const deptCheckboxes = [];
+        appState.departments.forEach((dept) => {
+            const label = document.createElement("label");
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.className = "club-doc-dept-cb";
+            cb.value = dept.id;
+            cb.disabled = true;
+            label.append(cb, document.createTextNode(`${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`));
+            wrap.appendChild(label);
+            deptCheckboxes.push(cb);
+        });
+
+        allCb.addEventListener("change", () => {
+            deptCheckboxes.forEach(cb => {
+                cb.disabled = allCb.checked;
+                if (allCb.checked) cb.checked = false;
+            });
+        });
+    }
+
+    function openClubDocModal() {
+        clubDocForm.reset();
+        document.getElementById("clubDocExpires").value = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        clubDocFileInfo.textContent = "Keine Datei ausgewählt.";
+        setFeedback("clubDocFormFeedback", "");
+        renderClubDocDeptsCheckboxes();
+        clubDocModalBackdrop.classList.remove("hidden");
+        document.getElementById("clubDocTitle").focus();
+    }
+
+    function closeClubDocModal() {
+        clubDocModalBackdrop.classList.add("hidden");
+        clubDocForm.reset();
+    }
+
+    document.getElementById("openClubDocModalBtn").addEventListener("click", openClubDocModal);
+    document.getElementById("closeClubDocModalBtn").addEventListener("click", closeClubDocModal);
+    document.getElementById("cancelClubDocModalBtn").addEventListener("click", closeClubDocModal);
+    clubDocModalBackdrop.addEventListener("click", (e) => { if (e.target === clubDocModalBackdrop) closeClubDocModal(); });
+
+    clubDocFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) { clubDocFileInfo.textContent = "Keine Datei ausgewählt."; return; }
+        clubDocFileInfo.textContent = file.size > MAX_INLINE_DOC_BYTES
+            ? `Datei zu groß (${(file.size / 1024 / 1024).toFixed(2)} MB – max. 2 MB).`
+            : `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    });
+
+    clubDocForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = document.getElementById("clubDocTitle").value.trim();
+        const expiresAt = document.getElementById("clubDocExpires").value;
+        const file = clubDocFileInput.files?.[0];
+        if (!title || !expiresAt || !file) return;
+        if (file.size > MAX_INLINE_DOC_BYTES) {
+            setFeedback("clubDocFormFeedback", "Datei ist größer als 2 MB.", true);
+            return;
+        }
+        const targetAll = Boolean(document.getElementById("clubDocTargetAll")?.checked);
+        const departmentIds = targetAll ? [] : Array.from(document.querySelectorAll(".club-doc-dept-cb:checked")).map(cb => cb.value);
+        if (!targetAll && !departmentIds.length) {
+            setFeedback("clubDocFormFeedback", "Bitte mindestens eine Sparte oder „Alle Sparten“ auswählen.", true);
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            appState.documents.push({
+                id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title,
+                fileName: file.name,
+                mimeType: file.type || "application/octet-stream",
+                size: file.size,
+                expiresAt,
+                targetAll,
+                departmentIds,
+                uploadedAt: Date.now(),
+                dataUrl: reader.result
+            });
+            saveState();
+            closeClubDocModal();
+            renderClubDocs();
+            setFeedback("clubDocsFeedback", `Dokument „${title}“ veröffentlicht.`);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    const docPreviewModal = document.getElementById("docPreviewModal");
+    const docPreviewTitle = document.getElementById("docPreviewTitle");
+    const docPreviewBody = document.getElementById("docPreviewBody");
+    const previewDownloadBtn = document.getElementById("previewDownloadBtn");
+
+    function clearPreviewBlobUrl() {
+        if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; }
+    }
+
+    function closeDocPreview() {
+        previewToken++;
+        docPreviewModal.classList.remove("open");
+        docPreviewBody.innerHTML = "";
+        docPreviewBody.classList.remove("pdf-mode");
+        previewDownloadBtn.classList.add("hidden");
+        previewDownloadBtn.removeAttribute("href");
+        previewDownloadBtn.removeAttribute("download");
+        clearPreviewBlobUrl();
+    }
+
+    document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
+    docPreviewModal.addEventListener("click", (e) => { if (e.target === docPreviewModal) closeDocPreview(); });
+
+    function openPdfBlobPreviewModal(title, blob, filename) {
+        closeDocPreview();
+        const token = ++previewToken;
+        clearPreviewBlobUrl();
+        activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title;
+        docPreviewBody.classList.add("pdf-mode");
+        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl;
+        previewDownloadBtn.download = filename;
+        previewDownloadBtn.classList.remove("hidden");
+        docPreviewModal.classList.add("open");
+        (async () => {
+            try {
+                const pdfDoc = await window.pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+                if (token !== previewToken) return;
+                docPreviewBody.innerHTML = "";
+                for (let p = 1; p <= pdfDoc.numPages; p++) {
+                    const page = await pdfDoc.getPage(p);
+                    if (token !== previewToken) return;
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    const canvas = document.createElement("canvas");
+                    canvas.className = "preview-pdf-page";
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                    const wrap = document.createElement("div");
+                    wrap.className = "preview-pdf-page-wrap";
+                    wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`;
+                    wrap.appendChild(canvas);
+                    docPreviewBody.appendChild(wrap);
+                }
+            } catch {
+                docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
+            }
+        })();
+    }
+
+    function openDocumentViewer(doc) {
+        if (!doc) return;
+        const title = doc.fileName || doc.title || "Dokument";
+        const isPdf = String(doc.mimeType || "").toLowerCase().includes("pdf") || String(title).toLowerCase().endsWith(".pdf");
+        const isImage = String(doc.mimeType || "").toLowerCase().startsWith("image/");
+        if (!doc.dataUrl) return;
+        if (isImage) {
+            closeDocPreview();
+            docPreviewTitle.textContent = title;
+            docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = doc.dataUrl;
+            previewDownloadBtn.download = title;
+            previewDownloadBtn.classList.remove("hidden");
+            docPreviewModal.classList.add("open");
+        } else if (isPdf) {
+            fetch(doc.dataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, title));
+        } else {
+            const a = document.createElement("a");
+            a.href = doc.dataUrl;
+            a.download = title;
+            a.click();
+        }
+    }
+
+    function renderClubDocs() {
+        const container = document.getElementById("clubDocsListContainer");
+        container.innerHTML = "";
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const before = appState.documents.length;
+        appState.documents = appState.documents.filter(d => !d?.expiresAt || d.expiresAt >= todayIso);
+        if (appState.documents.length !== before) saveState();
+
+        const valid = appState.documents.slice().sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+        if (!valid.length) {
+            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Noch keine zentralen Dokumente vorhanden.</p>';
+            return;
+        }
+
+        valid.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "download-item";
+            const scopesHtml = (item.targetAll || !Array.isArray(item.departmentIds) || !item.departmentIds.length)
+                ? '<span class="doc-scope-pill">Alle Sparten</span>'
+                : item.departmentIds.map(id => `<span class="doc-scope-pill">${escapeHtml(getDepartmentLabel(id))}</span>`).join("");
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}</div><div class="download-meta">${escapeHtml(item.fileName || "")} · Gültig bis ${formatDateDe(item.expiresAt)}</div><div style="margin-top:0.3rem;">${scopesHtml}</div></div>`;
+
+            const actions = document.createElement("div");
+            actions.className = "download-actions";
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn";
+            openBtn.textContent = "Öffnen";
+            openBtn.onclick = () => openDocumentViewer(item);
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn btn-danger";
+            delBtn.textContent = "Löschen";
+            delBtn.onclick = () => {
+                if (!confirm(`Dokument „${item.title || item.fileName}“ wirklich löschen?`)) return;
+                appState.documents = appState.documents.filter(d => d.id !== item.id);
+                saveState();
+                renderClubDocs();
+                setFeedback("clubDocsFeedback", "Dokument gelöscht.");
+            };
+            actions.append(openBtn, delBtn);
+            row.appendChild(actions);
+            container.appendChild(row);
+        });
+    }
+
+    /* --- Initialisierung --- */
+    applyTheme(appState.theme);
+    applyLogo(appState.logo);
+    syncScheduleDepartmentOptions();
+    syncScheduleTargetOptions();
+    renderHalls();
+    renderTrainingSchedules();
+    renderDepartmentsManager();
+    renderClubDocs();
+    switchMgmtTab("verwaltung");
+</script>
+</body>
+</html>
