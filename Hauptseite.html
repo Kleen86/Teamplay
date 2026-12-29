@@ -96,6 +96,19 @@
             font-weight: 700;
         }
 
+        /* Eingebettete Mitglieder.html */
+        .members-embed-frame {
+            width: 100%;
+            min-height: 70vh;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+        }
+
+        .members-subpanel.hidden {
+            display: none;
+        }
+
         /* --- Rollen & Rechte Matrix --- */
         .perm-toolbar {
             display: flex;
@@ -326,10 +339,8 @@
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
 
-<nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche" id="mgmtTabsBarWrap">
-    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
-        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="mitglieder" data-mgmt-section="mitglieder" data-perm-key="mitglieder">Mitglieder</button>
-    </div>
+<nav class="mgmt-tabs-bar hidden" aria-label="Verwaltungsbereiche" id="mgmtTabsBarWrap">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar"></div>
 </nav>
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
@@ -344,12 +355,10 @@
         </section>
 
         <section id="tabPanel_mitglieder" class="hidden">
-            <div class="panel-card">
-                <h2>Mitglieder</h2>
-                <p class="admin-note">
-                    Verwaltung der Vereinsmitglieder (Stammdaten, Rollen &amp; Sparten, Beitragszuordnung).
-                </p>
-                <div id="membersContentSlot"></div>
+            <div id="membersContentSlot">
+                <div class="panel-card">
+                    <p class="admin-note">Lade Mitglieder.html …</p>
+                </div>
             </div>
         </section>
 
@@ -383,6 +392,7 @@
 
 <script>
     const STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
+    const MEMBERS_PAGE_URL = "Mitglieder.html";
 
     const cfg = {
         activeRole: "Admin",
@@ -411,15 +421,7 @@
                 ]
             }
         ],
-        tabs: [
-            {
-                id: "mitglieder",
-                label: "Mitglieder",
-                section: "mitglieder",
-                permKey: "mitglieder",
-                header: { subtitle: "Mitglieder" }
-            }
-        ]
+        tabs: []
     };
 
     const EXTRA_ADMIN_ROWS = [
@@ -620,6 +622,123 @@
         });
     }
 
+    /* --- Mitglieder.html einbetten & Reiter synchronisieren --- */
+    let membersLoaded = false;
+    let membersLoading = false;
+    let membersTabsCache = [];
+
+    function renderMembersTabsBar(tabs, activeId = null) {
+        const bar = document.getElementById("mgmtTabsBar");
+        const wrap = document.getElementById("mgmtTabsBarWrap");
+        if (!bar || !wrap) return;
+
+        if (!tabs || !tabs.length) {
+            bar.innerHTML = "";
+            wrap.classList.add("hidden");
+            return;
+        }
+
+        bar.innerHTML = tabs.map((t, i) => `
+            <button type="button"
+                class="mgmt-tab-btn ${(activeId ? t.id === activeId : i === 0) ? "active" : ""}"
+                data-members-tab="${escapeAttr(t.id)}"
+                data-perm-key="mitglieder">${escapeHtml(t.label)}</button>
+        `).join("");
+
+        wrap.classList.remove("hidden");
+
+        bar.querySelectorAll("[data-members-tab]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const targetId = btn.dataset.membersTab;
+                bar.querySelectorAll("[data-members-tab]").forEach(b => b.classList.toggle("active", b === btn));
+                document.querySelectorAll("#membersContentSlot .members-subpanel").forEach(panel => {
+                    panel.classList.toggle("hidden", panel.dataset.membersPanel !== targetId);
+                });
+                document.getElementById("headerSubtitle").textContent = `Mitglieder – ${btn.textContent.trim()}`;
+            });
+        });
+    }
+
+    async function loadMembersPage() {
+        const slot = document.getElementById("membersContentSlot");
+        if (!slot) return;
+
+        if (membersLoaded) {
+            renderMembersTabsBar(membersTabsCache);
+            return;
+        }
+        if (membersLoading) return;
+        membersLoading = true;
+
+        try {
+            const res = await fetch(MEMBERS_PAGE_URL, { cache: "no-store" });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const htmlText = await res.text();
+
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlText, "text/html");
+
+            // Reiter aus Mitglieder.html auslesen
+            const rawTabButtons = Array.from(doc.querySelectorAll(".mgmt-tabs-bar .mgmt-tab-btn, .mgmt-tab-btn, [role='tab']"));
+            const tabs = rawTabButtons.map((btn, idx) => ({
+                id: btn.dataset.mgmtTab || btn.getAttribute("aria-controls") || btn.dataset.target || `tab_${idx}`,
+                label: (btn.textContent || `Reiter ${idx + 1}`).trim()
+            }));
+
+            // Sektionen / Panels aus Mitglieder.html auslesen
+            const mainEl = doc.querySelector("main") || doc.body;
+            const panels = Array.from(mainEl.querySelectorAll("section, [data-tab-panel]"));
+
+            if (tabs.length && panels.length) {
+                slot.innerHTML = "";
+                const normalizedTabs = [];
+
+                panels.forEach((panel, idx) => {
+                    const tabInfo = tabs[idx] || { id: panel.id || `panel_${idx}`, label: `Bereich ${idx + 1}` };
+                    const panelId = panel.id ? panel.id.replace(/^tabPanel_/, "") : tabInfo.id;
+                    normalizedTabs.push({ id: panelId, label: tabInfo.label });
+
+                    const wrapper = document.createElement("div");
+                    wrapper.className = `members-subpanel ${idx === 0 ? "" : "hidden"}`.trim();
+                    wrapper.dataset.membersPanel = panelId;
+                    wrapper.innerHTML = panel.innerHTML;
+                    slot.appendChild(wrapper);
+                });
+
+                membersTabsCache = normalizedTabs;
+                renderMembersTabsBar(membersTabsCache);
+            } else {
+                // Gesamten Body-Inhalt ohne Header/Sidebar/Nav übernehmen
+                doc.querySelectorAll("header, aside, .sidebar, .sidebar-overlay, nav.mgmt-tabs-bar").forEach(el => el.remove());
+                const contentHtml = (doc.querySelector("main") || doc.body).innerHTML;
+                slot.innerHTML = `<div class="members-subpanel" data-members-panel="default">${contentHtml}</div>`;
+                membersTabsCache = [{ id: "default", label: "Mitglieder" }];
+                renderMembersTabsBar(membersTabsCache);
+            }
+
+            // Inline-Skripte aus Mitglieder.html im Kontext des Slots ausführen (falls vorhanden)
+            doc.querySelectorAll("script:not([src])").forEach(sc => {
+                if (sc.textContent && sc.textContent.trim()) {
+                    const s = document.createElement("script");
+                    s.textContent = sc.textContent;
+                    slot.appendChild(s);
+                }
+            });
+
+            membersLoaded = true;
+        } catch (err) {
+            // Fallback (z. B. bei file:// ohne lokalen Server)
+            slot.innerHTML = `
+                <iframe class="members-embed-frame" src="${MEMBERS_PAGE_URL}" title="Mitglieder"></iframe>
+            `;
+            membersTabsCache = [{ id: "iframe", label: "Mitglieder" }];
+            renderMembersTabsBar(membersTabsCache);
+            membersLoaded = true;
+        } finally {
+            membersLoading = false;
+        }
+    }
+
     function enforcePermissions() {
         document.querySelectorAll(".submenu-btn").forEach(btn => {
             const key = btn.dataset.permKey;
@@ -632,11 +751,6 @@
             const visibleSubs = Array.from(group.querySelectorAll(".submenu-btn"))
                 .filter(btn => !btn.closest("li")?.classList.contains("hidden"));
             group.classList.toggle("hidden", visibleSubs.length === 0);
-        });
-
-        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-            const key = btn.dataset.permKey || slugKey(btn.textContent);
-            btn.classList.toggle("hidden", !hasPermission(key, "any"));
         });
 
         const activeBtn = document.querySelector(".submenu-btn.is-active");
@@ -665,9 +779,7 @@
             defSec.classList.add("hidden");
             permSec.classList.add("hidden");
             membersSec.classList.remove("hidden");
-            tabsBarWrap?.classList.remove("hidden");
-            const activeTab = document.querySelector('.mgmt-tab-btn[data-mgmt-section="mitglieder"]');
-            document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === activeTab));
+            loadMembersPage();
         } else if (activeKey) {
             permSec.classList.add("hidden");
             membersSec.classList.add("hidden");
@@ -817,21 +929,6 @@
         if (h.badge) document.getElementById("roleBadge").textContent = h.badge;
         if (h.logoText) document.getElementById("headerLogoFallback").textContent = h.logoText;
     }
-
-    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-            const key = btn.dataset.permKey || slugKey(btn.textContent);
-            if (!hasPermission(key, "any")) {
-                alert(`Kein Zugriff auf den Reiter „${btn.textContent}“ für die Rolle „${permState.activeRole}“.`);
-                return;
-            }
-            const id = btn.dataset.mgmtTab;
-            document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-            document.querySelectorAll("main section").forEach(sec => sec.classList.toggle("hidden", sec.id !== "tabPanel_" + id));
-            const tab = cfg.tabs.find(t => t.id === id);
-            applyHeader(tab, btn.textContent);
-        });
-    });
 
     syncMatrixWithMenu();
     renderPermissionsMatrix();
