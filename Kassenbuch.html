@@ -55,9 +55,9 @@
     <div class="header-left">
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
-            <h1 id="headerTitle">Verein</h1>
-            <div class="header-subtitle-row">
-                <div class="header-subtitle" id="headerSubtitle">Kassenbuch</div>
+            <h1 id="headerTitle">Kassenbuch</h1>
+            <div class="header-subtitle-row hidden">
+                <div class="header-subtitle" id="headerSubtitle"></div>
             </div>
         </div>
     </div>
@@ -283,8 +283,9 @@
     function syncHeaderTabLabel() {
         const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
         const tabLabel = (activeTabBtn?.textContent || "Kassenbuch").trim();
-        document.getElementById("headerTitle").textContent = "Verein";
-        document.getElementById("headerSubtitle").textContent = tabLabel;
+        document.getElementById("headerTitle").textContent = tabLabel;
+        document.getElementById("headerSubtitle").textContent = "";
+        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
     }
 
     /* --- Sidebar --- */
