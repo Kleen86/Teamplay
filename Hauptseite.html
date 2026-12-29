@@ -401,6 +401,7 @@
 
 <script>
     const STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
+    const USER_SESSION_KEY = "teamplay_user_session";
     const MEMBERS_PAGE_URL = "Mitglieder.html";
     const CASHBOOK_PAGE_URL = "Kassenbuch.html";
 
@@ -515,6 +516,48 @@
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(permState));
         } catch {}
+    }
+
+    function loadUserSession() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY);
+            if (!raw) return null;
+            return JSON.parse(raw);
+        } catch {
+            return null;
+        }
+    }
+
+    function mapLoginRoleToMatrixRole(role) {
+        const normalized = String(role || "").trim().toLowerCase();
+        if (normalized === "admin" || normalized === "boardadmin") return "Admin";
+        if (normalized === "member" || normalized === "mitglied") return "Mitglied";
+        return role || "Mitglied";
+    }
+
+    function applyUserSessionFromLogin() {
+        const session = loadUserSession();
+        if (!session) return;
+
+        if (session.clubName) {
+            setClubDisplayName(session.clubName);
+        }
+
+        const emailEl = document.getElementById("sidebarUserEmail");
+        if (emailEl && session.email) {
+            emailEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
+        }
+
+        const mappedRole = mapLoginRoleToMatrixRole(session.role);
+        if (mappedRole) {
+            if (!permState.roles.includes(mappedRole)) {
+                permState.roles.push(mappedRole);
+                syncMatrixWithMenu();
+            }
+            permState.activeRole = mappedRole;
+            cfg.activeRole = mappedRole;
+            savePermState();
+        }
     }
 
     function syncMatrixWithMenu() {
@@ -890,6 +933,7 @@
     document.getElementById("logoutBtn")?.addEventListener("click", () => {
         toggleSidebar(false);
         try {
+            localStorage.removeItem(USER_SESSION_KEY);
             sessionStorage.clear();
         } catch {}
         window.location.href = "index.html";
@@ -991,6 +1035,7 @@
     }
 
     syncMatrixWithMenu();
+    applyUserSessionFromLogin();
     renderPermissionsMatrix();
     enforcePermissions();
 </script>
