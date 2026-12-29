@@ -14,6 +14,12 @@
             --text-muted: #64748b;
         }
 
+        /* --- Header-Unterzeile: nur Reiterbezeichnung --- */
+        #headerSubtitle::before,
+        #headerSubtitle::after {
+            content: none !important;
+        }
+
         /* --- Sidebar Menü (nur Mitglieder) --- */
         .menu-group {
             display: flex;
@@ -167,7 +173,7 @@
         <div class="header-titles">
             <h1 id="headerTitle">Verein</h1>
             <div class="header-subtitle-row">
-                <div class="header-subtitle" id="headerSubtitle">Mitglieder</div>
+                <div class="header-subtitle" id="headerSubtitle">Beitragsmodelle</div>
             </div>
         </div>
     </div>
@@ -202,8 +208,8 @@
 
 <nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche">
     <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
-        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="berechtigungen">Mitglieder</button>
-        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="beitragsmodelle">Beitragsmodelle</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen">Mitglieder</button>
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="beitragsmodelle">Beitragsmodelle</button>
     </div>
 </nav>
 
@@ -211,7 +217,7 @@
     <div class="page-stack">
 
         <!-- REITER 1: Mitglieder (inkl. Beitrittsanfragen & Sperrliste) -->
-        <section id="tabPanelBerechtigungen">
+        <section id="tabPanelBerechtigungen" class="hidden">
             <div class="page-stack">
                 <div class="panel-card" id="membersCard">
                     <div class="cashbook-header">
@@ -291,7 +297,7 @@
         </section>
 
         <!-- REITER 2: Beitragsmodelle -->
-        <section id="tabPanelBeitragsmodelle" class="hidden">
+        <section id="tabPanelBeitragsmodelle">
             <div class="panel-card">
                 <div class="cashbook-header">
                     <div>
@@ -523,12 +529,17 @@
     }
 
     let appState = loadState();
-    let activeTab = "berechtigungen";
+    let activeTab = "beitragsmodelle";
     let editingMemberUid = null;
     let isCreatingNewMember = false;
     let selectedPartnerMembers = [];
     let isSyncingFeeAmounts = false;
     let activeRolesDeptsUid = null;
+
+    const TAB_LABELS = {
+        berechtigungen: "Mitglieder",
+        beitragsmodelle: "Beitragsmodelle"
+    };
 
     /* --- Hilfsfunktionen --- */
     function setFeedback(elId, message, isError = false) {
@@ -614,6 +625,23 @@
     /* --- Sidebar & Tab-Navigation --- */
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
+    const headerSubtitleEl = document.getElementById("headerSubtitle");
+
+    function applyHeaderTabOnly() {
+        const expected = TAB_LABELS[activeTab] || "Beitragsmodelle";
+        if (headerSubtitleEl && headerSubtitleEl.textContent !== expected) {
+            headerSubtitleEl.textContent = expected;
+        }
+    }
+
+    // Verhindert, dass externe Skripte nachträglich "Mitglieder – Beitragsmodelle" in #headerSubtitle schreiben
+    if (headerSubtitleEl && typeof MutationObserver !== "undefined") {
+        new MutationObserver(() => applyHeaderTabOnly()).observe(headerSubtitleEl, {
+            childList: true,
+            characterData: true,
+            subtree: true
+        });
+    }
 
     function toggleSidebar(open) {
         sidebar.classList.toggle("open", open);
@@ -633,30 +661,26 @@
     });
 
     function switchTab(tabKey) {
-        activeTab = tabKey;
+        activeTab = TAB_LABELS[tabKey] ? tabKey : "beitragsmodelle";
         const panelMap = {
             berechtigungen: "tabPanelBerechtigungen",
             beitragsmodelle: "tabPanelBeitragsmodelle"
         };
-        const labelMap = {
-            berechtigungen: "Mitglieder",
-            beitragsmodelle: "Beitragsmodelle"
-        };
 
         document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-            btn.classList.toggle("active", btn.dataset.mgmtTab === tabKey);
+            btn.classList.toggle("active", btn.dataset.mgmtTab === activeTab);
         });
         Object.entries(panelMap).forEach(([key, id]) => {
-            document.getElementById(id)?.classList.toggle("hidden", key !== tabKey);
+            document.getElementById(id)?.classList.toggle("hidden", key !== activeTab);
         });
         document.getElementById("headerTitle").textContent = "Verein";
-        document.getElementById("headerSubtitle").textContent = labelMap[tabKey] || "";
+        applyHeaderTabOnly();
 
-        if (tabKey === "berechtigungen") {
+        if (activeTab === "berechtigungen") {
             renderMembers();
             renderPendingRequests();
             renderBannedUsers();
-        } else if (tabKey === "beitragsmodelle") {
+        } else if (activeTab === "beitragsmodelle") {
             renderFeeModels();
         }
     }
@@ -1403,7 +1427,7 @@
     }
 
     /* --- Initialisierung --- */
-    switchTab("berechtigungen");
+    switchTab("beitragsmodelle");
 </script>
 </body>
 </html>
