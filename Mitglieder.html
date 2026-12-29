@@ -14,13 +14,11 @@
             --text-muted: #64748b;
         }
 
-        /* --- Header-Unterzeile: nur Reiterbezeichnung --- */
         #headerSubtitle::before,
         #headerSubtitle::after {
             content: none !important;
         }
 
-        /* --- Sidebar Menü (nur Mitglieder) --- */
         .menu-group {
             display: flex;
             flex-direction: column;
@@ -49,7 +47,6 @@
             background: #0a549c;
         }
 
-        /* --- Spezifische Styles aus dem Beispielcode --- */
         .member-edit-btn {
             padding: 0.25rem 0.5rem;
             font-size: 0.85rem;
@@ -160,6 +157,17 @@
             color: var(--text-muted);
             font-style: italic;
         }
+        .role-pill-inline {
+            display: inline-block;
+            margin-right: 0.4rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            border: 1px solid var(--crest-border);
+        }
         .hidden {
             display: none !important;
         }
@@ -216,7 +224,7 @@
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
 
-        <!-- REITER 1: Mitglieder (inkl. Beitrittsanfragen & Sperrliste) -->
+        <!-- REITER 1: Mitglieder (inkl. Offene Freigaben & Sperrliste) -->
         <section id="tabPanelBerechtigungen" class="hidden">
             <div class="page-stack">
                 <div class="panel-card" id="membersCard">
@@ -224,7 +232,7 @@
                         <div>
                             <h2 style="margin:0;">Mitgliederverwaltung</h2>
                             <p class="admin-note" style="margin:0.2rem 0 0;">
-                                Hier werden die Stammdaten und Berechtigungen der Mitglieder des Vereins verwaltet. Über das Stiftsymbol vor einem Mitglied lassen sich die persönlichen Daten und das Beitragsmodell erfassen; über <strong>Rollen &amp; Sparten</strong> werden getrennte Vereins- und Spartenrollen vergeben.
+                                Zeigt alle Mitglieder des aktuell angemeldeten Vereins aus Firebase. Über das Stiftsymbol lassen sich Stammdaten und Beitragsmodell bearbeiten; über <strong>Rollen &amp; Sparten</strong> wird die Rolle geändert.
                             </p>
                         </div>
                         <button type="button" class="btn btn-primary" id="openNewMemberModalBtn">+ Mitglied erfassen</button>
@@ -255,9 +263,9 @@
                 </div>
 
                 <div class="panel-card" id="pendingRequestsCard">
-                    <h2>Offene Beitrittsanfragen</h2>
+                    <h2>Offene Freigaben</h2>
                     <p class="admin-note">
-                        Neue Vereins- oder Spartenanfragen prüfen und <strong>Freigeben</strong> (Startrolle: <strong>Leser</strong>) oder <strong>Ablehnen</strong>. Bei Freigabe wird der Nutzer gleichzeitig in die Mitgliederlisten des Vereins und der Sparte aufgenommen und aus allen offenen Beitrittsanfragen entfernt.
+                        Registrierungen über <code>index.html</code> für diesen Verein (sofern der Verein bereits mindestens ein Mitglied hat). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -277,7 +285,7 @@
                 <div class="panel-card" id="bannedUsersCard">
                     <h2>Sperrliste</h2>
                     <p class="admin-note">
-                        Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen (Rolle: <strong>Leser</strong>).
+                        Gesperrte Nutzer dieses Vereins haben keinen Zugriff und können sich nicht einloggen. Hier können sie <strong>Freigegeben</strong> (zurück in die Mitgliederliste) oder <strong>Löschen</strong> werden.
                     </p>
                     <div class="profile-feedback" id="bannedFeedback"></div>
                     <div class="table-wrap">
@@ -303,7 +311,7 @@
                     <div>
                         <h2 style="margin:0;">Beitragsmodelle</h2>
                         <p class="admin-note" style="margin:0.2rem 0 0;">
-                            Beitragsmodelle anlegen und verwalten. Die Bezeichnungen stehen anschließend im Mitglieder-Bearbeitungsfenster zur Auswahl.
+                            Beitragsmodelle anlegen und verwalten. Die Bezeichnungen stehen anschließend im Mitglieder-Zusatzfenster zur Auswahl.
                         </p>
                     </div>
                     <button type="button" class="btn btn-primary" id="openFeeModelModalBtn">+ Beitragsmodell anlegen</button>
@@ -328,7 +336,7 @@
     </div>
 </main>
 
-<!-- Modal: Mitglied anlegen / Stammdaten bearbeiten -->
+<!-- Modal: Mitglied erfassen / Stammdaten bearbeiten -->
 <div class="modal-backdrop hidden" id="memberDetailsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="memberDetailsModalTitle">
     <div class="modal-card">
         <div class="modal-header">
@@ -340,16 +348,16 @@
             <div class="form-grid-2">
                 <div class="field-group">
                     <label for="mdLastName">Nachname</label>
-                    <input type="text" id="mdLastName" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <input type="text" id="mdLastName" required style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
                 </div>
                 <div class="field-group">
                     <label for="mdFirstName">Vorname</label>
-                    <input type="text" id="mdFirstName" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <input type="text" id="mdFirstName" required style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
                 </div>
             </div>
             <div class="field-group">
                 <label for="mdEmail">E-Mailadresse</label>
-                <input type="email" id="mdEmail" placeholder="name@beispiel.de" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                <input type="email" id="mdEmail" required placeholder="name@beispiel.de" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
             </div>
             <div class="form-grid-2">
                 <div class="field-group">
@@ -367,7 +375,7 @@
             </div>
             <div class="form-grid-2">
                 <div class="field-group">
-                    <label for="mdPostalCode">Postleitzahl</label>
+                    <label for="mdPostalCode">PLZ</label>
                     <input type="text" id="mdPostalCode" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
                 </div>
                 <div class="field-group">
@@ -475,7 +483,11 @@
 </div>
 
 <script>
+    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const STORAGE_KEY = "mitglieder_verwaltung_local_v1";
+    const PERM_STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
+    const USER_SESSION_KEY = "teamplay_user_session";
+
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
     const VIRTUAL_ADMIN_DEPT = { id: VIRTUAL_ADMIN_DEPT_ID, name: "Verwaltung", icon: "🏛️" };
 
@@ -485,15 +497,96 @@
         { key: "kassenwart", label: "Kassenwart" },
         { key: "spartenleiter", label: "Spartenleiter" },
         { key: "captain", label: "Captain" },
-        { key: "reader", label: "Leser" }
+        { key: "reader", label: "Mitglied" }
     ];
     const roleLabels = Object.fromEntries(ROLES.map(r => [r.key, r.label]));
 
+    function getActiveSession() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function getActiveClubName() {
+        const session = getActiveSession();
+        const headerTitle = (document.getElementById("headerTitle")?.textContent || "").trim();
+        if (session?.clubName) return String(session.clubName).trim();
+        if (headerTitle && headerTitle !== "Verein" && headerTitle !== "Gesamtverein") return headerTitle;
+        return "Gesamtverein";
+    }
+
+    function getActiveClubId() {
+        const session = getActiveSession();
+        return session?.clubId || "";
+    }
+
+    function getMatrixPermission(permKey) {
+        try {
+            const raw = localStorage.getItem(PERM_STORAGE_KEY);
+            if (!raw) return true;
+            const parsed = JSON.parse(raw);
+            const activeRole = parsed.activeRole || "Admin";
+            if (activeRole === "Admin") return true;
+            const m = parsed.matrix || {};
+            return Boolean(
+                m.admin?.[permKey]?.[activeRole] ||
+                m.sparte_edit?.[permKey]?.[activeRole] ||
+                m.sparte_read?.[permKey]?.[activeRole]
+            );
+        } catch {
+            return true;
+        }
+    }
+
+    function canBanMembers() {
+        return getMatrixPermission("mitglieder_sperren");
+    }
+
+    function canApproveRegistrations() {
+        return getMatrixPermission("beitrittsfreigaben");
+    }
+
+    function emailToKey(email) {
+        return String(email || "").trim().toLowerCase().replace(/[.#$[\]/]/g, "_");
+    }
+
+    async function dbGet(path) {
+        const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
+        return res.json();
+    }
+
+    async function dbPatch(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`);
+        return res.json();
+    }
+
+    async function dbPut(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`);
+        return res.json();
+    }
+
+    async function dbDelete(path) {
+        const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`);
+    }
+
     function createInitialState() {
         return {
-            departments: [
-                { id: "allgemein", name: "Allgemein", icon: "🏅" }
-            ],
+            departments: [{ id: "allgemein", name: "Allgemein", icon: "🏅" }],
             members: {},
             pendingRequests: {},
             bannedUsers: {},
@@ -535,13 +628,13 @@
     let selectedPartnerMembers = [];
     let isSyncingFeeAmounts = false;
     let activeRolesDeptsUid = null;
+    let resolvedClubId = getActiveClubId();
 
     const TAB_LABELS = {
         berechtigungen: "Mitglieder",
         beitragsmodelle: "Beitragsmodelle"
     };
 
-    /* --- Hilfsfunktionen --- */
     function setFeedback(elId, message, isError = false) {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -583,13 +676,23 @@
         return "reader";
     }
 
+    function splitNameFallback(fullName) {
+        const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return { firstName: "", lastName: "" };
+        if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+        return {
+            firstName: parts.slice(0, -1).join(" "),
+            lastName: parts[parts.length - 1]
+        };
+    }
+
     function getMemberNameOnly(uid, member) {
         const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim();
-        return fullName || member?.email || uid;
+        return fullName || member?.name || member?.email || uid;
     }
 
     function getMemberDisplayLabel(uid, member) {
-        const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim();
+        const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim() || member?.name || "";
         if (fullName && member?.email) return `${fullName} (${member.email})`;
         if (fullName) return fullName;
         if (member?.email) return member.email;
@@ -622,6 +725,108 @@
         return false;
     }
 
+    async function resolveClubId() {
+        const sessionClubId = getActiveClubId();
+        if (sessionClubId) {
+            resolvedClubId = sessionClubId;
+            return resolvedClubId;
+        }
+        const targetName = getActiveClubName();
+        try {
+            const clubs = await dbGet("/clubs");
+            if (clubs && typeof clubs === "object") {
+                const match = Object.entries(clubs).find(([, club]) =>
+                    String(club?.name || "").trim().toLowerCase() === targetName.toLowerCase()
+                );
+                if (match) {
+                    resolvedClubId = match[0];
+                    return resolvedClubId;
+                }
+            }
+        } catch {}
+        return "";
+    }
+
+    async function syncClubUsersFromFirebase() {
+        const clubId = await resolveClubId();
+        if (!clubId) return;
+
+        try {
+            const clubUsers = await dbGet(`/clubs/${clubId}/users`);
+            const usersMap = (clubUsers && typeof clubUsers === "object") ? clubUsers : {};
+            const entries = Object.entries(usersMap);
+
+            const nextMembers = {};
+            const nextPending = {};
+            const nextBanned = {};
+
+            const hasAtLeastOneApprovedMember = entries.some(([, u]) => u && u.approved === true && u.banned !== true);
+
+            entries.forEach(([uid, u]) => {
+                if (!u) return;
+                const fallbackName = splitNameFallback(u.name);
+                const record = {
+                    uid,
+                    lastName: u.lastName ?? fallbackName.lastName,
+                    firstName: u.firstName ?? fallbackName.firstName,
+                    email: u.email || "",
+                    birthDate: u.birthDate || "",
+                    phone: u.phone || "",
+                    address: u.address || "",
+                    postalCode: u.postalCode || "",
+                    city: u.city || "",
+                    joinDate: u.joinDate || (u.createdAt ? String(u.createdAt).slice(0, 10) : ""),
+                    iban: u.iban || "",
+                    feeModelId: u.feeModelId || "",
+                    role: normalizeRole(u.role || "reader"),
+                    departmentIds: Array.isArray(u.departmentIds) ? u.departmentIds : ["allgemein"],
+                    departmentRoles: u.departmentRoles || { allgemein: normalizeRole(u.role || "reader") },
+                    partnerBillingRole: u.partnerBillingRole || null,
+                    partnerPrimaryUid: u.partnerPrimaryUid || null,
+                    partnerPrimaryName: u.partnerPrimaryName || null,
+                    partnerUids: u.partnerUids || null,
+                    partnerMembers: u.partnerMembers || null,
+                    createdAt: u.createdAt || ""
+                };
+
+                if (u.banned === true || u.role === "none") {
+                    nextBanned[uid] = {
+                        ...record,
+                        bannedAt: u.bannedAt || new Date().toISOString()
+                    };
+                } else if (u.approved === true) {
+                    nextMembers[uid] = record;
+                } else if (hasAtLeastOneApprovedMember || u.isFirstUser !== true) {
+                    nextPending[uid] = record;
+                }
+            });
+
+            appState.members = nextMembers;
+            appState.pendingRequests = nextPending;
+            appState.bannedUsers = nextBanned;
+            saveState();
+        } catch (err) {
+            console.warn("Firebase-Sync fehlgeschlagen, nutze lokalen Stand:", err);
+        }
+    }
+
+    async function persistUserToFirebase(uid, payload, isDelete = false) {
+        const clubId = await resolveClubId();
+        if (!clubId) return;
+        const key = payload?.email ? emailToKey(payload.email) : uid;
+        if (isDelete) {
+            await dbDelete(`/clubs/${clubId}/users/${uid}`);
+            if (key !== uid) {
+                try { await dbDelete(`/clubs/${clubId}/users/${key}`); } catch {}
+            }
+            return;
+        }
+        await dbPatch(`/clubs/${clubId}/users/${uid}`, payload);
+        try {
+            await dbPatch(`/users/${uid}`, payload);
+        } catch {}
+    }
+
     /* --- Sidebar & Tab-Navigation --- */
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -634,7 +839,6 @@
         }
     }
 
-    // Verhindert, dass externe Skripte nachträglich "Mitglieder – Beitragsmodelle" in #headerSubtitle schreiben
     if (headerSubtitleEl && typeof MutationObserver !== "undefined") {
         new MutationObserver(() => applyHeaderTabOnly()).observe(headerSubtitleEl, {
             childList: true,
@@ -657,10 +861,12 @@
     });
     document.getElementById("logoutBtn")?.addEventListener("click", () => {
         toggleSidebar(false);
+        localStorage.removeItem(USER_SESSION_KEY);
+        sessionStorage.clear();
         window.location.href = "index.html";
     });
 
-    function switchTab(tabKey) {
+    async function switchTab(tabKey) {
         activeTab = TAB_LABELS[tabKey] ? tabKey : "beitragsmodelle";
         const panelMap = {
             berechtigungen: "tabPanelBerechtigungen",
@@ -673,10 +879,17 @@
         Object.entries(panelMap).forEach(([key, id]) => {
             document.getElementById(id)?.classList.toggle("hidden", key !== activeTab);
         });
-        document.getElementById("headerTitle").textContent = "Verein";
+
+        const clubName = getActiveClubName();
+        document.getElementById("headerTitle").textContent = clubName;
+        const session = getActiveSession();
+        if (session?.email) {
+            document.getElementById("sidebarUserEmail").textContent = session.email;
+        }
         applyHeaderTabOnly();
 
         if (activeTab === "berechtigungen") {
+            await syncClubUsersFromFirebase();
             renderMembers();
             renderPendingRequests();
             renderBannedUsers();
@@ -835,7 +1048,7 @@
         selectedPartnerMembers = [];
 
         document.getElementById("memberDetailsModalTitle").textContent = "Mitglied erfassen";
-        document.getElementById("memberDetailsEmailInfo").textContent = "Neues Mitglied lokal anlegen";
+        document.getElementById("memberDetailsEmailInfo").textContent = `Verein: ${getActiveClubName()}`;
         memberDetailsForm.reset();
         document.getElementById("mdJoinDate").value = new Date().toISOString().slice(0, 10);
         populateFeeModelSelect("");
@@ -892,9 +1105,9 @@
         if (e.target === memberDetailsModalBackdrop) closeMemberDetailsModal();
     });
 
-    memberDetailsForm.addEventListener("submit", (e) => {
+    memberDetailsForm.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const emailVal = document.getElementById("mdEmail").value.trim();
+        const emailVal = document.getElementById("mdEmail").value.trim().toLowerCase();
         const feeModelId = mdFeeModelSelect.value || "";
         const selectedModel = getFeeModelById(feeModelId);
         const isPartnerTariff = Boolean(selectedModel && selectedModel.partnerTariff);
@@ -902,7 +1115,7 @@
         const selectedPartnerUids = activePartners.map(p => p.uid);
 
         const targetUid = isCreatingNewMember
-            ? `member_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+            ? (emailToKey(emailVal) || `member_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
             : editingMemberUid;
 
         const previousPartners = new Set(
@@ -911,21 +1124,22 @@
                 .map(([uid]) => uid)
         );
 
-        const payerName = `${document.getElementById("mdFirstName").value.trim()} ${document.getElementById("mdLastName").value.trim()}`.trim()
-            || emailVal
-            || targetUid;
+        const firstName = document.getElementById("mdFirstName").value.trim();
+        const lastName = document.getElementById("mdLastName").value.trim();
+        const payerName = `${firstName} ${lastName}`.trim() || emailVal || targetUid;
 
         const existing = appState.members[targetUid] || {
             uid: targetUid,
             role: "reader",
-            departmentIds: [],
-            departmentRoles: {}
+            departmentIds: ["allgemein"],
+            departmentRoles: { allgemein: "reader" }
         };
 
-        appState.members[targetUid] = {
+        const updatedMember = {
             ...existing,
-            lastName: document.getElementById("mdLastName").value.trim(),
-            firstName: document.getElementById("mdFirstName").value.trim(),
+            name: payerName,
+            lastName,
+            firstName,
             email: emailVal,
             birthDate: document.getElementById("mdBirthDate").value || "",
             phone: document.getElementById("mdPhone").value.trim(),
@@ -935,12 +1149,18 @@
             joinDate: document.getElementById("mdJoinDate").value || "",
             iban: document.getElementById("mdIban").value.trim(),
             feeModelId,
+            clubId: resolvedClubId || getActiveClubId() || "",
+            clubName: getActiveClubName(),
+            approved: true,
+            banned: false,
             partnerBillingRole: activePartners.length ? "primary" : null,
             partnerPrimaryUid: null,
             partnerPrimaryName: null,
             partnerUids: activePartners.length ? selectedPartnerUids : null,
             partnerMembers: activePartners.length ? activePartners : null
         };
+
+        appState.members[targetUid] = updatedMember;
 
         const nextPartnerSet = new Set(selectedPartnerUids);
         previousPartners.forEach((oldPartnerUid) => {
@@ -964,16 +1184,18 @@
         });
 
         saveState();
+        try {
+            await persistUserToFirebase(targetUid, updatedMember);
+        } catch (err) {
+            console.warn("Firebase-Speichern fehlgeschlagen:", err);
+        }
+
         renderMembers();
         const wasNew = isCreatingNewMember;
         closeMemberDetailsModal();
         setFeedback(
             "membersFeedback",
-            wasNew
-                ? "Neues Mitglied wurde erfasst."
-                : (activePartners.length
-                    ? "Mitgliederdaten und Partnertarif-Zuordnung gespeichert."
-                    : "Mitgliederdaten gespeichert.")
+            wasNew ? "Neues Mitglied wurde erfasst und gespeichert." : "Mitgliederdaten wurden gespeichert."
         );
     });
 
@@ -988,7 +1210,7 @@
             const td = document.createElement("td");
             td.colSpan = 13;
             td.style.color = "var(--text-muted)";
-            td.textContent = "Keine Mitglieder vorhanden. Klicke oben rechts auf „+ Mitglied erfassen“.";
+            td.textContent = `Keine Mitglieder für „${getActiveClubName()}“ vorhanden.`;
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
@@ -1030,6 +1252,9 @@
 
             const tdRolesDepts = document.createElement("td");
             tdRolesDepts.className = "col-roles-depts";
+            const rolePill = document.createElement("span");
+            rolePill.className = "role-pill-inline";
+            rolePill.textContent = roleLabels[normalizeRole(m.role)] || "Mitglied";
             const openModalBtn = document.createElement("button");
             openModalBtn.type = "button";
             openModalBtn.className = "btn";
@@ -1037,7 +1262,7 @@
             openModalBtn.style.fontSize = "0.8rem";
             openModalBtn.textContent = "Rollen & Sparten";
             openModalBtn.addEventListener("click", () => openRolesDeptsModal(uid));
-            tdRolesDepts.appendChild(openModalBtn);
+            tdRolesDepts.append(rolePill, openModalBtn);
 
             const tdActions = document.createElement("td");
             const actionsWrap = document.createElement("div");
@@ -1055,24 +1280,50 @@
         });
     }
 
-    function banMember(uid) {
+    async function banMember(uid) {
+        if (!canBanMembers()) {
+            setFeedback("membersFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
+            return;
+        }
         const m = appState.members[uid];
         if (!m) return;
         const label = getMemberDisplayLabel(uid, m);
-        if (!confirm(`Mitglied ${label} entfernen und auf die Sperrliste setzen?`)) return;
+        if (!confirm(`Mitglied ${label} sperren? Alle Zugriffsrechte werden entzogen und der Datensatz auf die Sperrliste verschoben.`)) return;
 
-        appState.bannedUsers[uid] = {
+        const bannedAt = new Date().toISOString();
+        const bannedRecord = {
             ...m,
-            bannedAt: new Date().toISOString()
+            role: "none",
+            approved: false,
+            banned: true,
+            departmentIds: [],
+            departmentRoles: {},
+            bannedAt
         };
+
+        appState.bannedUsers[uid] = bannedRecord;
         delete appState.members[uid];
         saveState();
+
+        try {
+            await persistUserToFirebase(uid, {
+                role: "none",
+                approved: false,
+                banned: true,
+                departmentIds: [],
+                departmentRoles: {},
+                bannedAt
+            });
+        } catch (err) {
+            console.warn("Firebase-Sperre fehlgeschlagen:", err);
+        }
+
         renderMembers();
         renderBannedUsers();
-        setFeedback("membersFeedback", `${label} wurde entfernt und auf die Sperrliste gesetzt.`);
+        setFeedback("membersFeedback", `${label} wurde gesperrt und auf die Sperrliste verschoben.`);
     }
 
-    /* --- Render: Offene Beitrittsanfragen --- */
+    /* --- Render: Offene Freigaben --- */
     function renderPendingRequests() {
         const tbody = document.getElementById("pendingRequestsTableBody");
         tbody.innerHTML = "";
@@ -1082,7 +1333,7 @@
             const td = document.createElement("td");
             td.colSpan = 3;
             td.style.color = "var(--text-muted)";
-            td.textContent = "Keine offenen Beitrittsanfragen für diesen Verein.";
+            td.textContent = "Keine offenen Freigaben für diesen Verein.";
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
@@ -1096,7 +1347,7 @@
             const tdStatus = document.createElement("td");
             const pill = document.createElement("span");
             pill.className = "status-pending";
-            pill.textContent = "Ausstehend · Leser";
+            pill.textContent = "Ausstehend · Mitglied";
             tdStatus.appendChild(pill);
 
             const tdActions = document.createElement("td");
@@ -1107,34 +1358,83 @@
             approveBtn.type = "button";
             approveBtn.className = "btn btn-success member-delete-btn";
             approveBtn.textContent = "Freigeben";
-            approveBtn.onclick = () => {
-                appState.members[uid] = {
+            approveBtn.onclick = async () => {
+                if (!canApproveRegistrations()) {
+                    setFeedback("pendingFeedback", "Kein Recht: Du benötigst das Recht „Beitrittsfreigaben“ aus der Rollen & Rechte Matrix.", true);
+                    return;
+                }
+                const approvedAt = new Date().toISOString();
+                const memberRecord = {
                     ...entry,
                     uid,
                     role: "reader",
+                    approved: true,
+                    banned: false,
                     departmentIds: entry.departmentIds || ["allgemein"],
-                    departmentRoles: { allgemein: "reader" }
+                    departmentRoles: { allgemein: "reader" },
+                    approvedAt
+                };
+                appState.members[uid] = memberRecord;
+                delete appState.pendingRequests[uid];
+                saveState();
+
+                try {
+                    await persistUserToFirebase(uid, {
+                        role: "reader",
+                        approved: true,
+                        banned: false,
+                        departmentIds: memberRecord.departmentIds,
+                        departmentRoles: memberRecord.departmentRoles,
+                        approvedAt
+                    });
+                } catch (err) {
+                    console.warn("Firebase-Freigabe fehlgeschlagen:", err);
+                }
+
+                renderPendingRequests();
+                renderMembers();
+                setFeedback("pendingFeedback", `${entry.email || uid} wurde freigegeben und hat nun das Recht Mitglied.`);
+            };
+
+            const banPendingBtn = document.createElement("button");
+            banPendingBtn.type = "button";
+            banPendingBtn.className = "btn btn-danger member-delete-btn";
+            banPendingBtn.textContent = "Sperren";
+            banPendingBtn.onclick = async () => {
+                if (!canBanMembers()) {
+                    setFeedback("pendingFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
+                    return;
+                }
+                const bannedAt = new Date().toISOString();
+                appState.bannedUsers[uid] = {
+                    ...entry,
+                    role: "none",
+                    approved: false,
+                    banned: true,
+                    bannedAt
                 };
                 delete appState.pendingRequests[uid];
                 saveState();
+
+                try {
+                    await persistUserToFirebase(uid, {
+                        role: "none",
+                        approved: false,
+                        banned: true,
+                        departmentIds: [],
+                        departmentRoles: {},
+                        bannedAt
+                    });
+                } catch (err) {
+                    console.warn("Firebase-Sperre fehlgeschlagen:", err);
+                }
+
                 renderPendingRequests();
-                renderMembers();
-                setFeedback("pendingFeedback", `${entry.email || uid} wurde als Leser aufgenommen.`);
+                renderBannedUsers();
+                setFeedback("pendingFeedback", `${entry.email || uid} wurde auf die Sperrliste verschoben.`);
             };
 
-            const rejectBtn = document.createElement("button");
-            rejectBtn.type = "button";
-            rejectBtn.className = "btn btn-danger member-delete-btn";
-            rejectBtn.textContent = "Ablehnen";
-            rejectBtn.onclick = () => {
-                if (!confirm(`Beitrittsanfrage von ${entry.email || uid} ablehnen?`)) return;
-                delete appState.pendingRequests[uid];
-                saveState();
-                renderPendingRequests();
-                setFeedback("pendingFeedback", "Anfrage abgelehnt und entfernt.");
-            };
-
-            wrap.append(approveBtn, rejectBtn);
+            wrap.append(approveBtn, banPendingBtn);
             tdActions.appendChild(wrap);
             tr.append(tdUser, tdStatus, tdActions);
             tbody.appendChild(tr);
@@ -1172,18 +1472,68 @@
             const restoreBtn = document.createElement("button");
             restoreBtn.type = "button";
             restoreBtn.className = "btn btn-success member-delete-btn";
-            restoreBtn.textContent = "Entsperren & zurückführen";
-            restoreBtn.onclick = () => {
+            restoreBtn.textContent = "Freigeben";
+            restoreBtn.onclick = async () => {
+                if (!canBanMembers()) {
+                    setFeedback("bannedFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
+                    return;
+                }
                 const { bannedAt, ...rest } = entry;
-                appState.members[uid] = { ...rest, uid, role: "reader" };
+                const restored = {
+                    ...rest,
+                    uid,
+                    role: "reader",
+                    approved: true,
+                    banned: false,
+                    departmentIds: ["allgemein"],
+                    departmentRoles: { allgemein: "reader" }
+                };
+                appState.members[uid] = restored;
                 delete appState.bannedUsers[uid];
                 saveState();
+
+                try {
+                    await persistUserToFirebase(uid, {
+                        role: "reader",
+                        approved: true,
+                        banned: false,
+                        bannedAt: null,
+                        departmentIds: restored.departmentIds,
+                        departmentRoles: restored.departmentRoles
+                    });
+                } catch (err) {
+                    console.warn("Firebase-Entsperren fehlgeschlagen:", err);
+                }
+
                 renderBannedUsers();
                 renderMembers();
-                setFeedback("bannedFeedback", `${entry.email || uid} wurde entsperrt und als Leser zurückgeführt.`);
+                setFeedback("bannedFeedback", `${entry.email || uid} wurde wieder in die Mitgliederliste aufgenommen.`);
             };
 
-            wrap.appendChild(restoreBtn);
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.className = "btn btn-danger member-delete-btn";
+            deleteBtn.textContent = "Löschen";
+            deleteBtn.onclick = async () => {
+                if (!canBanMembers()) {
+                    setFeedback("bannedFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
+                    return;
+                }
+                if (!confirm(`Gesperrten Nutzer ${entry.email || uid} endgültig löschen?`)) return;
+                delete appState.bannedUsers[uid];
+                saveState();
+
+                try {
+                    await persistUserToFirebase(uid, entry, true);
+                } catch (err) {
+                    console.warn("Firebase-Löschen fehlgeschlagen:", err);
+                }
+
+                renderBannedUsers();
+                setFeedback("bannedFeedback", "Datensatz wurde endgültig gelöscht.");
+            };
+
+            wrap.append(restoreBtn, deleteBtn);
             tdActions.appendChild(wrap);
             tr.append(tdUser, tdDate, tdActions);
             tbody.appendChild(tr);
@@ -1210,6 +1560,7 @@
         rolesDeptsModalBackdrop.classList.add("hidden");
         rolesDeptsModalTableBody.innerHTML = "";
         setFeedback("rolesDeptsModalFeedback", "");
+        renderMembers();
     }
 
     document.getElementById("closeRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
@@ -1239,9 +1590,12 @@
             if (currentClubRole === role.key) opt.selected = true;
             adminRoleSel.appendChild(opt);
         });
-        adminRoleSel.addEventListener("change", () => {
+        adminRoleSel.addEventListener("change", async () => {
             member.role = normalizeRole(adminRoleSel.value);
             saveState();
+            try {
+                await persistUserToFirebase(uid, { role: member.role });
+            } catch {}
             setFeedback("rolesDeptsModalFeedback", `Rolle für Verwaltung auf „${roleLabels[member.role]}“ gesetzt.`);
         });
         tdAdminRole.appendChild(adminRoleSel);
@@ -1273,7 +1627,7 @@
                 sel.appendChild(opt);
             });
 
-            sel.addEventListener("change", () => {
+            sel.addEventListener("change", async () => {
                 if (!member.departmentRoles) member.departmentRoles = {};
                 if (sel.value === "__NONE__") {
                     assignedIds.delete(dept.id);
@@ -1286,6 +1640,12 @@
                 }
                 member.departmentIds = Array.from(assignedIds);
                 saveState();
+                try {
+                    await persistUserToFirebase(uid, {
+                        departmentIds: member.departmentIds,
+                        departmentRoles: member.departmentRoles
+                    });
+                } catch {}
             });
 
             tdRole.appendChild(sel);
