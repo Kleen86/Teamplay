@@ -244,6 +244,48 @@
     </style>
 </head>
 <body>
+<div id="mobileErrorBanner" style="display:none;position:fixed;left:0.5rem;right:0.5rem;bottom:0.5rem;z-index:9999;background:#7f1d1d;color:#fff;border:2px solid #fca5a5;border-radius:12px;padding:0.75rem 0.85rem;font-size:0.8rem;line-height:1.4;box-shadow:0 10px 25px rgba(0,0,0,0.35);max-height:42vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;font-weight:800;">
+        <span>Fehleranzeige (Mobil)</span>
+        <button type="button" id="closeMobileErrorBanner" style="background:#fff;color:#7f1d1d;border:none;border-radius:6px;padding:0.15rem 0.5rem;font-weight:800;cursor:pointer;">OK</button>
+    </div>
+    <pre id="mobileErrorText" style="white-space:pre-wrap;word-break:break-word;margin:0;font-family:ui-monospace,monospace;"></pre>
+</div>
+<script>
+    (() => {
+        const banner = document.getElementById('mobileErrorBanner');
+        const textEl = document.getElementById('mobileErrorText');
+        const closeBtn = document.getElementById('closeMobileErrorBanner');
+        const showErr = (label, err) => {
+            if (!banner || !textEl) return;
+            const msg = typeof err === 'string'
+                ? err
+                : (err?.code ? `${err.code}: ` : '') + (err?.message || String(err || 'Unbekannter Fehler'));
+            textEl.textContent = (textEl.textContent ? textEl.textContent + '\n---\n' : '') + `[${label}] ${msg}`;
+            banner.style.display = 'block';
+        };
+        window.__teamplayShowError = showErr;
+        closeBtn?.addEventListener('click', () => { textEl.textContent = ''; banner.style.display = 'none'; });
+        window.addEventListener('error', (e) => showErr('JS/Modul', e.error || e.message || e.filename));
+        window.addEventListener('unhandledrejection', (e) => showErr('Promise', e.reason));
+
+        const bindFallback = (formId, msgId, label) => {
+            const form = document.getElementById(formId);
+            if (!form) return;
+            form.addEventListener('submit', (e) => {
+                if (form.dataset.firebaseBound === '1') return;
+                e.preventDefault();
+                const box = document.getElementById(msgId);
+                const text = `${label}: Firebase-Modul ist nicht aktiv (Import/Netzwerk/Blocker prüfen).`;
+                if (box) { box.textContent = text; box.className = 'msg error'; }
+                showErr(label, text);
+            });
+        };
+        bindFallback('registerForm', 'msgBox', 'Registrieren');
+        bindFallback('platformAdminLoginForm', 'platformAdminLoginMsg', 'Admin-Login');
+    })();
+</script>
+
 <button type="button" class="platform-admin-btn" id="openPlatformAdminBtn">Admin</button>
 
 <div class="auth-card">
@@ -299,19 +341,12 @@
                     <input type="hidden" id="regExistingClub">
                     <div id="clubSearchResults" class="club-search-results" role="listbox"></div>
                 </div>
-                <span class="hint">Du startest nach Freigabe im gewählten Teilbereich mit der Rolle Leser.</span>
+                <span class="hint">Dein Zugang wird erst nach Freigabe durch einen Vereins-Admin aktiviert.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
                 <input type="text" id="regNewClubName" placeholder="z. B. TSV Musterstadt">
                 <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert. Mit bestehendem Konto wird der Verein Ihrem Account zugeordnet.</span>
-            </div>
-            <div class="form-group">
-                <label for="regScope">Bereich / Sparte</label>
-                <select id="regScope" required>
-                    <option value="verwaltung">Verwaltung (Verein / Vorstand)</option>
-                </select>
-                <span class="hint" id="regScopeHint">Wähle zuerst einen Verein, um alle angelegten Sparten zu laden. Deine Anfrage landet auf der passenden Freigabeliste.</span>
             </div>
             <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
@@ -335,7 +370,7 @@
         </h2>
         <div class="info-box">
             <p>
-                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> (<span id="pendingClubScopeDisplay">Verwaltung</span>) wurde erfolgreich angelegt und wartet nun auf die Prüfung.
+                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> wurde erfolgreich angelegt und wartet nun auf die Prüfung.
             </p>
             <p>
                 Der Admin muss den Zugang zu einem neuen Verein erst freigeben, bevor er genutzt werden kann. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
@@ -352,10 +387,10 @@
         </h2>
         <div class="info-box">
             <p>
-                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Sparte</span>, Rolle: <strong>Leser</strong>) wurde eingereicht und wartet auf Freigabe.
+                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> wurde erfolgreich eingereicht und wartet nun auf die Prüfung.
             </p>
             <p>
-                Die Freigabe erfolgt im gewählten Bereich bzw. in der gewählten Sparte. Rollen in anderen Bereichen werden unabhängig davon vergeben.
+                Ein Admin des Vereins muss deinen Zugang erst freigeben, bevor du den Kalender nutzen kannst. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
             </p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromMemberInfoBtn">Zurück zu Anmelden</button>
@@ -510,26 +545,19 @@
     };
 
     const ADMIN_DASH_FLAG = 'openAdminDash';
-    const TARGET_PAGE = 'sparte.html';
-    const SCOPE_STORAGE_KEY = 'teamplayActiveScope';
-    const DEFAULT_MEMBER_ROLE = 'reader';
-    const SUB_SCOPES = ['sparte', 'verwaltung', 'kasse'];
-    const VALID_ROLES = new Set(['admin', 'vorstand', 'kassenwart', 'spartenleiter', 'captain', 'editor', 'reader']);
 
     const app = initializeApp(firebaseConfig);
     try { getAnalytics(app); } catch (_) {}
     const auth = getAuth(app);
-    const db = getDatabase(app);
+    const db = getDatabase(app, firebaseConfig.databaseURL);
 
     const authMainView = document.getElementById('authMainView');
     const clubPendingInfoView = document.getElementById('clubPendingInfoView');
     const pendingClubNameDisplay = document.getElementById('pendingClubNameDisplay');
-    const pendingClubScopeDisplay = document.getElementById('pendingClubScopeDisplay');
     const backToLoginFromInfoBtn = document.getElementById('backToLoginFromInfoBtn');
 
     const memberPendingInfoView = document.getElementById('memberPendingInfoView');
     const pendingMemberClubNameDisplay = document.getElementById('pendingMemberClubNameDisplay');
-    const pendingMemberScopeDisplay = document.getElementById('pendingMemberScopeDisplay');
     const backToLoginFromMemberInfoBtn = document.getElementById('backToLoginFromMemberInfoBtn');
 
     const tabLogin = document.getElementById('tabLogin');
@@ -542,8 +570,6 @@
     const regClubMode = document.getElementById('regClubMode');
     const existingClubGroup = document.getElementById('existingClubGroup');
     const newClubGroup = document.getElementById('newClubGroup');
-    const regScope = document.getElementById('regScope');
-    const regScopeHint = document.getElementById('regScopeHint');
     const regExistingClub = document.getElementById('regExistingClub');
     const regExistingClubSearch = document.getElementById('regExistingClubSearch');
     const clubSearchResults = document.getElementById('clubSearchResults');
@@ -571,351 +597,11 @@
     let clubsList = [];
     let allClubsForAdmin = [];
     let stopClubsListener = null;
-    let currentClubDepartments = [];
-    let departmentLoadSeq = 0;
 
-    async function safeGet(path, label) {
-        try {
-            return await get(ref(db, path));
-        } catch (err) {
-            console.error(`[DB GET ERROR] ${label} (${path}):`, err.code || err.message);
-            throw new Error(`${label} (${path}): ${err.code || err.message}`);
+    function reportErr(label, err) {
+        if (typeof window.__teamplayShowError === 'function') {
+            window.__teamplayShowError(label, err);
         }
-    }
-
-    async function safeUpdate(path, payload, label) {
-        try {
-            await update(ref(db, path), payload);
-        } catch (err) {
-            console.error(`[DB UPDATE ERROR] ${label} (${path}):`, err.code || err.message);
-            throw new Error(`${label} (${path}): ${err.code || err.message}`);
-        }
-    }
-
-    function isDepartmentValue(value) {
-        return String(value || '').startsWith('dept:');
-    }
-
-    function extractDepartmentId(value) {
-        return String(value || '').replace(/^dept:/, '').trim();
-    }
-
-    function normalizeScope(value, fallback = 'verwaltung') {
-        const raw = String(value || '').trim();
-        if (isDepartmentValue(raw)) {
-            return `dept:${extractDepartmentId(raw)}`;
-        }
-        const lower = raw.toLowerCase();
-        if (lower === 'verwaltung' || lower === 'administration' || lower === 'vorstand') {
-            return 'verwaltung';
-        }
-        if (lower === 'kasse' || lower === 'kassenwart' || lower === 'finanzen' || lower === 'cashbook') {
-            return 'kasse';
-        }
-        if (lower === 'sparte' || lower === 'sport' || lower === 'team' || lower === 'teams') {
-            return 'sparte';
-        }
-        return fallback;
-    }
-
-    function normalizeRole(value, fallback = DEFAULT_MEMBER_ROLE) {
-        const raw = String(value || '').trim().toLowerCase();
-        if (VALID_ROLES.has(raw)) return raw;
-        if (raw === 'leser') return 'reader';
-        return fallback;
-    }
-
-    function getScopeLabel(scope) {
-        const raw = String(scope || '').trim();
-        if (isDepartmentValue(raw)) {
-            const deptId = extractDepartmentId(raw);
-            const found = currentClubDepartments.find(d => d.id === deptId);
-            if (found) return `${found.icon ? found.icon + ' ' : ''}${found.name}`;
-            return `Sparte (${deptId})`;
-        }
-        const norm = normalizeScope(raw);
-        if (norm === 'verwaltung') return 'Verwaltung';
-        if (norm === 'kasse') return 'Kasse';
-        return 'Sparte';
-    }
-
-    function normalizeDepartmentsMap(rawDeptMap) {
-        if (!rawDeptMap || typeof rawDeptMap !== 'object') return [];
-        return Object.entries(rawDeptMap)
-            .filter(([id, val]) => id && val && typeof val === 'object')
-            .map(([id, val]) => ({
-                id: String(val.id || id),
-                name: String(val.name || id),
-                icon: String(val.icon || '🏅'),
-                order: Number.isFinite(Number(val.order)) ? Number(val.order) : 999
-            }))
-            .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'de'));
-    }
-
-    function populateScopeDropdown(departments = [], preferredValue = '') {
-        const isNewClub = regClubMode.value === '__new__';
-        const prevValue = preferredValue || regScope.value;
-        regScope.innerHTML = '';
-
-        const verwaltungOpt = document.createElement('option');
-        verwaltungOpt.value = 'verwaltung';
-        verwaltungOpt.textContent = 'Verwaltung (Verein / Vorstand)';
-        regScope.appendChild(verwaltungOpt);
-
-        if (isNewClub) {
-            regScope.value = 'verwaltung';
-            regScopeHint.textContent = 'Für einen neuen Verein steht nur die Verwaltung zur Verfügung.';
-            return;
-        }
-
-        if (departments.length) {
-            const group = document.createElement('optgroup');
-            group.label = 'Sparten des Vereins';
-            departments.forEach((dept) => {
-                const opt = document.createElement('option');
-                opt.value = `dept:${dept.id}`;
-                opt.textContent = `${dept.icon ? dept.icon + ' ' : ''}${dept.name}`;
-                group.appendChild(opt);
-            });
-            regScope.appendChild(group);
-
-            const exists = Array.from(regScope.options).some(o => o.value === prevValue);
-            regScope.value = exists ? prevValue : `dept:${departments[0].id}`;
-            regScopeHint.textContent = 'Wähle Verwaltung oder eine angelegte Sparte des Vereins.';
-        } else {
-            regScope.value = 'verwaltung';
-            regScopeHint.textContent = 'Für diesen Verein sind aktuell keine Sparten hinterlegt (nur Verwaltung).';
-        }
-    }
-
-    async function loadDepartmentsForClub(clubId) {
-        const seq = ++departmentLoadSeq;
-        if (!clubId) {
-            currentClubDepartments = [];
-            populateScopeDropdown([]);
-            return;
-        }
-
-        const dirDepts = normalizeDepartmentsMap(directoryRaw?.[clubId]?.departments);
-        const cachedDepts = normalizeDepartmentsMap(clubsRaw?.[clubId]?.departments);
-        const initialList = dirDepts.length ? dirDepts : cachedDepts;
-
-        currentClubDepartments = initialList;
-        populateScopeDropdown(initialList);
-
-        if (!auth.currentUser) return;
-
-        try {
-            const snap = await get(ref(db, `clubs/${clubId}/departments`));
-            if (seq !== departmentLoadSeq || !snap.exists()) return;
-            const list = normalizeDepartmentsMap(snap.val());
-            currentClubDepartments = list;
-            populateScopeDropdown(list);
-        } catch (_) {
-            // Fallback bleibt directoryRaw[clubId].departments
-        }
-    }
-
-    function getAssignedDepartmentIds(record, membershipRecord) {
-        const ids = new Set();
-        const sources = [
-            record?.departmentIds,
-            membershipRecord?.departmentIds
-        ];
-        sources.forEach((src) => {
-            if (Array.isArray(src)) {
-                src.forEach((id) => {
-                    if (typeof id === 'string' && id.trim()) ids.add(id.trim());
-                });
-            } else if (src && typeof src === 'object') {
-                Object.entries(src).forEach(([k, v]) => {
-                    if (v === true && k.trim()) ids.add(k.trim());
-                });
-            }
-        });
-
-        const roleMaps = [
-            record?.departmentRoles,
-            membershipRecord?.departmentRoles
-        ];
-        roleMaps.forEach((map) => {
-            if (map && typeof map === 'object') {
-                Object.entries(map).forEach(([deptId, roleVal]) => {
-                    if (deptId && roleVal) ids.add(String(deptId).trim());
-                });
-            }
-        });
-
-        return ids;
-    }
-
-    function normalizeScopeRoleMap(rawMap, fallbackScope, fallbackRole, assignedDeptIds = null) {
-        const baseRole = normalizeRole(fallbackRole, DEFAULT_MEMBER_ROLE);
-        const activeScope = normalizeScope(fallbackScope, 'verwaltung');
-        const out = {
-            sparte: DEFAULT_MEMBER_ROLE,
-            verwaltung: DEFAULT_MEMBER_ROLE,
-            kasse: DEFAULT_MEMBER_ROLE
-        };
-        if (rawMap && typeof rawMap === 'object') {
-            SUB_SCOPES.forEach((sc) => {
-                if (rawMap[sc]) out[sc] = normalizeRole(rawMap[sc], out[sc]);
-            });
-            Object.entries(rawMap).forEach(([k, v]) => {
-                if (!k.startsWith('dept:')) return;
-                const deptId = extractDepartmentId(k);
-                if (!assignedDeptIds || assignedDeptIds.has(deptId)) {
-                    out[k] = normalizeRole(v, DEFAULT_MEMBER_ROLE);
-                }
-            });
-        }
-        const bucketKey = isDepartmentValue(activeScope)
-            ? activeScope
-            : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
-        if (!isDepartmentValue(bucketKey) && !rawMap?.[bucketKey]) {
-            out[bucketKey] = baseRole;
-        }
-        return out;
-    }
-
-    function normalizeScopeStatusMap(rawMap, fallbackScope, fallbackStatus, assignedDeptIds = null) {
-        const baseStatus = fallbackStatus || 'pending';
-        const activeScope = normalizeScope(fallbackScope, 'verwaltung');
-        const out = {
-            sparte: 'pending',
-            verwaltung: 'pending',
-            kasse: 'pending'
-        };
-        if (rawMap && typeof rawMap === 'object') {
-            SUB_SCOPES.forEach((sc) => {
-                if (rawMap[sc]) out[sc] = String(rawMap[sc]);
-            });
-            Object.entries(rawMap).forEach(([k, v]) => {
-                if (!k.startsWith('dept:')) return;
-                const deptId = extractDepartmentId(k);
-                if (!assignedDeptIds || assignedDeptIds.has(deptId)) {
-                    out[k] = String(v);
-                }
-            });
-        }
-        const bucketKey = isDepartmentValue(activeScope)
-            ? activeScope
-            : (SUB_SCOPES.includes(activeScope) ? activeScope : 'verwaltung');
-        if (!isDepartmentValue(bucketKey) && !rawMap?.[bucketKey]) {
-            out[bucketKey] = baseStatus;
-        }
-        return out;
-    }
-
-    function sanitizeScopesObject(rawScopes, assignedDeptIds = null) {
-        const nowIso = new Date().toISOString();
-        const prevScopes = rawScopes && typeof rawScopes === 'object' ? rawScopes : {};
-        const nextScopes = {
-            sparte: prevScopes.sparte || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
-            verwaltung: prevScopes.verwaltung || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso },
-            kasse: prevScopes.kasse || { role: DEFAULT_MEMBER_ROLE, status: 'pending', updatedAt: nowIso }
-        };
-        Object.entries(prevScopes).forEach(([key, val]) => {
-            if (!key.startsWith('dept:')) return;
-            const deptId = extractDepartmentId(key);
-            if (!assignedDeptIds || assignedDeptIds.has(deptId)) {
-                nextScopes[key] = val;
-            }
-        });
-        return nextScopes;
-    }
-
-    function resolveRoleForScope(record, membershipRecord, userRecord, scope, isDeptAssigned = true) {
-        const normScope = normalizeScope(scope, 'verwaltung');
-        if (isDepartmentValue(normScope)) {
-            if (!isDeptAssigned) return DEFAULT_MEMBER_ROLE;
-            const deptId = extractDepartmentId(normScope);
-            const explicitDeptRole =
-                record?.departmentRoles?.[deptId] ||
-                membershipRecord?.departmentRoles?.[deptId] ||
-                record?.scopes?.[normScope]?.role ||
-                record?.roles?.[normScope] ||
-                membershipRecord?.roles?.[normScope];
-            return normalizeRole(explicitDeptRole, DEFAULT_MEMBER_ROLE);
-        }
-        return normalizeRole(
-            record?.scopes?.[normScope]?.role ||
-            record?.roles?.[normScope] ||
-            membershipRecord?.roles?.[normScope] ||
-            (normalizeScope(record?.scope, '') === normScope ? record?.role : '') ||
-            (normalizeScope(membershipRecord?.scope, '') === normScope ? membershipRecord?.role : '') ||
-            (normalizeScope(userRecord?.scope, '') === normScope ? userRecord?.role : '') ||
-            record?.role ||
-            membershipRecord?.role ||
-            userRecord?.role,
-            DEFAULT_MEMBER_ROLE
-        );
-    }
-
-    function resolveStatusForScope(record, membershipRecord, scope) {
-        const normScope = normalizeScope(scope, 'verwaltung');
-        return (
-            record?.scopes?.[normScope]?.status ||
-            record?.statuses?.[normScope] ||
-            membershipRecord?.statuses?.[normScope] ||
-            record?.status ||
-            membershipRecord?.status ||
-            'approved'
-        );
-    }
-
-    function buildScopePermissionRecord({
-        email,
-        scope,
-        role,
-        status,
-        timestamp,
-        source,
-        existingRecord = null,
-        assignedDeptIds = null
-    }) {
-        const normScope = normalizeScope(scope, 'verwaltung');
-        const normRole = normalizeRole(role, DEFAULT_MEMBER_ROLE);
-        const normStatus = status || 'pending';
-        const nowIso = timestamp || new Date().toISOString();
-
-        const nextScopes = sanitizeScopesObject(existingRecord?.scopes, assignedDeptIds);
-
-        nextScopes[normScope] = {
-            role: normRole,
-            status: normStatus,
-            updatedAt: nowIso
-        };
-
-        const roles = normalizeScopeRoleMap(
-            Object.fromEntries(Object.entries(nextScopes).map(([k, v]) => [k, v.role])),
-            normScope,
-            normRole,
-            assignedDeptIds
-        );
-
-        const statuses = normalizeScopeStatusMap(
-            Object.fromEntries(Object.entries(nextScopes).map(([k, v]) => [k, v.status])),
-            normScope,
-            normStatus,
-            assignedDeptIds
-        );
-
-        return {
-            email: email || existingRecord?.email || '',
-            role: normRole,
-            roles,
-            scopes: nextScopes,
-            statuses,
-            roleManagedBy: 'club-scopes',
-            approvalScope: normScope,
-            scope: normScope,
-            department: normScope,
-            area: normScope,
-            status: normStatus,
-            source: source || 'index',
-            updatedAt: nowIso
-        };
     }
 
     function showMsg(text, type = 'error') {
@@ -949,17 +635,15 @@
         msgBox.className = 'msg';
     }
 
-    function showPendingClubInfoPage(clubName, scope = 'verwaltung') {
+    function showPendingClubInfoPage(clubName) {
         pendingClubNameDisplay.textContent = clubName || 'Neuer Verein';
-        pendingClubScopeDisplay.textContent = getScopeLabel(scope);
         authMainView.style.display = 'none';
         memberPendingInfoView.classList.remove('active');
         clubPendingInfoView.classList.add('active');
     }
 
-    function showPendingMemberInfoPage(clubName, scope = 'verwaltung') {
+    function showPendingMemberInfoPage(clubName) {
         pendingMemberClubNameDisplay.textContent = clubName || 'diesen Verein';
-        pendingMemberScopeDisplay.textContent = getScopeLabel(scope);
         authMainView.style.display = 'none';
         clubPendingInfoView.classList.remove('active');
         memberPendingInfoView.classList.add('active');
@@ -985,6 +669,7 @@
         return base || 'verein';
     }
 
+    /* Entkoppeltes Plattform-Logo (nur platformConfig/logo) */
     function applyPlatformLogo(logoDataUrl) {
         const authImg = document.getElementById('authLogoImg');
         const authTxt = document.getElementById('authCrestText');
@@ -1012,8 +697,9 @@
 
     onValue(ref(db, 'platformConfig/logo'), (snap) => {
         applyPlatformLogo(snap.val() || '');
-    }, () => {
+    }, (err) => {
         applyPlatformLogo('');
+        reportErr('platformConfig/logo', err);
     });
 
     onValue(ref(db, 'platformConfig/adminEmail'), (snap) => {
@@ -1044,6 +730,7 @@
                     showDashboardMsg('Teamplay-Logo wurde gespeichert.', 'success');
                 } catch (err) {
                     showDashboardMsg('Logo konnte nicht gespeichert werden: ' + (err.code || err.message), 'error');
+                    reportErr('Logo-Upload', err);
                 }
             };
             img.src = reader.result;
@@ -1058,9 +745,11 @@
             showDashboardMsg('Teamplay-Logo wurde entfernt.', 'success');
         } catch (err) {
             showDashboardMsg('Logo konnte nicht entfernt werden: ' + (err.code || err.message), 'error');
+            reportErr('Logo-Entfernen', err);
         }
     });
 
+    /* Suchfeld-Logik für vorhandene Vereine (ab 2 Buchstaben) */
     function renderClubSearchResults(query) {
         const q = (query || '').trim().toLowerCase();
         clubSearchResults.innerHTML = '';
@@ -1080,11 +769,10 @@
                 btn.className = 'club-search-item';
                 btn.setAttribute('role', 'option');
                 btn.textContent = club.name;
-                btn.addEventListener('click', async () => {
+                btn.addEventListener('click', () => {
                     regExistingClubSearch.value = club.name;
                     regExistingClub.value = club.id;
                     clubSearchResults.classList.remove('open');
-                    await loadDepartmentsForClub(club.id);
                 });
                 clubSearchResults.appendChild(btn);
             });
@@ -1092,16 +780,11 @@
         clubSearchResults.classList.add('open');
     }
 
-    regExistingClubSearch.addEventListener('input', async () => {
+    regExistingClubSearch.addEventListener('input', () => {
         const typed = regExistingClubSearch.value.trim().toLowerCase();
         const exact = clubsList.find(c => c.name.toLowerCase() === typed);
-        const nextClubId = exact ? exact.id : '';
-        const changed = regExistingClub.value !== nextClubId;
-        regExistingClub.value = nextClubId;
+        regExistingClub.value = exact ? exact.id : '';
         renderClubSearchResults(regExistingClubSearch.value);
-        if (changed) {
-            await loadDepartmentsForClub(nextClubId);
-        }
     });
 
     regExistingClubSearch.addEventListener('focus', () => {
@@ -1132,12 +815,8 @@
             const status = full.status || dir.status || 'approved';
             const ownerEmail = full.ownerEmail || dir.ownerEmail || '';
             const ownerUid = full.ownerUid || dir.ownerUid || '';
-            const ownerScope = normalizeScope(
-                full.ownerScope || dir.ownerScope || full.defaultScope || dir.defaultScope,
-                'verwaltung'
-            );
             const createdAt = full.createdAt || dir.createdAt || '';
-            combined.push({ id, name, status, ownerEmail, ownerUid, ownerScope, createdAt });
+            combined.push({ id, name, status, ownerEmail, ownerUid, createdAt });
         });
 
         combined.sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -1148,22 +827,11 @@
             const stillExists = clubsList.find(c => c.id === prevSelected);
             if (!stillExists) {
                 regExistingClub.value = '';
-                currentClubDepartments = [];
-                populateScopeDropdown([]);
-            } else {
-                const depts = normalizeDepartmentsMap(
-                    directoryRaw?.[prevSelected]?.departments || clubsRaw?.[prevSelected]?.departments
-                );
-                currentClubDepartments = depts;
-                populateScopeDropdown(depts);
             }
         } else if (regExistingClubSearch.value.trim()) {
             const typed = regExistingClubSearch.value.trim().toLowerCase();
             const exact = clubsList.find(c => c.name.toLowerCase() === typed);
-            if (exact) {
-                regExistingClub.value = exact.id;
-                loadDepartmentsForClub(exact.id);
-            }
+            if (exact) regExistingClub.value = exact.id;
         }
 
         if (clubSearchResults.classList.contains('open')) {
@@ -1180,9 +848,10 @@
         stopClubsListener = onValue(ref(db, 'clubs'), (snap) => {
             clubsRaw = snap.val() || {};
             rebuildClubsView();
-        }, () => {
+        }, (err) => {
             clubsRaw = {};
             rebuildClubsView();
+            reportErr('clubs-Listener', err);
         });
     }
 
@@ -1198,30 +867,22 @@
     onValue(ref(db, 'clubDirectory'), (snap) => {
         directoryRaw = snap.val() || {};
         rebuildClubsView();
-    }, () => {
+    }, (err) => {
         directoryRaw = {};
         rebuildClubsView();
+        reportErr('clubDirectory-Listener', err);
     });
 
-    regClubMode.addEventListener('change', async () => {
+    regClubMode.addEventListener('change', () => {
         const isNew = regClubMode.value === '__new__';
         existingClubGroup.style.display = isNew ? 'none' : 'flex';
         newClubGroup.style.display = isNew ? 'flex' : 'none';
         document.getElementById('regNewClubName').required = isNew;
         clubSearchResults.classList.remove('open');
-
-        if (isNew) {
-            populateScopeDropdown([], 'verwaltung');
-        } else if (regExistingClub.value) {
-            await loadDepartmentsForClub(regExistingClub.value);
-        } else {
-            currentClubDepartments = [];
-            populateScopeDropdown([]);
-        }
     });
 
     tabLogin.addEventListener('click', switchToLoginTab);
-    tabRegister.addEventListener('click', async () => {
+    tabRegister.addEventListener('click', () => {
         clubPendingInfoView.classList.remove('active');
         memberPendingInfoView.classList.remove('active');
         authMainView.style.display = 'block';
@@ -1230,15 +891,9 @@
         registerForm.style.display = 'block';
         loginForm.style.display = 'none';
         msgBox.className = 'msg';
-        if (regClubMode.value === '__new__') {
-            populateScopeDropdown([], 'verwaltung');
-        } else if (regExistingClub.value) {
-            await loadDepartmentsForClub(regExistingClub.value);
-        } else {
-            populateScopeDropdown([]);
-        }
     });
 
+    /* Passwort vergessen (Login) */
     document.getElementById('openResetModalBtn').addEventListener('click', () => {
         resetMsgBox.className = 'msg';
         const val = document.getElementById('loginEmail').value.trim();
@@ -1257,12 +912,14 @@
             await sendPasswordResetEmail(auth, email);
             showResetMsg('E-Mail zum Zurücksetzen wurde gesendet. Bitte prüfe auch deinen Spam-Ordner.', 'success');
         } catch (err) {
-            showResetMsg('Fehler beim Senden: ' + err.message, 'error');
+            showResetMsg('Fehler beim Senden: ' + (err.code ? `${err.code}: ` : '') + err.message, 'error');
+            reportErr('Passwort-Reset', err);
         } finally {
             sendResetBtn.disabled = false;
         }
     });
 
+    /* System-Admin Login & Dashboard */
     openPlatformAdminBtn.addEventListener('click', async () => {
         if (auth.currentUser) {
             const adminSnap = await get(ref(db, `platformAdmins/${auth.currentUser.uid}`)).catch(() => null);
@@ -1292,10 +949,12 @@
             await sendPasswordResetEmail(auth, email);
             showAdminLoginMsg('Reset-Link an die Admin-E-Mail-Adresse gesendet.', 'success');
         } catch (err) {
-            showAdminLoginMsg('Fehler: ' + err.message, 'error');
+            showAdminLoginMsg('Fehler: ' + (err.code ? `${err.code}: ` : '') + err.message, 'error');
+            reportErr('Admin-Reset', err);
         }
     });
 
+    platformAdminLoginForm.dataset.firebaseBound = '1';
     platformAdminLoginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         isSubmitting = true;
@@ -1310,10 +969,11 @@
 
             let adminSnap;
             try {
-                adminSnap = await safeGet(`platformAdmins/${cred.user.uid}`, 'Admin-Check');
+                adminSnap = await get(ref(db, `platformAdmins/${cred.user.uid}`));
             } catch (dbErr) {
                 await signOut(auth);
-                showAdminLoginMsg(`Keine Admin-Leserechte (${dbErr.message}).`, 'error');
+                showAdminLoginMsg(`Keine Admin-Leserechte (${dbErr.code || dbErr.message}).`, 'error');
+                reportErr('Admin-Check', dbErr);
                 return;
             }
 
@@ -1328,7 +988,10 @@
             sessionStorage.setItem(ADMIN_DASH_FLAG, '1');
             isPlatformAdminSession = true;
             startAdminClubsListener();
-            const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
+            const clubsSnap = await get(ref(db, 'clubs')).catch((err) => {
+                reportErr('clubs-Read', err);
+                return null;
+            });
             if (clubsSnap?.exists()) {
                 clubsRaw = clubsSnap.val() || {};
                 rebuildClubsView();
@@ -1337,7 +1000,9 @@
             platformAdminLoginModal.classList.remove('open');
             openDashboardModal();
         } catch (err) {
-            showAdminLoginMsg('Admin-Login fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort falsch.' : err.message), 'error');
+            const detail = err.code ? `${err.code}: ${err.message}` : err.message;
+            showAdminLoginMsg('Admin-Login fehlgeschlagen: ' + detail, 'error');
+            reportErr('Admin-Login', err);
         } finally {
             isSubmitting = false;
             submitBtn.disabled = false;
@@ -1376,55 +1041,15 @@
             [`clubDirectory/${club.id}/status`]: status
         };
         if (status === 'approved' && club.ownerUid) {
-            const ownerScope = normalizeScope(club.ownerScope, 'verwaltung');
-            const nowIso = new Date().toISOString();
-            const existingPermSnap = await get(ref(db, `clubs/${club.id}/permissions/${club.ownerUid}`)).catch(() => null);
-            const existingPerm = existingPermSnap?.val() || null;
-
-            const permRecord = buildScopePermissionRecord({
-                email: club.ownerEmail || '',
-                scope: ownerScope,
-                role: 'admin',
-                status: 'approved',
-                timestamp: nowIso,
-                source: 'platform-approve',
-                existingRecord: existingPerm
-            });
-
-            const otherScope = ownerScope === 'verwaltung' ? 'sparte' : 'verwaltung';
-            if (!existingPerm?.scopes?.[otherScope]) {
-                permRecord.scopes[otherScope] = {
-                    role: DEFAULT_MEMBER_ROLE,
-                    status: 'approved',
-                    updatedAt: nowIso
-                };
-                permRecord.roles[otherScope] = DEFAULT_MEMBER_ROLE;
-                permRecord.statuses[otherScope] = 'approved';
-            }
-
-            updates[`clubs/${club.id}/permissions/${club.ownerUid}`] = permRecord;
             updates[`clubs/${club.id}/members/${club.ownerUid}/role`] = 'admin';
-            updates[`clubs/${club.id}/members/${club.ownerUid}/roles`] = permRecord.roles;
-            updates[`clubs/${club.id}/members/${club.ownerUid}/statuses`] = permRecord.statuses;
             updates[`clubs/${club.id}/members/${club.ownerUid}/status`] = 'approved';
-            updates[`clubs/${club.id}/members/${club.ownerUid}/scope`] = ownerScope;
-            updates[`clubs/${club.id}/members/${club.ownerUid}/department`] = ownerScope;
-            updates[`clubs/${club.id}/members/${club.ownerUid}/area`] = ownerScope;
-
             updates[`users/${club.ownerUid}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/role`] = 'admin';
-            updates[`users/${club.ownerUid}/scope`] = ownerScope;
-            updates[`users/${club.ownerUid}/department`] = ownerScope;
             updates[`users/${club.ownerUid}/memberships/${club.id}/clubId`] = club.id;
             updates[`users/${club.ownerUid}/memberships/${club.id}/clubName`] = club.name;
             updates[`users/${club.ownerUid}/memberships/${club.id}/role`] = 'admin';
-            updates[`users/${club.ownerUid}/memberships/${club.id}/roles`] = permRecord.roles;
-            updates[`users/${club.ownerUid}/memberships/${club.id}/statuses`] = permRecord.statuses;
             updates[`users/${club.ownerUid}/memberships/${club.id}/status`] = 'approved';
-            updates[`users/${club.ownerUid}/memberships/${club.id}/scope`] = ownerScope;
-            updates[`users/${club.ownerUid}/memberships/${club.id}/department`] = ownerScope;
-            updates[`users/${club.ownerUid}/memberships/${club.id}/area`] = ownerScope;
         }
         try {
             await update(ref(db), updates);
@@ -1436,6 +1061,7 @@
             showDashboardMsg(labels[status] || `Status für „${club.name}“ aktualisiert.`, 'success');
         } catch (err) {
             showDashboardMsg('Status konnte nicht geändert werden: ' + (err.code || err.message), 'error');
+            reportErr('Status-Update', err);
         }
     }
 
@@ -1454,6 +1080,7 @@
             showDashboardMsg(`Abgelehnter Verein „${club.name}“ wurde endgültig gelöscht.`, 'success');
         } catch (err) {
             showDashboardMsg('Verein konnte nicht gelöscht werden: ' + (err.code || err.message), 'error');
+            reportErr('Verein-Löschen', err);
         }
     }
 
@@ -1569,11 +1196,12 @@
             sessionStorage.removeItem(ADMIN_DASH_FLAG);
         }
 
-        const uSnap = await safeGet(`users/${user.uid}`, 'Nutzerprofil lesen');
+        const uSnap = await get(ref(db, `users/${user.uid}`));
         const uData = uSnap.val() || {};
 
         let activeClubId = uData.clubId || '';
         let activeClubName = uData.clubName || '';
+        let activeRole = uData.role || 'reader';
 
         if (!activeClubId) {
             const fallbackClub = clubsList.find(c => c.id === 'elsflether-tb') || clubsList[0];
@@ -1588,7 +1216,7 @@
             return;
         }
 
-        const clubStatusSnap = await safeGet(`clubDirectory/${activeClubId}/status`, 'Vereinsstatus lesen').catch(() => null);
+        const clubStatusSnap = await get(ref(db, `clubDirectory/${activeClubId}/status`)).catch(() => null);
         const clubStatus = clubStatusSnap?.val() || clubsRaw[activeClubId]?.status || 'missing';
         if (clubStatus === 'missing') {
             await signOut(auth);
@@ -1623,159 +1251,52 @@
             return;
         }
 
-        const permRef = ref(db, `clubs/${activeClubId}/permissions/${user.uid}`);
         const memberRef = ref(db, `clubs/${activeClubId}/members/${user.uid}`);
-        const [permSnap, memberSnap] = await Promise.all([
-            get(permRef).catch(() => null),
-            get(memberRef).catch(() => null)
-        ]);
+        const memberSnap = await get(memberRef);
 
-        const permData = permSnap?.val() || null;
-        const memberData = memberSnap?.val() || null;
-        const membershipData = uData.memberships?.[activeClubId] || {};
-        const assignedDeptIds = getAssignedDepartmentIds(memberData || permData, membershipData);
-
-        let requestedScope = normalizeScope(
-            sessionStorage.getItem(SCOPE_STORAGE_KEY) ||
-            membershipData.scope ||
-            memberData?.scope ||
-            permData?.scope ||
-            uData.scope,
-            'verwaltung'
-        );
-
-        let isDeptAssigned = true;
-        if (isDepartmentValue(requestedScope)) {
-            const deptId = extractDepartmentId(requestedScope);
-            const deptMemberSnap = await get(
-                ref(db, `clubs/${activeClubId}/departments/${deptId}/members/${user.uid}`)
-            ).catch(() => null);
-            isDeptAssigned = deptMemberSnap?.exists() || assignedDeptIds.has(deptId);
-
-            if (!isDeptAssigned) {
-                requestedScope = 'verwaltung';
-                sessionStorage.removeItem(SCOPE_STORAGE_KEY);
-                isDeptAssigned = true;
-            }
-        }
-
-        const activeScope = requestedScope || 'verwaltung';
-        let activeRole = resolveRoleForScope(memberData || permData, membershipData, uData, activeScope, isDeptAssigned);
-
-        if (!permData && !memberData) {
-            const nowIso = new Date().toISOString();
-            const initialPerm = buildScopePermissionRecord({
+        if (!memberSnap.exists()) {
+            await set(memberRef, {
                 email: user.email,
-                scope: activeScope,
-                role: DEFAULT_MEMBER_ROLE,
+                role: activeRole,
                 status: 'approved',
-                timestamp: nowIso,
-                source: 'login-bootstrap',
-                assignedDeptIds
+                joinedAt: new Date().toISOString()
             });
-            await update(ref(db), {
-                [`clubs/${activeClubId}/permissions/${user.uid}`]: initialPerm,
-                [`clubs/${activeClubId}/members/${user.uid}`]: {
-                    email: user.email,
-                    role: DEFAULT_MEMBER_ROLE,
-                    roles: initialPerm.roles,
-                    statuses: initialPerm.statuses,
-                    scope: activeScope,
-                    department: activeScope,
-                    area: activeScope,
-                    status: 'approved',
-                    joinedAt: nowIso
-                }
-            }).catch((err) => console.warn('[Login bootstrap skipped]', err.code || err.message));
-            activeRole = DEFAULT_MEMBER_ROLE;
         } else {
-            const entry = memberData || permData || {};
-            const scopeStatus = resolveStatusForScope(entry, membershipData, activeScope);
+            const memberData = memberSnap.val() || {};
+            const memberStatus = memberData.status || 'approved';
 
-            if (scopeStatus === 'pending') {
+            if (memberStatus === 'pending') {
                 await signOut(auth);
-                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}, Rolle: Leser) wartet noch auf Freigabe.`, 'error');
+                showMsg(`Dein Zugang für „${activeClubName || activeClubId}“ wartet noch auf die Freigabe durch einen Vereins-Admin.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
-            if (scopeStatus === 'rejected') {
+            if (memberStatus === 'rejected') {
                 await signOut(auth);
-                showMsg(`Deine Zugangsanfrage für „${activeClubName || activeClubId}“ (${getScopeLabel(activeScope)}) wurde abgelehnt.`, 'error');
+                showMsg(`Deine Zugangsanfrage für „${activeClubName || activeClubId}“ wurde abgelehnt.`, 'error');
                 loginBtn.disabled = false;
                 return;
             }
+
+            activeRole = memberData.role || activeRole;
         }
 
-        const mergedRoles = normalizeScopeRoleMap(
-            {
-                ...(permData?.roles || {}),
-                ...(memberData?.roles || {}),
-                ...(membershipData?.roles || {}),
-                [activeScope]: activeRole
-            },
-            activeScope,
-            activeRole,
-            assignedDeptIds
-        );
-
-        const mergedStatuses = normalizeScopeStatusMap(
-            {
-                ...(permData?.statuses || {}),
-                ...(memberData?.statuses || {}),
-                ...(membershipData?.statuses || {}),
-                [activeScope]: 'approved'
-            },
-            activeScope,
-            'approved',
-            assignedDeptIds
-        );
-
-        const cleanedDeptRoles = {};
-        if (memberData?.departmentRoles && typeof memberData.departmentRoles === 'object') {
-            Object.entries(memberData.departmentRoles).forEach(([deptId, roleVal]) => {
-                if (assignedDeptIds.has(deptId) && roleVal) {
-                    cleanedDeptRoles[deptId] = normalizeRole(roleVal, DEFAULT_MEMBER_ROLE);
-                }
-            });
-        }
-
-        const nextUserScope = isDepartmentValue(uData.scope) && !assignedDeptIds.has(extractDepartmentId(uData.scope))
-            ? activeScope
-            : (uData.scope || activeScope);
-
-        await safeUpdate(`users/${user.uid}`, {
+        await update(ref(db, `users/${user.uid}`), {
             email: user.email,
             clubId: activeClubId,
             clubName: activeClubName || activeClubId,
             role: activeRole,
-            scope: nextUserScope,
-            department: nextUserScope,
             [`memberships/${activeClubId}`]: {
                 clubId: activeClubId,
                 clubName: activeClubName || activeClubId,
                 role: activeRole,
-                roles: mergedRoles,
-                statuses: mergedStatuses,
-                departmentIds: Array.from(assignedDeptIds),
-                departmentRoles: cleanedDeptRoles,
-                scope: activeScope,
-                department: activeScope,
-                area: activeScope,
                 status: 'approved',
-                team: memberData?.team || membershipData.team || ''
+                team: memberSnap.val()?.team || uData.memberships?.[activeClubId]?.team || ''
             },
             bannedFromClub: null
-        }, 'Nutzerprofil aktualisieren');
+        });
 
-        sessionStorage.setItem(SCOPE_STORAGE_KEY, activeScope);
-        const targetUrl = new URL(TARGET_PAGE, window.location.href);
-        if (isDepartmentValue(activeScope)) {
-            targetUrl.searchParams.set('dept', extractDepartmentId(activeScope));
-            targetUrl.searchParams.set('bereich', 'sparte');
-        } else {
-            targetUrl.searchParams.set('bereich', activeScope);
-        }
-        window.location.href = targetUrl.toString();
+        window.location.href = 'kalender.html';
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1806,12 +1327,15 @@
             const cred = await signInWithEmailAndPassword(auth, email, password);
             await ensureUserMembershipAndRedirect(cred.user, false);
         } catch (err) {
-            showMsg('Login fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort falsch.' : err.message));
+            const detail = err.code ? `${err.code}: ${err.message}` : err.message;
+            showMsg('Login fehlgeschlagen: ' + detail);
+            reportErr('Login', err);
             isSubmitting = false;
             loginBtn.disabled = false;
         }
     });
 
+    registerForm.dataset.firebaseBound = '1';
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         isSubmitting = true;
@@ -1822,18 +1346,17 @@
             const email = document.getElementById('regEmail').value.trim();
             const password = document.getElementById('regPassword').value;
             const isNewClub = regClubMode.value === '__new__';
-            const selectedScope = isNewClub ? 'verwaltung' : normalizeScope(regScope.value, 'verwaltung');
-            const selectedDeptId = isDepartmentValue(selectedScope) ? extractDepartmentId(selectedScope) : '';
 
             let targetClubId = '';
             let targetClubName = '';
-            const assignedRole = DEFAULT_MEMBER_ROLE;
+            let assignedRole = 'reader';
 
             if (isNewClub) {
                 targetClubName = document.getElementById('regNewClubName').value.trim();
                 if (!targetClubName) throw new Error('Bitte einen Vereinsnamen eingeben.');
                 const baseSlug = slugifyClubId(targetClubName);
                 targetClubId = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+                assignedRole = 'admin';
             } else {
                 const typedName = regExistingClubSearch.value.trim().toLowerCase();
                 const exactMatch = clubsList.find(c => c.name.toLowerCase() === typedName);
@@ -1841,6 +1364,7 @@
                 if (!targetClubId) throw new Error('Bitte einen freigegebenen Verein aus den Vorschlägen auswählen.');
                 const found = clubsList.find(c => c.id === targetClubId);
                 targetClubName = found?.name || targetClubId;
+                assignedRole = 'reader';
             }
 
             let cred;
@@ -1860,22 +1384,11 @@
             const nowIso = new Date().toISOString();
 
             if (isNewClub) {
-                const ownerPerm = buildScopePermissionRecord({
-                    email,
-                    scope: selectedScope,
-                    role: 'admin',
-                    status: 'pending',
-                    timestamp: nowIso,
-                    source: 'club-create'
-                });
-
                 await set(ref(db, `clubs/${targetClubId}`), {
                     name: targetClubName,
                     status: 'pending',
                     ownerUid: uid,
                     ownerEmail: email,
-                    ownerScope: selectedScope,
-                    defaultScope: selectedScope,
                     createdAt: nowIso,
                     teams: ['1. Mannschaft']
                 });
@@ -1884,54 +1397,24 @@
                     status: 'pending',
                     ownerUid: uid,
                     ownerEmail: email,
-                    ownerScope: selectedScope,
-                    defaultScope: selectedScope,
                     createdAt: nowIso
                 });
-                await update(ref(db), {
-                    [`clubs/${targetClubId}/permissions/${uid}`]: ownerPerm,
-                    [`clubs/${targetClubId}/members/${uid}`]: {
-                        email,
-                        role: 'admin',
-                        roles: ownerPerm.roles,
-                        statuses: ownerPerm.statuses,
-                        scope: selectedScope,
-                        department: selectedScope,
-                        area: selectedScope,
-                        status: 'pending',
-                        joinedAt: nowIso
-                    }
+                await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
+                    email,
+                    role: 'admin',
+                    status: 'pending',
+                    joinedAt: nowIso
                 });
 
                 if (isExistingAccount) {
-                    const existingUserSnap = await get(ref(db, `users/${uid}`));
-                    const existingUser = existingUserSnap.val() || {};
-                    const prevMembership = existingUser.memberships?.[targetClubId] || {};
-                    const mergedRoles = normalizeScopeRoleMap(
-                        { ...(prevMembership.roles || {}), [selectedScope]: 'admin' },
-                        selectedScope,
-                        'admin'
-                    );
-                    const mergedStatuses = normalizeScopeStatusMap(
-                        { ...(prevMembership.statuses || {}), [selectedScope]: 'pending' },
-                        selectedScope,
-                        'pending'
-                    );
                     await update(ref(db, `users/${uid}`), {
                         email,
-                        scope: existingUser.scope || selectedScope,
-                        department: existingUser.department || selectedScope,
                         [`memberships/${targetClubId}`]: {
                             clubId: targetClubId,
                             clubName: targetClubName,
                             role: 'admin',
-                            roles: mergedRoles,
-                            statuses: mergedStatuses,
-                            scope: selectedScope,
-                            department: selectedScope,
-                            area: selectedScope,
                             status: 'pending',
-                            team: prevMembership.team || ''
+                            team: ''
                         }
                     });
                 } else {
@@ -1940,18 +1423,11 @@
                         clubId: targetClubId,
                         clubName: targetClubName,
                         role: 'admin',
-                        scope: selectedScope,
-                        department: selectedScope,
                         memberships: {
                             [targetClubId]: {
                                 clubId: targetClubId,
                                 clubName: targetClubName,
                                 role: 'admin',
-                                roles: ownerPerm.roles,
-                                statuses: ownerPerm.statuses,
-                                scope: selectedScope,
-                                department: selectedScope,
-                                area: selectedScope,
                                 status: 'pending',
                                 team: ''
                             }
@@ -1964,7 +1440,7 @@
                 isSubmitting = false;
                 registerBtn.disabled = false;
                 loginBtn.disabled = false;
-                showPendingClubInfoPage(targetClubName, selectedScope);
+                showPendingClubInfoPage(targetClubName);
                 return;
             }
 
@@ -1974,78 +1450,27 @@
                 throw new Error(`Dein Zugang für „${targetClubName}“ wurde gesperrt.`);
             }
 
-            const existingPermSnap = await get(ref(db, `clubs/${targetClubId}/permissions/${uid}`)).catch(() => null);
-            const existingPerm = existingPermSnap?.val() || null;
-
-            const pendingPerm = buildScopePermissionRecord({
+            await set(ref(db, `clubs/${targetClubId}/members/${uid}`), {
                 email,
-                scope: selectedScope,
                 role: assignedRole,
                 status: 'pending',
-                timestamp: nowIso,
-                source: 'member-register',
-                existingRecord: existingPerm
-            });
-
-            const joinRequestTarget = selectedDeptId || 'verwaltung';
-
-            await update(ref(db), {
-                [`clubs/${targetClubId}/joinRequests/${uid}`]: {
-                    uid,
-                    email,
-                    status: 'pending',
-                    role: assignedRole,
-                    scope: selectedScope,
-                    departmentId: joinRequestTarget,
-                    targetDepartmentId: joinRequestTarget,
-                    createdAt: nowIso
-                },
-                [`clubs/${targetClubId}/permissions/${uid}`]: pendingPerm,
-                [`clubs/${targetClubId}/members/${uid}`]: {
-                    email,
-                    role: pendingPerm.roles[selectedScope] || assignedRole,
-                    roles: pendingPerm.roles,
-                    statuses: pendingPerm.statuses,
-                    scope: selectedScope,
-                    department: selectedScope,
-                    area: selectedScope,
-                    status: 'pending',
-                    joinedAt: nowIso
-                }
+                joinedAt: nowIso
             });
 
             if (isExistingAccount) {
                 const existingUserSnap = await get(ref(db, `users/${uid}`));
                 const existingUser = existingUserSnap.val() || {};
-                const prevMembership = existingUser.memberships?.[targetClubId] || {};
-                const mergedRoles = normalizeScopeRoleMap(
-                    { ...(prevMembership.roles || {}), ...pendingPerm.roles },
-                    selectedScope,
-                    assignedRole
-                );
-                const mergedStatuses = normalizeScopeStatusMap(
-                    { ...(prevMembership.statuses || {}), ...pendingPerm.statuses },
-                    selectedScope,
-                    'pending'
-                );
                 await update(ref(db, `users/${uid}`), {
                     email,
                     clubId: existingUser.clubId || targetClubId,
                     clubName: existingUser.clubName || targetClubName,
                     role: existingUser.role || assignedRole,
-                    scope: existingUser.scope || selectedScope,
-                    department: existingUser.department || selectedScope,
                     [`memberships/${targetClubId}`]: {
                         clubId: targetClubId,
                         clubName: targetClubName,
-                        role: mergedRoles[selectedScope] || assignedRole,
-                        roles: mergedRoles,
-                        statuses: mergedStatuses,
-                        scope: selectedScope,
-                        department: selectedScope,
-                        area: selectedScope,
+                        role: assignedRole,
                         status: 'pending',
-                        team: prevMembership.team || ''
+                        team: ''
                     }
                 });
             } else {
@@ -2054,18 +1479,11 @@
                     clubId: targetClubId,
                     clubName: targetClubName,
                     role: assignedRole,
-                    scope: selectedScope,
-                    department: selectedScope,
                     memberships: {
                         [targetClubId]: {
                             clubId: targetClubId,
                             clubName: targetClubName,
                             role: assignedRole,
-                            roles: pendingPerm.roles,
-                            statuses: pendingPerm.statuses,
-                            scope: selectedScope,
-                            department: selectedScope,
-                            area: selectedScope,
                             status: 'pending',
                             team: ''
                         }
@@ -2078,9 +1496,11 @@
             isSubmitting = false;
             registerBtn.disabled = false;
             loginBtn.disabled = false;
-            showPendingMemberInfoPage(targetClubName, selectedScope);
+            showPendingMemberInfoPage(targetClubName);
         } catch (err) {
-            showMsg('Registrierung fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort für das bestehende Konto falsch.' : err.message));
+            const detail = err.code ? `${err.code}: ${err.message}` : err.message;
+            showMsg('Registrierung fehlgeschlagen: ' + detail);
+            reportErr('Registrierung', err);
             isSubmitting = false;
             registerBtn.disabled = false;
             loginBtn.disabled = false;
