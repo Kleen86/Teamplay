@@ -492,22 +492,21 @@
           <label for="adminPassword">Passwort</label>
           <input type="password" id="adminPassword" required minlength="6" placeholder="Mind. 6 Zeichen" />
         </div>
-        <button type="submit" class="primary-btn" id="adminModalSubmit">Laden…</button>
+        <button type="submit" class="primary-btn" id="adminModalSubmit">Prüfe…</button>
         <div class="status" id="adminModalStatus" role="status"></div>
       </form>
     </div>
   </div>
 
   <script>
-    // Firebase Realtime Database Basis-URL aus deinem Projekt (teamplay-cff92)
-    // Falls deine DB in europe-west1 liegt, auf https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app ändern.
-    const DB_URL = "https://teamplay-cff92-default-rtdb.firebaseio.com";
+    // Firebase Realtime Database Basis-URL (Region: europe-west1 / westeurope)
+    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
 
     const SESSION_KEY = "teamplay_boardadmin_session";
     const USER_SESSION_KEY = "teamplay_user_session";
 
     let authMode = "login"; // "login" | "register"
-    let adminModalMode = "login"; // "setup" | "login"
+    let adminModalMode = "login"; // "setup" | "login" | "error"
 
     // DOM Elemente
     const authCard = document.getElementById("authCard");
@@ -567,16 +566,6 @@
         body: JSON.stringify(payload)
       });
       if (!res.ok) throw new Error(`Firebase PUT fehlgeschlagen (${res.status})`);
-      return res.json();
-    }
-
-    async function dbPost(path, payload) {
-      const res = await fetch(`${DB_URL}${path}.json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error(`Firebase POST fehlgeschlagen (${res.status})`);
       return res.json();
     }
 
@@ -698,11 +687,11 @@
       setStatus(authStatus, "Bitte wende dich für das Zurücksetzen deines Passworts an deinen Vereins- oder Boardadmin.", "info");
     });
 
-    // Boardadmin Modal öffnen & prüfen, ob /boardAdmin bereits existiert
-    openAdminBtn.addEventListener("click", async () => {
+    async function checkBoardAdminState() {
       clearStatus(adminModalStatus);
-      adminModal.classList.add("open");
+      adminModalTitle.textContent = "Boardadmin";
       adminModalHint.textContent = "Prüfe in Firebase, ob bereits ein Boardadmin angelegt ist…";
+      adminModalSubmit.textContent = "Prüfe…";
       adminModalSubmit.disabled = true;
 
       try {
@@ -719,10 +708,19 @@
           adminModalSubmit.textContent = "Im Adminbereich anmelden";
         }
       } catch (err) {
-        setStatus(adminModalStatus, `Firebase-Prüfung fehlgeschlagen: ${err.message}`, "error");
+        adminModalMode = "error";
+        adminModalHint.textContent = "Firebase-Verbindung prüfen.";
+        adminModalSubmit.textContent = "Erneut versuchen";
+        setStatus(adminModalStatus, `Fehler: ${err.message}`, "error");
       } finally {
         adminModalSubmit.disabled = false;
       }
+    }
+
+    // Boardadmin Modal öffnen & prüfen, ob /boardAdmin bereits existiert
+    openAdminBtn.addEventListener("click", async () => {
+      adminModal.classList.add("open");
+      await checkBoardAdminState();
     });
 
     closeAdminModal.addEventListener("click", () => {
@@ -738,6 +736,11 @@
       e.preventDefault();
       clearStatus(adminModalStatus);
 
+      if (adminModalMode === "error") {
+        await checkBoardAdminState();
+        return;
+      }
+
       const email = document.getElementById("adminEmail").value.trim().toLowerCase();
       const password = document.getElementById("adminPassword").value;
 
@@ -750,10 +753,11 @@
         const pwHash = await sha256(password);
 
         if (adminModalMode === "setup") {
-          // Nochmals prüfen, um Race-Conditions zu minimieren
           const current = await dbGet("/boardAdmin");
           if (current && current.passwordHash) {
             adminModalMode = "login";
+            adminModalTitle.textContent = "Boardadmin Login";
+            adminModalSubmit.textContent = "Im Adminbereich anmelden";
             setStatus(adminModalStatus, "Inzwischen existiert bereits ein Boardadmin. Bitte anmelden.", "info");
             return;
           }
