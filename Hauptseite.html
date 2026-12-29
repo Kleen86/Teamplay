@@ -326,8 +326,10 @@
     <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
 </aside>
 
-<nav class="mgmt-tabs-bar" aria-label="Bereiche" id="mgmtTabsBarWrap">
-    <div class="mgmt-tabs-scroll" id="mgmtTabsBar"></div>
+<nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche" id="mgmtTabsBarWrap">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="mitglieder" data-mgmt-section="mitglieder" data-perm-key="mitglieder">Mitglieder</button>
+    </div>
 </nav>
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
@@ -338,6 +340,16 @@
                 <p class="admin-note" id="activeSectionNote">
                     Wähle links im Menü einen Unterpunkt aus. Nach dem Login kann der Vereinsname über <code>setClubDisplayName("Dein Verein")</code> gesetzt werden.
                 </p>
+            </div>
+        </section>
+
+        <section id="tabPanel_mitglieder" class="hidden">
+            <div class="panel-card">
+                <h2>Mitglieder</h2>
+                <p class="admin-note">
+                    Verwaltung der Vereinsmitglieder (Stammdaten, Rollen &amp; Sparten, Beitragszuordnung).
+                </p>
+                <div id="membersContentSlot"></div>
             </div>
         </section>
 
@@ -399,7 +411,15 @@
                 ]
             }
         ],
-        tabs: []
+        tabs: [
+            {
+                id: "mitglieder",
+                label: "Mitglieder",
+                section: "mitglieder",
+                permKey: "mitglieder",
+                header: { subtitle: "Mitglieder" }
+            }
+        ]
     };
 
     const EXTRA_ADMIN_ROWS = [
@@ -623,26 +643,43 @@
         const activeKey = activeBtn?.dataset.permKey;
         const permSec = document.getElementById("permissionsSection");
         const defSec = document.getElementById("defaultSection");
+        const membersSec = document.getElementById("tabPanel_mitglieder");
+        const tabsBarWrap = document.getElementById("mgmtTabsBarWrap");
 
         if (activeKey && !hasPermission(activeKey, "any")) {
             activeBtn.classList.remove("is-active");
             permSec.classList.add("hidden");
+            membersSec.classList.add("hidden");
             defSec.classList.remove("hidden");
+            tabsBarWrap?.classList.add("hidden");
             document.getElementById("activeSectionHeading").textContent = "Kein Zugriff";
             document.getElementById("activeSectionNote").innerHTML =
                 `<div class="perm-denied-banner">Die Rolle „${escapeHtml(permState.activeRole)}“ besitzt keine Berechtigung für diesen Bereich.</div>`;
         } else if (activeKey === "rollen_rechte") {
             defSec.classList.add("hidden");
+            membersSec.classList.add("hidden");
             permSec.classList.remove("hidden");
+            tabsBarWrap?.classList.add("hidden");
             renderPermissionsMatrix();
+        } else if (activeKey === "mitglieder") {
+            defSec.classList.add("hidden");
+            permSec.classList.add("hidden");
+            membersSec.classList.remove("hidden");
+            tabsBarWrap?.classList.remove("hidden");
+            const activeTab = document.querySelector('.mgmt-tab-btn[data-mgmt-section="mitglieder"]');
+            document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === activeTab));
         } else if (activeKey) {
             permSec.classList.add("hidden");
+            membersSec.classList.add("hidden");
             defSec.classList.remove("hidden");
+            tabsBarWrap?.classList.add("hidden");
             const section = activeBtn.dataset.section || "";
             const groupTitle = activeBtn.dataset.groupTitle || "";
             document.getElementById("activeSectionHeading").textContent = section;
             document.getElementById("activeSectionNote").textContent =
                 `Bereich „${section}“ (${groupTitle}) ausgewählt – Rechte: ${getAccessModeLabel(activeKey)}.`;
+        } else {
+            tabsBarWrap?.classList.add("hidden");
         }
     }
 
