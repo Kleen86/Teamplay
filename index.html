@@ -167,6 +167,48 @@
     </style>
 </head>
 <body>
+<div id="mobileErrorBanner" style="display:none;position:fixed;left:0.5rem;right:0.5rem;bottom:0.5rem;z-index:9999;background:#7f1d1d;color:#fff;border:2px solid #fca5a5;border-radius:12px;padding:0.75rem 0.85rem;font-size:0.8rem;line-height:1.4;box-shadow:0 10px 25px rgba(0,0,0,0.35);max-height:42vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;font-weight:800;">
+        <span>Fehleranzeige (Mobil)</span>
+        <button type="button" id="closeMobileErrorBanner" style="background:#fff;color:#7f1d1d;border:none;border-radius:6px;padding:0.15rem 0.5rem;font-weight:800;cursor:pointer;">OK</button>
+    </div>
+    <pre id="mobileErrorText" style="white-space:pre-wrap;word-break:break-word;margin:0;font-family:ui-monospace,monospace;"></pre>
+</div>
+<script>
+    (() => {
+        const banner = document.getElementById('mobileErrorBanner');
+        const textEl = document.getElementById('mobileErrorText');
+        const closeBtn = document.getElementById('closeMobileErrorBanner');
+        const showErr = (label, err) => {
+            if (!banner || !textEl) return;
+            const msg = typeof err === 'string'
+                ? err
+                : (err?.code ? `${err.code}: ` : '') + (err?.message || String(err || 'Unbekannter Fehler'));
+            textEl.textContent = (textEl.textContent ? textEl.textContent + '\n---\n' : '') + `[${label}] ${msg}`;
+            banner.style.display = 'block';
+        };
+        window.__teamplayShowError = showErr;
+        closeBtn?.addEventListener('click', () => { textEl.textContent = ''; banner.style.display = 'none'; });
+        window.addEventListener('error', (e) => showErr('JS/Modul', e.error || e.message || e.filename));
+        window.addEventListener('unhandledrejection', (e) => showErr('Promise', e.reason));
+
+        const bindFallback = (formId, msgId, label) => {
+            const form = document.getElementById(formId);
+            if (!form) return;
+            form.addEventListener('submit', (e) => {
+                if (form.dataset.firebaseBound === '1') return;
+                e.preventDefault();
+                const box = document.getElementById(msgId);
+                const text = `${label}: Firebase-Modul ist nicht aktiv (Import/Netzwerk/Blocker prüfen).`;
+                if (box) { box.textContent = text; box.className = 'msg error'; }
+                showErr(label, text);
+            });
+        };
+        bindFallback('registerForm', 'msgBox', 'Registrieren');
+        bindFallback('platformAdminLoginForm', 'platformAdminLoginMsg', 'Admin-Login');
+    })();
+</script>
+
 <button type="button" class="platform-admin-btn" id="openPlatformAdminBtn">Admin</button>
 
 <div class="auth-card">
@@ -521,6 +563,9 @@
     let unsubscribeClubs = null;
     let deptSeq = 0;
 
+    function reportErr(label, err) {
+        if (typeof window.__teamplayShowError === 'function') window.__teamplayShowError(label, err);
+    }
     function showMsg(text, type = 'error') { msgBox.textContent = text; msgBox.className = `msg ${type}`; }
     function showResetMsg(text, type = 'error') { resetMsgBox.textContent = text; resetMsgBox.className = `msg ${type}`; }
     function showAdminLoginMsg(text, type = 'error') { platformAdminLoginMsg.textContent = text; platformAdminLoginMsg.className = `msg ${type}`; }
@@ -547,7 +592,10 @@
         prevTxt.style.display = visible ? 'none' : 'inline';
     }
 
-    onValue(ref(db, 'platformConfig/logo'), (snap) => applyPlatformLogo(snap.val() || ''), () => applyPlatformLogo(''));
+    onValue(ref(db, 'platformConfig/logo'), (snap) => applyPlatformLogo(snap.val() || ''), (err) => {
+        applyPlatformLogo('');
+        reportErr('platformConfig/logo', err);
+    });
 
     platformLogoFileInput.addEventListener('change', (e) => {
         const file = e.target.files?.[0];
@@ -567,6 +615,7 @@
                     showDashboardMsg('Teamplay-Logo gespeichert.', 'success');
                 } catch (err) {
                     showDashboardMsg('Fehler beim Speichern: ' + err.message, 'error');
+                    reportErr('Logo-Upload', err);
                 }
             };
             img.src = reader.result;
@@ -581,6 +630,7 @@
             showDashboardMsg('Teamplay-Logo entfernt.', 'success');
         } catch (err) {
             showDashboardMsg('Fehler beim Entfernen: ' + err.message, 'error');
+            reportErr('Logo-Entfernen', err);
         }
     });
 
@@ -708,7 +758,11 @@
         unsubscribeClubs = onValue(ref(db, 'clubs'), (snap) => {
             clubsRaw = snap.val() || {};
             rebuildClubs();
-        }, () => { clubsRaw = {}; rebuildClubs(); });
+        }, (err) => {
+            clubsRaw = {};
+            rebuildClubs();
+            reportErr('clubs-Listener', err);
+        });
     }
 
     function cleanupClubsListener() {
@@ -720,7 +774,11 @@
     onValue(ref(db, 'clubDirectory'), (snap) => {
         directoryRaw = snap.val() || {};
         rebuildClubs();
-    }, () => { directoryRaw = {}; rebuildClubs(); });
+    }, (err) => {
+        directoryRaw = {};
+        rebuildClubs();
+        reportErr('clubDirectory-Listener', err);
+    });
 
     regClubMode.addEventListener('change', async () => {
         const isNew = regClubMode.value === '__new__';
@@ -741,14 +799,15 @@
             await sendPasswordResetEmail(auth, email);
             showResetMsg('E-Mail zum Zurücksetzen wurde gesendet. Bitte prüfe auch deinen Spam-Ordner.', 'success');
         } catch (err) {
-            showResetMsg('Fehler beim Senden: ' + err.message, 'error');
+            showResetMsg('Fehler beim Senden: ' + (err.code ? `${err.code}: ` : '') + err.message, 'error');
+            reportErr('Passwort-Reset', err);
         } finally { sendResetBtn.disabled = false; }
     });
 
     async function hasAnyBoardAdmin() {
         const [boardSnap, legacySnap] = await Promise.all([
-            get(ref(db, 'boardAdmins')).catch(() => null),
-            get(ref(db, 'platformAdmins')).catch(() => null)
+            get(ref(db, 'boardAdmins')).catch((err) => { reportErr('boardAdmins-Check', err); return null; }),
+            get(ref(db, 'platformAdmins')).catch((err) => { reportErr('platformAdmins-Check', err); return null; })
         ]);
         const hasBoard = boardSnap?.exists() && Object.values(boardSnap.val() || {}).some(v => v === true);
         const hasLegacy = legacySnap?.exists() && Object.values(legacySnap.val() || {}).some(v => v === true);
@@ -787,9 +846,13 @@
         try {
             await sendPasswordResetEmail(auth, email);
             showAdminLoginMsg('Reset-Link wurde gesendet.', 'success');
-        } catch (err) { showAdminLoginMsg('Fehler: ' + err.message, 'error'); }
+        } catch (err) {
+            showAdminLoginMsg('Fehler: ' + (err.code ? `${err.code}: ` : '') + err.message, 'error');
+            reportErr('Admin-Reset', err);
+        }
     });
 
+    platformAdminLoginForm.dataset.firebaseBound = '1';
     platformAdminLoginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         isSubmitting = true;
@@ -833,12 +896,14 @@
             sessionStorage.setItem(BOARD_ADMIN_FLAG, '1');
             isBoardAdminSession = true;
             startClubsListener();
-            const clubsSnap = await get(ref(db, 'clubs')).catch(() => null);
+            const clubsSnap = await get(ref(db, 'clubs')).catch((err) => { reportErr('clubs-Read', err); return null; });
             if (clubsSnap?.exists()) { clubsRaw = clubsSnap.val() || {}; rebuildClubs(); }
             platformAdminLoginModal.classList.remove('open');
             openBoardAdminDashboard();
         } catch (err) {
-            showAdminLoginMsg('Boardadmin-Login fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort falsch.' : err.message), 'error');
+            const detail = err.code ? `${err.code}: ${err.message}` : err.message;
+            showAdminLoginMsg('Boardadmin-Login fehlgeschlagen: ' + detail, 'error');
+            reportErr('Admin-Login', err);
         } finally {
             isSubmitting = false;
             submitBtn.disabled = false;
@@ -882,7 +947,10 @@
         try {
             await update(ref(db), updates);
             showDashboardMsg(`Status für „${club.name}“ auf „${status}“ gesetzt.`, 'success');
-        } catch (err) { showDashboardMsg('Fehler: ' + err.message, 'error'); }
+        } catch (err) {
+            showDashboardMsg('Fehler: ' + (err.code ? `${err.code}: ` : '') + err.message, 'error');
+            reportErr('Status-Update', err);
+        }
     }
 
     async function deleteRejectedClub(club) {
@@ -890,7 +958,10 @@
         try {
             await update(ref(db), { [`clubs/${club.id}`]: null, [`clubDirectory/${club.id}`]: null });
             showDashboardMsg(`Verein „${club.name}“ gelöscht.`, 'success');
-        } catch (err) { showDashboardMsg('Fehler: ' + err.message, 'error'); }
+        } catch (err) {
+            showDashboardMsg('Fehler: ' + (err.code ? `${err.code}: ` : '') + err.message, 'error');
+            reportErr('Verein-Löschen', err);
+        }
     }
 
     function renderBoardAdminDashboard() {
@@ -989,12 +1060,15 @@
             const cred = await signInWithEmailAndPassword(auth, email, password);
             await completeLoginRedirect(cred.user, match.id, match.name);
         } catch (err) {
-            showMsg('Login fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort falsch.' : err.message));
+            const detail = err.code ? `${err.code}: ${err.message}` : err.message;
+            showMsg('Login fehlgeschlagen: ' + detail);
+            reportErr('Login', err);
             isSubmitting = false;
             loginBtn.disabled = false;
         }
     });
 
+    registerForm.dataset.firebaseBound = '1';
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         isSubmitting = true;
@@ -1054,7 +1128,9 @@
             authMainView.style.display = 'none';
             memberPendingInfoView.classList.add('active');
         } catch (err) {
-            showMsg('Registrierung fehlgeschlagen: ' + (err.code === 'auth/invalid-credential' ? 'E-Mail oder Passwort falsch.' : err.message));
+            const detail = err.code ? `${err.code}: ${err.message}` : err.message;
+            showMsg('Registrierung fehlgeschlagen: ' + detail);
+            reportErr('Registrierung', err);
         } finally {
             isSubmitting = false;
             registerBtn.disabled = false;
