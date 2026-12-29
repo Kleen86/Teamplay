@@ -280,7 +280,7 @@
             <div class="form-group">
                 <label for="loginClub">Verein</label>
                 <div class="club-search-wrap" id="loginClubSearchWrap">
-                    <input type="text" id="loginClub" placeholder="Vereinsname eingeben …" required autocomplete="off">
+                    <input type="text" id="loginClub" placeholder="Mind. 2 Buchstaben eingeben …" required autocomplete="off">
                     <input type="hidden" id="loginClubId">
                     <div id="loginClubSearchResults" class="club-search-results" role="listbox"></div>
                 </div>
@@ -303,23 +303,23 @@
             <div class="form-group" id="existingClubGroup">
                 <label for="regExistingClubSearch">Vorhandener Verein</label>
                 <div class="club-search-wrap" id="clubSearchWrap">
-                    <input type="text" id="regExistingClubSearch" placeholder="Vereinsname eingeben …" autocomplete="off">
+                    <input type="text" id="regExistingClubSearch" placeholder="Mind. 2 Buchstaben eingeben …" autocomplete="off">
                     <input type="hidden" id="regExistingClub">
                     <div id="clubSearchResults" class="club-search-results" role="listbox"></div>
                 </div>
-                <span class="hint">Du startest nach Freigabe im gewählten Teilbereich mit der Rolle Leser.</span>
+                <span class="hint">Du startest nach Freigabe im gewählten Teilbereich mit der Rolle Mitglied.</span>
             </div>
             <div class="form-group" id="newClubGroup" style="display:none;">
                 <label for="regNewClubName">Name des neuen Vereins</label>
                 <input type="text" id="regNewClubName" placeholder="z. B. TSV Musterstadt">
-                <span class="hint">Neue Vereine werden erst nach Freigabe durch den System-Admin aktiviert. Mit bestehendem Konto wird der Verein Ihrem Account zugeordnet.</span>
+                <span class="hint">Neue Vereine werden erst nach Freigabe durch den Boardadmin aktiviert.</span>
             </div>
             <div class="form-group">
-                <label for="regScope">Bereich / Sparte</label>
-                <select id="regScope" required>
-                    <option value="verwaltung">Verwaltung (Verein / Vorstand)</option>
+                <label for="regScope">Bereich / Sparte <span style="font-weight:500; color:var(--text-muted);">(optional)</span></label>
+                <select id="regScope">
+                    <option value="">– Optional: kein Bereich ausgewählt –</option>
                 </select>
-                <span class="hint" id="regScopeHint">Wähle zuerst einen Verein, um alle angelegten Sparten zu laden. Deine Anfrage landet auf der passenden Freigabeliste.</span>
+                <span class="hint" id="regScopeHint">Lädt die angelegten Sparten aus <code>clubs/departments</code>. Dieses Feld kann frei bleiben.</span>
             </div>
             <div class="form-group">
                 <label for="regEmail">E-Mail-Adresse</label>
@@ -343,10 +343,10 @@
         </h2>
         <div class="info-box">
             <p>
-                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> (<span id="pendingClubScopeDisplay">Verwaltung</span>) wurde erfolgreich angelegt und wartet nun auf die Prüfung.
+                Der Verein <span class="info-club-name" id="pendingClubNameDisplay"></span> (<span id="pendingClubScopeDisplay">Gesamtverein</span>) wurde erfolgreich angelegt und wartet nun auf die Prüfung.
             </p>
             <p>
-                Der Admin muss den Zugang zu einem neuen Verein erst freigeben, bevor er genutzt werden kann. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
+                Der Boardadmin muss den Zugang zu einem neuen Verein erst freigeben, bevor er genutzt werden kann. Bitte versuche den Login später noch einmal über <strong>Anmelden</strong>.
             </p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromInfoBtn">Zurück zu Anmelden</button>
@@ -360,10 +360,10 @@
         </h2>
         <div class="info-box">
             <p>
-                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Sparte</span>, Rolle: <strong>Leser</strong>) wurde eingereicht und wartet auf Freigabe.
+                Deine Registrierung für den Verein <span class="info-club-name" id="pendingMemberClubNameDisplay"></span> (<span id="pendingMemberScopeDisplay">Allgemein</span>) wurde eingereicht und wartet auf Freigabe.
             </p>
             <p>
-                Die Freigabe erfolgt im gewählten Bereich bzw. in der gewählten Sparte. Rollen in anderen Bereichen werden unabhängig davon vergeben.
+                Nach der Freigabe durch den Verein kannst du dich mit deiner E-Mail-Adresse, deinem Passwort und dem Verein anmelden.
             </p>
         </div>
         <button type="button" class="btn-submit" id="backToLoginFromMemberInfoBtn">Zurück zu Anmelden</button>
@@ -378,7 +378,7 @@
             <button type="button" class="close-btn" id="closeResetModalBtn" aria-label="Schließen">&times;</button>
         </div>
         <p class="subtitle" style="margin-bottom: 1rem;">
-            Gib deine E-Mail-Adresse ein. Wir senden dir einen Link zum Ändern deines Passworts.
+            Gib deine E-Mail-Adresse ein. Wir senden dir über Firebase einen Link zum Ändern deines Passworts.
         </p>
         <form id="resetPasswordForm">
             <div class="form-group">
@@ -396,23 +396,23 @@
     </div>
 </div>
 
-<!-- Zusatzfenster: Admin-Login -->
+<!-- Zusatzfenster: Boardadmin-Login -->
 <div class="modal-overlay" id="platformAdminLoginModal" role="dialog" aria-modal="true" aria-labelledby="platformAdminLoginTitle">
     <div class="modal-card">
         <div class="modal-header">
-            <h2 id="platformAdminLoginTitle">System-Admin Login</h2>
+            <h2 id="platformAdminLoginTitle">Boardadmin Login</h2>
             <button type="button" class="close-btn" id="closePlatformAdminLoginBtn" aria-label="Schließen">&times;</button>
         </div>
-        <p class="subtitle" style="margin-bottom: 1rem;">
-            Übergeordneter Zugang zur Freigabe, Sperrung, Ablehnung und Verwaltung aller Vereine.
+        <p class="subtitle" id="boardAdminLoginHint" style="margin-bottom: 1rem;">
+            Separater Zugang für den Boardadmin zur Freigabe, Sperrung, Ablehnung und Verwaltung aller Vereine. Bei der ersten Anmeldung wird der Boardadmin angelegt.
         </p>
         <form id="platformAdminLoginForm">
             <div class="form-group">
-                <label for="platformAdminEmail">Admin E-Mail-Adresse</label>
+                <label for="platformAdminEmail">Boardadmin E-Mail-Adresse</label>
                 <input type="email" id="platformAdminEmail" required autocomplete="email">
             </div>
             <div class="form-group">
-                <label for="platformAdminPassword">Passwort</label>
+                <label for="platformAdminPassword">Passwort (bei Erstanlage min. 6 Zeichen)</label>
                 <input type="password" id="platformAdminPassword" required autocomplete="current-password">
             </div>
             <div class="form-extra-actions">
@@ -429,7 +429,7 @@
     </div>
 </div>
 
-<!-- Zusatzfenster: Admin-Dashboard -->
+<!-- Zusatzfenster: Boardadmin-Dashboard -->
 <div class="modal-overlay" id="platformDashboardModal" role="dialog" aria-modal="true" aria-labelledby="platformDashboardTitle">
     <div class="modal-card wide">
         <div class="modal-header">
@@ -437,8 +437,8 @@
             <button type="button" class="close-btn" id="closePlatformDashboardBtn" aria-label="Schließen">&times;</button>
         </div>
         <div class="dash-topbar">
-            <span id="platformAdminSessionInfo">Angemeldet als Admin</span>
-            <button type="button" class="btn-secondary" id="platformAdminLogoutBtn">Admin abmelden</button>
+            <span id="platformAdminSessionInfo">Angemeldet als Boardadmin</span>
+            <button type="button" class="btn-secondary" id="platformAdminLogoutBtn">Boardadmin abmelden</button>
         </div>
         <div id="platformDashboardMsg" class="msg" style="margin-top: 0; margin-bottom: 0.75rem;"></div>
 
@@ -501,87 +501,841 @@
     </div>
 </div>
 
-<script>
-    // Reine UI-Grundfunktionen ohne Datenbank-/Login-Anbindung
-    const authMainView = document.getElementById('authMainView');
-    const clubPendingInfoView = document.getElementById('clubPendingInfoView');
-    const memberPendingInfoView = document.getElementById('memberPendingInfoView');
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+        getAuth,
+        signInWithEmailAndPassword,
+        createUserWithEmailAndPassword,
+        sendPasswordResetEmail,
+        onAuthStateChanged,
+        signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+        getDatabase,
+        ref,
+        get,
+        set,
+        remove,
+        update,
+        onValue
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    const tabLogin = document.getElementById('tabLogin');
-    const tabRegister = document.getElementById('tabRegister');
-    const loginForm = document.getElementById('loginForm');
-    const registerForm = document.getElementById('registerForm');
-    const msgBox = document.getElementById('msgBox');
+    const firebaseConfig = {
+        apiKey: "AIzaSyCjf_UbiZC5Yn1H3RPsOQXGvvL-cF3C52o",
+        authDomain: "etb---tt-vereinskalender-2ba3f.firebaseapp.com",
+        databaseURL: "https://etb---tt-vereinskalender-2ba3f-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "etb---tt-vereinskalender-2ba3f",
+        storageBucket: "etb---tt-vereinskalender-2ba3f.firebasestorage.app",
+        messagingSenderId: "661167104896",
+        appId: "1:661167104896:web:2811bc38be441467115765"
+    };
 
-    const regClubMode = document.getElementById('regClubMode');
-    const existingClubGroup = document.getElementById('existingClubGroup');
-    const newClubGroup = document.getElementById('newClubGroup');
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
 
-    const resetModal = document.getElementById('resetModal');
-    const platformAdminLoginModal = document.getElementById('platformAdminLoginModal');
-    const platformDashboardModal = document.getElementById('platformDashboardModal');
+    const TARGET_PAGE = "sparte.html";
+    const BOARD_ADMIN_FLAG = "teamplayBoardAdminSession";
+    const ACTIVE_CLUB_KEY = "teamplayActiveClubId";
+    const ACTIVE_CLUB_NAME_KEY = "teamplayActiveClubName";
+    const ACTIVE_SCOPE_KEY = "teamplayActiveScope";
 
-    // Tabs: Anmelden / Registrieren
-    function showLoginTab() {
-        clubPendingInfoView.classList.remove('active');
-        memberPendingInfoView.classList.remove('active');
-        authMainView.style.display = 'block';
-        tabLogin.classList.add('active');
-        tabRegister.classList.remove('active');
-        loginForm.style.display = 'block';
-        registerForm.style.display = 'none';
-        msgBox.className = 'msg';
+    // DOM-Elemente
+    const authMainView = document.getElementById("authMainView");
+    const clubPendingInfoView = document.getElementById("clubPendingInfoView");
+    const memberPendingInfoView = document.getElementById("memberPendingInfoView");
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const loginForm = document.getElementById("loginForm");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginClubInput = document.getElementById("loginClub");
+    const loginClubIdInput = document.getElementById("loginClubId");
+    const loginClubSearchWrap = document.getElementById("loginClubSearchWrap");
+    const loginClubSearchResults = document.getElementById("loginClubSearchResults");
+
+    const registerForm = document.getElementById("registerForm");
+    const registerBtn = document.getElementById("registerBtn");
+    const regClubMode = document.getElementById("regClubMode");
+    const existingClubGroup = document.getElementById("existingClubGroup");
+    const newClubGroup = document.getElementById("newClubGroup");
+    const regExistingClubSearch = document.getElementById("regExistingClubSearch");
+    const regExistingClub = document.getElementById("regExistingClub");
+    const clubSearchWrap = document.getElementById("clubSearchWrap");
+    const clubSearchResults = document.getElementById("clubSearchResults");
+    const regScope = document.getElementById("regScope");
+    const regScopeHint = document.getElementById("regScopeHint");
+    const msgBox = document.getElementById("msgBox");
+
+    const resetModal = document.getElementById("resetModal");
+    const resetPasswordForm = document.getElementById("resetPasswordForm");
+    const resetEmailInput = document.getElementById("resetEmail");
+    const resetMsgBox = document.getElementById("resetMsgBox");
+    const sendResetBtn = document.getElementById("sendResetBtn");
+
+    const openPlatformAdminBtn = document.getElementById("openPlatformAdminBtn");
+    const platformAdminLoginModal = document.getElementById("platformAdminLoginModal");
+    const platformAdminLoginForm = document.getElementById("platformAdminLoginForm");
+    const platformAdminLoginMsg = document.getElementById("platformAdminLoginMsg");
+    const platformAdminLoginSubmit = document.getElementById("platformAdminLoginSubmit");
+    const boardAdminLoginHint = document.getElementById("boardAdminLoginHint");
+
+    const platformDashboardModal = document.getElementById("platformDashboardModal");
+    const platformDashboardMsg = document.getElementById("platformDashboardMsg");
+    const platformLogoFileInput = document.getElementById("platformLogoFileInput");
+    const removePlatformLogoBtn = document.getElementById("removePlatformLogoBtn");
+
+    // Laufzeitdaten
+    let clubsRaw = {};
+    let clubsList = [];
+    let allClubsForAdmin = [];
+    let isBoardAdminSession = false;
+    let isSubmitting = false;
+    let boardAdminInitialized = null;
+    let deptLoadSeq = 0;
+
+    function showMsg(box, text, type = "error") {
+        box.textContent = text;
+        box.className = `msg ${type}`;
     }
 
-    tabLogin.addEventListener('click', showLoginTab);
-    tabRegister.addEventListener('click', () => {
-        clubPendingInfoView.classList.remove('active');
-        memberPendingInfoView.classList.remove('active');
-        authMainView.style.display = 'block';
-        tabRegister.classList.add('active');
-        tabLogin.classList.remove('active');
-        registerForm.style.display = 'block';
-        loginForm.style.display = 'none';
-        msgBox.className = 'msg';
+    function clearMsg(box) {
+        box.textContent = "";
+        box.className = "msg";
+    }
+
+    function slugifyClubId(name) {
+        const base = String(name || "")
+            .toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 32);
+        return base || "verein";
+    }
+
+    function showLoginTab() {
+        clubPendingInfoView.classList.remove("active");
+        memberPendingInfoView.classList.remove("active");
+        authMainView.style.display = "block";
+        tabLogin.classList.add("active");
+        tabRegister.classList.remove("active");
+        loginForm.style.display = "block";
+        registerForm.style.display = "none";
+        clearMsg(msgBox);
+    }
+
+    tabLogin.addEventListener("click", showLoginTab);
+    tabRegister.addEventListener("click", () => {
+        clubPendingInfoView.classList.remove("active");
+        memberPendingInfoView.classList.remove("active");
+        authMainView.style.display = "block";
+        tabRegister.classList.add("active");
+        tabLogin.classList.remove("active");
+        registerForm.style.display = "block";
+        loginForm.style.display = "none";
+        clearMsg(msgBox);
     });
 
-    document.getElementById('backToLoginFromInfoBtn').addEventListener('click', showLoginTab);
-    document.getElementById('backToLoginFromMemberInfoBtn').addEventListener('click', showLoginTab);
+    document.getElementById("backToLoginFromInfoBtn").addEventListener("click", showLoginTab);
+    document.getElementById("backToLoginFromMemberInfoBtn").addEventListener("click", showLoginTab);
 
-    // Registrierung: Bestehender Verein vs. Neuer Verein
-    regClubMode.addEventListener('change', () => {
-        const isNew = regClubMode.value === '__new__';
-        existingClubGroup.style.display = isNew ? 'none' : 'flex';
-        newClubGroup.style.display = isNew ? 'flex' : 'none';
-        document.getElementById('regNewClubName').required = isNew;
-    });
-
-    // Modals öffnen / schließen
-    document.getElementById('openResetModalBtn').addEventListener('click', () => resetModal.classList.add('open'));
-    document.getElementById('closeResetModalBtn').addEventListener('click', () => resetModal.classList.remove('open'));
-    document.getElementById('cancelResetBtn').addEventListener('click', () => resetModal.classList.remove('open'));
-
-    document.getElementById('openPlatformAdminBtn').addEventListener('click', () => {
-        platformAdminLoginModal.classList.add('open');
-    });
-    document.getElementById('closePlatformAdminLoginBtn').addEventListener('click', () => {
-        platformAdminLoginModal.classList.remove('open');
-    });
-    document.getElementById('cancelPlatformAdminLoginBtn').addEventListener('click', () => {
-        platformAdminLoginModal.classList.remove('open');
-    });
-    document.getElementById('closePlatformDashboardBtn').addEventListener('click', () => {
-        platformDashboardModal.classList.remove('open');
-    });
-    document.getElementById('platformAdminLogoutBtn').addEventListener('click', () => {
-        platformDashboardModal.classList.remove('open');
+    regClubMode.addEventListener("change", async () => {
+        const isNew = regClubMode.value === "__new__";
+        existingClubGroup.style.display = isNew ? "none" : "flex";
+        newClubGroup.style.display = isNew ? "flex" : "none";
+        document.getElementById("regNewClubName").required = isNew;
+        clubSearchResults.classList.remove("open");
+        if (isNew) {
+            populateScopeOptions([]);
+            regScopeHint.textContent = "Bei einer Vereins-Neuanlage kann dieses Feld frei bleiben.";
+        } else {
+            await loadDepartmentsForClub(regExistingClub.value);
+        }
     });
 
-    // Formulare vorerst ohne Backend-Logik abfangen
-    [loginForm, registerForm, document.getElementById('resetPasswordForm'), document.getElementById('platformAdminLoginForm')]
-        .forEach(form => {
-            form.addEventListener('submit', (e) => e.preventDefault());
+    // ==================== PLATTFORM-LOGO ====================
+    function applyPlatformLogo(dataUrl) {
+        const authImg = document.getElementById("authLogoImg");
+        const authTxt = document.getElementById("authCrestText");
+        const prevImg = document.getElementById("platformLogoPreviewImg");
+        const prevTxt = document.getElementById("platformLogoPreviewFallback");
+        if (dataUrl) {
+            authImg.src = dataUrl;
+            authImg.classList.add("visible");
+            authTxt.style.display = "none";
+            prevImg.src = dataUrl;
+            prevImg.classList.add("visible");
+            prevTxt.style.display = "none";
+        } else {
+            authImg.removeAttribute("src");
+            authImg.classList.remove("visible");
+            authTxt.style.display = "inline";
+            prevImg.removeAttribute("src");
+            prevImg.classList.remove("visible");
+            prevTxt.style.display = "inline";
+        }
+    }
+
+    onValue(ref(db, "platformConfig/logo"), (snap) => {
+        applyPlatformLogo(snap.val() || "");
+    }, () => applyPlatformLogo(""));
+
+    onValue(ref(db, "platformConfig/boardAdminInitialized"), (snap) => {
+        boardAdminInitialized = snap.val() === true;
+        updateBoardAdminHint();
+    }, () => {
+        boardAdminInitialized = false;
+        updateBoardAdminHint();
+    });
+
+    function updateBoardAdminHint() {
+        if (boardAdminInitialized === false) {
+            boardAdminLoginHint.textContent =
+                "Noch kein Boardadmin angelegt. Mit dieser ersten Anmeldung wird dein Boardadmin-Konto erstellt und freigeschaltet.";
+            platformAdminLoginSubmit.textContent = "Boardadmin anlegen";
+        } else {
+            boardAdminLoginHint.textContent =
+                "Separater Zugang für den Boardadmin zur Freigabe, Sperrung, Ablehnung und Verwaltung aller Vereine.";
+            platformAdminLoginSubmit.textContent = "Dashboard öffnen";
+        }
+    }
+
+    // ==================== VEREINE AUS FIREBASE (clubs) LADEN ====================
+    function rebuildClubsFromSnapshot(val) {
+        clubsRaw = val && typeof val === "object" ? val : {};
+        const list = Object.entries(clubsRaw).map(([id, data]) => {
+            const c = data && typeof data === "object" ? data : {};
+            return {
+                id,
+                name: String(c.name || id),
+                status: String(c.status || "approved"),
+                ownerEmail: String(c.ownerEmail || ""),
+                ownerUid: String(c.ownerUid || ""),
+                departments: c.departments || null
+            };
         });
+        list.sort((a, b) => a.name.localeCompare(b.name, "de"));
+        allClubsForAdmin = list;
+        clubsList = list.filter(c => c.status === "approved");
+
+        if (isBoardAdminSession && platformDashboardModal.classList.contains("open")) {
+            renderPlatformDashboard();
+        }
+    }
+
+    onValue(ref(db, "clubs"), (snap) => {
+        rebuildClubsFromSnapshot(snap.val());
+    }, () => {
+        // Fallback auf clubDirectory falls clubs vor Login eingeschränkt ist
+        onValue(ref(db, "clubDirectory"), (dirSnap) => {
+            rebuildClubsFromSnapshot(dirSnap.val());
+        });
+    });
+
+    // Generische Suchfunktion ab 2 Buchstaben
+    function bindClubSearch({ inputEl, hiddenEl, resultsEl, wrapEl, onSelect }) {
+        function render(query) {
+            const q = String(query || "").trim().toLowerCase();
+            resultsEl.innerHTML = "";
+            if (q.length < 2) {
+                resultsEl.classList.remove("open");
+                return;
+            }
+            const matches = clubsList.filter(c => c.name.toLowerCase().includes(q));
+            if (!matches.length) {
+                resultsEl.innerHTML = '<div class="club-search-empty">Kein passender Verein gefunden</div>';
+            } else {
+                matches.forEach(club => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "club-search-item";
+                    btn.setAttribute("role", "option");
+                    btn.textContent = club.name;
+                    btn.addEventListener("click", () => {
+                        inputEl.value = club.name;
+                        hiddenEl.value = club.id;
+                        resultsEl.classList.remove("open");
+                        if (typeof onSelect === "function") onSelect(club);
+                    });
+                    resultsEl.appendChild(btn);
+                });
+            }
+            resultsEl.classList.add("open");
+        }
+
+        inputEl.addEventListener("input", () => {
+            const typed = inputEl.value.trim().toLowerCase();
+            const exact = clubsList.find(c => c.name.toLowerCase() === typed);
+            hiddenEl.value = exact ? exact.id : "";
+            render(inputEl.value);
+            if (typeof onSelect === "function") onSelect(exact || null);
+        });
+
+        inputEl.addEventListener("focus", () => {
+            if (inputEl.value.trim().length >= 2 && !hiddenEl.value) {
+                render(inputEl.value);
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!wrapEl.contains(e.target)) resultsEl.classList.remove("open");
+        });
+    }
+
+    bindClubSearch({
+        inputEl: loginClubInput,
+        hiddenEl: loginClubIdInput,
+        resultsEl: loginClubSearchResults,
+        wrapEl: loginClubSearchWrap
+    });
+
+    bindClubSearch({
+        inputEl: regExistingClubSearch,
+        hiddenEl: regExistingClub,
+        resultsEl: clubSearchResults,
+        wrapEl: clubSearchWrap,
+        onSelect: async (club) => {
+            await loadDepartmentsForClub(club ? club.id : "");
+        }
+    });
+
+    // ==================== SPARTEN AUS clubs/{clubId}/departments LADEN ====================
+    function normalizeDepartments(rawMap) {
+        if (!rawMap || typeof rawMap !== "object") return [];
+        return Object.entries(rawMap)
+            .filter(([id, val]) => id && val && typeof val === "object")
+            .map(([id, val]) => ({
+                id: String(val.id || id),
+                name: String(val.name || id),
+                icon: String(val.icon || "")
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name, "de"));
+    }
+
+    function populateScopeOptions(departments) {
+        regScope.innerHTML = "";
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "– Optional: kein Bereich ausgewählt –";
+        regScope.appendChild(emptyOpt);
+
+        departments.forEach(dept => {
+            const opt = document.createElement("option");
+            opt.value = dept.id;
+            opt.textContent = `${dept.icon ? dept.icon + " " : ""}${dept.name}`;
+            regScope.appendChild(opt);
+        });
+    }
+
+    async function loadDepartmentsForClub(clubId) {
+        const seq = ++deptLoadSeq;
+        if (!clubId) {
+            populateScopeOptions([]);
+            regScopeHint.textContent = "Optional: Wähle zuerst einen Verein, um dessen Sparten aus clubs/departments zu laden.";
+            return;
+        }
+        // Erst lokalen Cache nutzen
+        const cached = normalizeDepartments(clubsRaw?.[clubId]?.departments);
+        populateScopeOptions(cached);
+        regScopeHint.textContent = cached.length
+            ? `${cached.length} Sparte(n) gefunden. Dieses Feld kann auch frei bleiben.`
+            : "Keine Sparten für diesen Verein angelegt. Dieses Feld kann frei bleiben.";
+
+        try {
+            const snap = await get(ref(db, `clubs/${clubId}/departments`));
+            if (seq !== deptLoadSeq) return;
+            const live = normalizeDepartments(snap.val());
+            populateScopeOptions(live);
+            regScopeHint.textContent = live.length
+                ? `${live.length} Sparte(n) aus Firebase geladen. Dieses Feld kann auch frei bleiben.`
+                : "Keine Sparten für diesen Verein angelegt. Dieses Feld kann frei bleiben.";
+        } catch {
+            // Cache bleibt bestehen
+        }
+    }
+
+    // ==================== PASSWORT ZURÜCKSETZEN (FIREBASE) ====================
+    document.getElementById("openResetModalBtn").addEventListener("click", () => {
+        clearMsg(resetMsgBox);
+        const val = document.getElementById("loginEmail").value.trim();
+        if (val) resetEmailInput.value = val;
+        resetModal.classList.add("open");
+        resetEmailInput.focus();
+    });
+    document.getElementById("closeResetModalBtn").addEventListener("click", () => resetModal.classList.remove("open"));
+    document.getElementById("cancelResetBtn").addEventListener("click", () => resetModal.classList.remove("open"));
+
+    resetPasswordForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = resetEmailInput.value.trim();
+        if (!email) return;
+        sendResetBtn.disabled = true;
+        clearMsg(resetMsgBox);
+        try {
+            await sendPasswordResetEmail(auth, email);
+            showMsg(resetMsgBox, "E-Mail zum Zurücksetzen des Passworts wurde über Firebase gesendet. Bitte prüfe auch deinen Spam-Ordner.", "success");
+        } catch (err) {
+            showMsg(resetMsgBox, "Fehler beim Senden: " + err.message, "error");
+        } finally {
+            sendResetBtn.disabled = false;
+        }
+    });
+
+    // ==================== SEPARATER BOARDADMIN-BEREICH ====================
+    openPlatformAdminBtn.addEventListener("click", async () => {
+        clearMsg(platformAdminLoginMsg);
+        const initSnap = await get(ref(db, "platformConfig/boardAdminInitialized")).catch(() => null);
+        boardAdminInitialized = initSnap?.val() === true;
+        updateBoardAdminHint();
+
+        if (auth.currentUser) {
+            const adminSnap = await get(ref(db, `boardAdmins/${auth.currentUser.uid}`)).catch(() => null);
+            if (adminSnap?.exists() && adminSnap.val() === true) {
+                isBoardAdminSession = true;
+                sessionStorage.setItem(BOARD_ADMIN_FLAG, "1");
+                openDashboardModal();
+                return;
+            }
+        }
+        platformAdminLoginModal.classList.add("open");
+        document.getElementById("platformAdminEmail").focus();
+    });
+
+    document.getElementById("closePlatformAdminLoginBtn").addEventListener("click", () => platformAdminLoginModal.classList.remove("open"));
+    document.getElementById("cancelPlatformAdminLoginBtn").addEventListener("click", () => platformAdminLoginModal.classList.remove("open"));
+
+    document.getElementById("platformAdminResetBtn").addEventListener("click", async () => {
+        const email = document.getElementById("platformAdminEmail").value.trim();
+        if (!email) {
+            showMsg(platformAdminLoginMsg, "Bitte zuerst die Boardadmin-E-Mail-Adresse eingeben.", "error");
+            return;
+        }
+        try {
+            await sendPasswordResetEmail(auth, email);
+            showMsg(platformAdminLoginMsg, "Reset-Link an die Boardadmin-E-Mail-Adresse gesendet.", "success");
+        } catch (err) {
+            showMsg(platformAdminLoginMsg, "Fehler: " + err.message, "error");
+        }
+    });
+
+    platformAdminLoginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        isSubmitting = true;
+        platformAdminLoginSubmit.disabled = true;
+        clearMsg(platformAdminLoginMsg);
+
+        const email = document.getElementById("platformAdminEmail").value.trim();
+        const password = document.getElementById("platformAdminPassword").value;
+
+        try {
+            // Prüfen, ob bereits ein Boardadmin existiert
+            const initSnap = await get(ref(db, "platformConfig/boardAdminInitialized")).catch(() => null);
+            const alreadyInitialized = initSnap?.val() === true;
+
+            if (!alreadyInitialized) {
+                // Erstanmeldung: Boardadmin anlegen (falls Konto noch nicht existiert)
+                if (password.length < 6) {
+                    throw new Error("Das Passwort muss mindestens 6 Zeichen lang sein.");
+                }
+                let cred;
+                try {
+                    cred = await createUserWithEmailAndPassword(auth, email, password);
+                } catch (createErr) {
+                    if (createErr.code === "auth/email-already-in-use") {
+                        cred = await signInWithEmailAndPassword(auth, email, password);
+                    } else {
+                        throw createErr;
+                    }
+                }
+                const uid = cred.user.uid;
+                await update(ref(db), {
+                    [`boardAdmins/${uid}`]: true,
+                    [`platformAdmins/${uid}`]: true,
+                    "platformConfig/boardAdminInitialized": true,
+                    "platformConfig/boardAdminEmail": email,
+                    "platformConfig/boardAdminUid": uid
+                });
+                boardAdminInitialized = true;
+                updateBoardAdminHint();
+                isBoardAdminSession = true;
+                sessionStorage.setItem(BOARD_ADMIN_FLAG, "1");
+                platformAdminLoginModal.classList.remove("open");
+                openDashboardModal();
+                showMsg(platformDashboardMsg, "Boardadmin wurde erfolgreich angelegt und angemeldet.", "success");
+                return;
+            }
+
+            // Normale Boardadmin-Anmeldung
+            const cred = await signInWithEmailAndPassword(auth, email, password);
+            const uid = cred.user.uid;
+            const [boardSnap, legacySnap] = await Promise.all([
+                get(ref(db, `boardAdmins/${uid}`)).catch(() => null),
+                get(ref(db, `platformAdmins/${uid}`)).catch(() => null)
+            ]);
+            const isAdmin = (boardSnap?.exists() && boardSnap.val() === true) || (legacySnap?.exists() && legacySnap.val() === true);
+            if (!isAdmin) {
+                await signOut(auth);
+                showMsg(platformAdminLoginMsg, "Dieses Konto ist nicht als Boardadmin berechtigt.", "error");
+                return;
+            }
+            isBoardAdminSession = true;
+            sessionStorage.setItem(BOARD_ADMIN_FLAG, "1");
+            platformAdminLoginModal.classList.remove("open");
+            openDashboardModal();
+        } catch (err) {
+            showMsg(platformAdminLoginMsg, "Boardadmin-Login fehlgeschlagen: " + err.message, "error");
+        } finally {
+            isSubmitting = false;
+            platformAdminLoginSubmit.disabled = false;
+        }
+    });
+
+    function openDashboardModal() {
+        document.getElementById("platformAdminSessionInfo").textContent =
+            `Angemeldet als Boardadmin: ${auth.currentUser?.email || ""}`;
+        clearMsg(platformDashboardMsg);
+        renderPlatformDashboard();
+        platformDashboardModal.classList.add("open");
+    }
+
+    document.getElementById("closePlatformDashboardBtn").addEventListener("click", () => {
+        platformDashboardModal.classList.remove("open");
+    });
+
+    document.getElementById("platformAdminLogoutBtn").addEventListener("click", async () => {
+        sessionStorage.removeItem(BOARD_ADMIN_FLAG);
+        isBoardAdminSession = false;
+        platformDashboardModal.classList.remove("open");
+        await signOut(auth);
+        showLoginTab();
+        showMsg(msgBox, "Boardadmin abgemeldet.", "success");
+    });
+
+    // Logo hochladen / entfernen
+    platformLogoFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = async () => {
+                const size = 256;
+                const canvas = document.createElement("canvas");
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext("2d");
+                const scale = Math.min(size / img.width, size / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+                const dataUrl = canvas.toDataURL("image/png", 0.9);
+                try {
+                    await set(ref(db, "platformConfig/logo"), dataUrl);
+                    showMsg(platformDashboardMsg, "Teamplay-Logo gespeichert.", "success");
+                } catch (err) {
+                    showMsg(platformDashboardMsg, "Logo-Fehler: " + err.message, "error");
+                }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+    });
+
+    removePlatformLogoBtn.addEventListener("click", async () => {
+        try {
+            await remove(ref(db, "platformConfig/logo"));
+            showMsg(platformDashboardMsg, "Teamplay-Logo entfernt.", "success");
+        } catch (err) {
+            showMsg(platformDashboardMsg, "Fehler: " + err.message, "error");
+        }
+    });
+
+    // Dashboard-Aktionen für Vereine
+    function getStatusMeta(status) {
+        if (status === "approved") return { cls: "status-approved", label: "Freigegeben" };
+        if (status === "suspended") return { cls: "status-suspended", label: "Gesperrt" };
+        if (status === "rejected") return { cls: "status-rejected", label: "Abgelehnt" };
+        return { cls: "status-pending", label: "Ausstehend" };
+    }
+
+    async function setClubStatus(club, status) {
+        const updates = {
+            [`clubs/${club.id}/status`]: status,
+            [`clubDirectory/${club.id}/status`]: status
+        };
+        if (status === "approved" && club.ownerUid) {
+            updates[`clubs/${club.id}/members/${club.ownerUid}/status`] = "approved";
+            updates[`clubs/${club.id}/members/${club.ownerUid}/role`] = "Admin";
+        }
+        try {
+            await update(ref(db), updates);
+            showMsg(platformDashboardMsg, `Status für „${club.name}“ auf „${getStatusMeta(status).label}“ gesetzt.`, "success");
+        } catch (err) {
+            showMsg(platformDashboardMsg, "Status konnte nicht geändert werden: " + err.message, "error");
+        }
+    }
+
+    async function deleteClub(club) {
+        if (!confirm(`Verein „${club.name}“ wirklich endgültig löschen?`)) return;
+        try {
+            await update(ref(db), {
+                [`clubs/${club.id}`]: null,
+                [`clubDirectory/${club.id}`]: null
+            });
+            showMsg(platformDashboardMsg, `Verein „${club.name}“ gelöscht.`, "success");
+        } catch (err) {
+            showMsg(platformDashboardMsg, "Löschen fehlgeschlagen: " + err.message, "error");
+        }
+    }
+
+    function renderPlatformDashboard() {
+        const pendingBody = document.getElementById("pendingClubsBody");
+        const allBody = document.getElementById("allClubsBody");
+        pendingBody.innerHTML = "";
+        allBody.innerHTML = "";
+
+        const pending = allClubsForAdmin.filter(c => c.status === "pending");
+        if (!pending.length) {
+            pendingBody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">Keine offenen Anfragen vorhanden.</td></tr>';
+        } else {
+            pending.forEach(club => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><strong>${club.name}</strong></td>
+                    <td>${club.ownerEmail || club.ownerUid || "–"}</td>
+                    <td><span class="status-pill status-pending">Ausstehend</span></td>
+                    <td><div class="dash-actions"></div></td>
+                `;
+                const actions = tr.querySelector(".dash-actions");
+                const bOk = document.createElement("button");
+                bOk.type = "button"; bOk.className = "btn-approve"; bOk.textContent = "Freigeben";
+                bOk.onclick = () => setClubStatus(club, "approved");
+                const bRej = document.createElement("button");
+                bRej.type = "button"; bRej.className = "btn-reject"; bRej.textContent = "Ablehnen";
+                bRej.onclick = () => setClubStatus(club, "rejected");
+                actions.append(bOk, bRej);
+                pendingBody.appendChild(tr);
+            });
+        }
+
+        if (!allClubsForAdmin.length) {
+            allBody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">Keine Vereine vorhanden.</td></tr>';
+        } else {
+            allClubsForAdmin.forEach(club => {
+                const meta = getStatusMeta(club.status);
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><strong>${club.name}</strong></td>
+                    <td><code>${club.id}</code></td>
+                    <td><span class="status-pill ${meta.cls}">${meta.label}</span></td>
+                    <td><div class="dash-actions"></div></td>
+                `;
+                const actions = tr.querySelector(".dash-actions");
+                if (club.status !== "approved") {
+                    const bOk = document.createElement("button");
+                    bOk.type = "button"; bOk.className = "btn-approve";
+                    bOk.textContent = club.status === "suspended" ? "Entsperren" : "Freigeben";
+                    bOk.onclick = () => setClubStatus(club, "approved");
+                    actions.appendChild(bOk);
+                }
+                if (club.status === "approved") {
+                    const bSusp = document.createElement("button");
+                    bSusp.type = "button"; bSusp.className = "btn-suspend"; bSusp.textContent = "Sperren";
+                    bSusp.onclick = () => setClubStatus(club, "suspended");
+                    actions.appendChild(bSusp);
+                }
+                if (club.status === "rejected") {
+                    const bDel = document.createElement("button");
+                    bDel.type = "button"; bDel.className = "btn-delete"; bDel.textContent = "Löschen";
+                    bDel.onclick = () => deleteClub(club);
+                    actions.appendChild(bDel);
+                }
+                allBody.appendChild(tr);
+            });
+        }
+    }
+
+    // ==================== LOGIN ====================
+    loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        isSubmitting = true;
+        loginBtn.disabled = true;
+        clearMsg(msgBox);
+
+        try {
+            const email = document.getElementById("loginEmail").value.trim();
+            const password = document.getElementById("loginPassword").value;
+            const typedClub = loginClubInput.value.trim().toLowerCase();
+            const exact = clubsList.find(c => c.name.toLowerCase() === typedClub);
+            const clubId = loginClubIdInput.value || exact?.id || "";
+            const clubName = exact?.name || loginClubInput.value.trim();
+
+            if (!clubId) {
+                throw new Error("Bitte einen Verein aus der Suchauswahl auswählen.");
+            }
+
+            const cred = await signInWithEmailAndPassword(auth, email, password);
+            const uid = cred.user.uid;
+
+            const clubSnap = await get(ref(db, `clubs/${clubId}/status`)).catch(() => null);
+            const status = clubSnap?.val() || clubsRaw?.[clubId]?.status || "approved";
+            if (status !== "approved") {
+                await signOut(auth);
+                throw new Error(`Der Verein „${clubName}“ ist aktuell nicht freigegeben (${getStatusMeta(status).label}).`);
+            }
+
+            const memberSnap = await get(ref(db, `clubs/${clubId}/members/${uid}`)).catch(() => null);
+            if (memberSnap?.exists() && memberSnap.val()?.status === "pending") {
+                await signOut(auth);
+                throw new Error(`Deine Mitgliedschaft bei „${clubName}“ wartet noch auf Freigabe.`);
+            }
+
+            sessionStorage.setItem(ACTIVE_CLUB_KEY, clubId);
+            sessionStorage.setItem(ACTIVE_CLUB_NAME_KEY, clubName);
+            sessionStorage.removeItem(BOARD_ADMIN_FLAG);
+
+            const targetUrl = new URL(TARGET_PAGE, window.location.href);
+            targetUrl.searchParams.set("club", clubId);
+            window.location.href = targetUrl.toString();
+        } catch (err) {
+            showMsg(msgBox, "Login fehlgeschlagen: " + (err.code === "auth/invalid-credential" ? "E-Mail oder Passwort falsch." : err.message), "error");
+        } finally {
+            isSubmitting = false;
+            loginBtn.disabled = false;
+        }
+    });
+
+    // ==================== REGISTRIERUNG ====================
+    registerForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        isSubmitting = true;
+        registerBtn.disabled = true;
+        clearMsg(msgBox);
+
+        try {
+            const email = document.getElementById("regEmail").value.trim();
+            const password = document.getElementById("regPassword").value;
+            const isNewClub = regClubMode.value === "__new__";
+            const selectedDeptId = regScope.value || "";
+            const selectedDeptLabel = selectedDeptId
+                ? (regScope.options[regScope.selectedIndex]?.textContent || selectedDeptId)
+                : "Allgemein";
+            const nowIso = new Date().toISOString();
+
+            let clubId = "";
+            let clubName = "";
+
+            if (isNewClub) {
+                clubName = document.getElementById("regNewClubName").value.trim();
+                if (!clubName) throw new Error("Bitte einen Vereinsnamen eingeben.");
+                clubId = `${slugifyClubId(clubName)}-${Math.random().toString(36).slice(2, 6)}`;
+            } else {
+                const typed = regExistingClubSearch.value.trim().toLowerCase();
+                const exact = clubsList.find(c => c.name.toLowerCase() === typed);
+                clubId = regExistingClub.value || exact?.id || "";
+                if (!clubId) throw new Error("Bitte einen vorhandenen Verein aus den Suchergebnissen auswählen.");
+                clubName = exact?.name || clubsList.find(c => c.id === clubId)?.name || clubId;
+            }
+
+            let cred;
+            try {
+                cred = await createUserWithEmailAndPassword(auth, email, password);
+            } catch (authErr) {
+                if (authErr.code === "auth/email-already-in-use") {
+                    cred = await signInWithEmailAndPassword(auth, email, password);
+                } else {
+                    throw authErr;
+                }
+            }
+            const uid = cred.user.uid;
+
+            if (isNewClub) {
+                await set(ref(db, `clubs/${clubId}`), {
+                    name: clubName,
+                    status: "pending",
+                    ownerUid: uid,
+                    ownerEmail: email,
+                    createdAt: nowIso
+                });
+                await set(ref(db, `clubDirectory/${clubId}`), {
+                    name: clubName,
+                    status: "pending",
+                    ownerUid: uid,
+                    ownerEmail: email,
+                    createdAt: nowIso
+                });
+                await set(ref(db, `clubs/${clubId}/members/${uid}`), {
+                    email,
+                    role: "Admin",
+                    status: "pending",
+                    departmentId: selectedDeptId || null,
+                    joinedAt: nowIso
+                });
+                await signOut(auth);
+                document.getElementById("pendingClubNameDisplay").textContent = clubName;
+                document.getElementById("pendingClubScopeDisplay").textContent = selectedDeptLabel;
+                authMainView.style.display = "none";
+                memberPendingInfoView.classList.remove("active");
+                clubPendingInfoView.classList.add("active");
+                return;
+            }
+
+            await update(ref(db), {
+                [`clubs/${clubId}/joinRequests/${uid}`]: {
+                    uid,
+                    email,
+                    status: "pending",
+                    role: "Mitglied",
+                    departmentId: selectedDeptId || null,
+                    createdAt: nowIso
+                },
+                [`clubs/${clubId}/members/${uid}`]: {
+                    email,
+                    role: "Mitglied",
+                    status: "pending",
+                    departmentId: selectedDeptId || null,
+                    joinedAt: nowIso
+                },
+                [`users/${uid}/email`]: email,
+                [`users/${uid}/memberships/${clubId}`]: {
+                    clubId,
+                    clubName,
+                    role: "Mitglied",
+                    status: "pending",
+                    departmentId: selectedDeptId || null
+                }
+            });
+
+            if (selectedDeptId) {
+                sessionStorage.setItem(ACTIVE_SCOPE_KEY, selectedDeptId);
+            }
+
+            await signOut(auth);
+            document.getElementById("pendingMemberClubNameDisplay").textContent = clubName;
+            document.getElementById("pendingMemberScopeDisplay").textContent = selectedDeptLabel;
+            authMainView.style.display = "none";
+            clubPendingInfoView.classList.remove("active");
+            memberPendingInfoView.classList.add("active");
+        } catch (err) {
+            showMsg(msgBox, "Registrierung fehlgeschlagen: " + err.message, "error");
+        } finally {
+            isSubmitting = false;
+            registerBtn.disabled = false;
+        }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user || isSubmitting) return;
+        if (sessionStorage.getItem(BOARD_ADMIN_FLAG) === "1") {
+            const adminSnap = await get(ref(db, `boardAdmins/${user.uid}`)).catch(() => null);
+            if (adminSnap?.exists() && adminSnap.val() === true) {
+                isBoardAdminSession = true;
+                openDashboardModal();
+            }
+        }
+    });
 </script>
 </body>
 </html>
