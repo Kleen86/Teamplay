@@ -448,33 +448,48 @@
 
     let currentSubtitleText = "Neuer Bereich";
     let isUpdatingSubtitle = false;
+    let subtitleGuardInterval = null;
 
-    function setHeaderTabSubtitle(label) {
-        const clean = (label || "").trim();
-        currentSubtitleText = clean;
+    function writeHeaderSubtitleNow(clean) {
         const subEl = document.getElementById("headerSubtitle");
         if (!subEl) return;
+        if (subEl.textContent === clean) return;
         isUpdatingSubtitle = true;
         subEl.textContent = clean;
         queueMicrotask(() => { isUpdatingSubtitle = false; });
     }
 
-    // Schützt #headerSubtitle vor fremden MutationObservern aus eingebetteten Seiten
+    function setHeaderTabSubtitle(label) {
+        currentSubtitleText = (label || "").trim();
+        writeHeaderSubtitleNow(currentSubtitleText);
+    }
+
+    // Harter Schutz: Observer + Nachlauf-Check gegen asynchrone Überschreibungen aus eingebetteten Seiten
     (function protectHeaderSubtitle() {
         const subEl = document.getElementById("headerSubtitle");
-        if (!subEl || typeof MutationObserver === "undefined") return;
-        new MutationObserver(() => {
+        if (!subEl) return;
+
+        if (typeof MutationObserver !== "undefined") {
+            new MutationObserver(() => {
+                if (isUpdatingSubtitle) return;
+                if (subEl.textContent !== currentSubtitleText) {
+                    writeHeaderSubtitleNow(currentSubtitleText);
+                }
+            }).observe(subEl, {
+                childList: true,
+                characterData: true,
+                subtree: true
+            });
+        }
+
+        if (subtitleGuardInterval) clearInterval(subtitleGuardInterval);
+        subtitleGuardInterval = setInterval(() => {
             if (isUpdatingSubtitle) return;
-            if (subEl.textContent !== currentSubtitleText) {
-                isUpdatingSubtitle = true;
-                subEl.textContent = currentSubtitleText;
-                queueMicrotask(() => { isUpdatingSubtitle = false; });
+            const el = document.getElementById("headerSubtitle");
+            if (el && el.textContent !== currentSubtitleText) {
+                writeHeaderSubtitleNow(currentSubtitleText);
             }
-        }).observe(subEl, {
-            childList: true,
-            characterData: true,
-            subtree: true
-        });
+        }, 150);
     })();
 
     function slugKey(label) {
@@ -748,11 +763,11 @@
         setHeaderTabSubtitle(activeTabObj?.label || "");
 
         bar.querySelectorAll("[data-embed-tab]").forEach(btn => {
-            btn.addEventListener("click", () => {
+            btn.addEventListener("click", async () => {
                 const targetId = btn.dataset.embedTab;
                 const tabLabel = btn.textContent.trim();
                 bar.querySelectorAll("[data-embed-tab]").forEach(b => b.classList.toggle("active", b === btn));
-                onSelectTab(targetId, tabLabel);
+                await onSelectTab(targetId, tabLabel);
                 setHeaderTabSubtitle(tabLabel);
             });
         });
@@ -773,7 +788,7 @@
         activateStyleForKey(key, state.stylesText || "");
         slot.innerHTML = state.html || "";
 
-        const applyActivePanel = (targetId, explicitLabel = "") => {
+        const applyActivePanel = async (targetId, explicitLabel = "") => {
             state.activeId = targetId;
             slot.querySelectorAll(".embed-subpanel").forEach(panel => {
                 panel.classList.toggle("hidden", panel.dataset.embedPanel !== targetId);
@@ -785,8 +800,9 @@
 
             const hook = window.__embeddedPageHooks?.[key];
             if (hook && typeof hook.activateTab === "function") {
-                hook.activateTab(targetId);
+                await hook.activateTab(targetId);
             }
+            if (subtitle) setHeaderTabSubtitle(subtitle);
         };
 
         if (state.scriptsText && state.scriptsText.trim()) {
