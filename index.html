@@ -246,6 +246,7 @@
       border-radius: 12px;
       font-size: 0.94rem;
       display: none;
+      word-break: break-word;
     }
 
     .status.show {
@@ -554,24 +555,27 @@
     }
 
     async function dbGet(path) {
-      const res = await fetch(`${DB_URL}${path}.json`);
-      if (!res.ok) throw new Error(`Firebase GET fehlgeschlagen (${res.status})`);
+      const url = `${DB_URL}${path}.json`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
       return res.json();
     }
 
     async function dbPut(path, payload) {
-      const res = await fetch(`${DB_URL}${path}.json`, {
+      const url = `${DB_URL}${path}.json`;
+      const res = await fetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error(`Firebase PUT fehlgeschlagen (${res.status})`);
+      if (!res.ok) throw new Error(`PUT ${url} -> ${res.status}`);
       return res.json();
     }
 
     async function dbDelete(path) {
-      const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`Firebase DELETE fehlgeschlagen (${res.status})`);
+      const url = `${DB_URL}${path}.json`;
+      const res = await fetch(url, { method: "DELETE" });
+      if (!res.ok) throw new Error(`DELETE ${url} -> ${res.status}`);
     }
 
     function slugify(str) {
