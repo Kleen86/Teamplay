@@ -55,7 +55,7 @@
     <div class="header-left">
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
-            <h1 id="headerTitle">Kassenbuch</h1>
+            <h1 id="headerTitle">Verein</h1>
             <div class="header-subtitle-row">
                 <div class="header-subtitle" id="headerSubtitle">Kassenbuch</div>
             </div>
@@ -280,6 +280,13 @@
         return isoDate;
     }
 
+    function syncHeaderTabLabel() {
+        const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
+        const tabLabel = (activeTabBtn?.textContent || "Kassenbuch").trim();
+        document.getElementById("headerTitle").textContent = "Verein";
+        document.getElementById("headerSubtitle").textContent = tabLabel;
+    }
+
     /* --- Sidebar --- */
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -293,6 +300,7 @@
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
     document.getElementById("sidebarKassenbuchBtn")?.addEventListener("click", () => {
+        syncHeaderTabLabel();
         renderCashbook();
         toggleSidebar(false);
     });
@@ -613,6 +621,7 @@
     }
 
     /* --- Initialisierung --- */
+    syncHeaderTabLabel();
     renderCashbook();
 </script>
 </body>
