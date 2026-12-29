@@ -408,6 +408,7 @@
     };
 
     window.__embeddedPageHooks = window.__embeddedPageHooks || {};
+    window.__hauptseiteEmbedMode = true;
 
     const cfg = {
         activeRole: "Admin",
@@ -445,10 +446,36 @@
         { key: "mitglieder_sperren", label: "Mitglieder sperren", futureHint: "wird später eingerichtet" }
     ];
 
+    let currentSubtitleText = "Neuer Bereich";
+    let isUpdatingSubtitle = false;
+
     function setHeaderTabSubtitle(label) {
+        const clean = (label || "").trim();
+        currentSubtitleText = clean;
         const subEl = document.getElementById("headerSubtitle");
-        if (subEl) subEl.textContent = (label || "").trim();
+        if (!subEl) return;
+        isUpdatingSubtitle = true;
+        subEl.textContent = clean;
+        queueMicrotask(() => { isUpdatingSubtitle = false; });
     }
+
+    // Schützt #headerSubtitle vor fremden MutationObservern aus eingebetteten Seiten
+    (function protectHeaderSubtitle() {
+        const subEl = document.getElementById("headerSubtitle");
+        if (!subEl || typeof MutationObserver === "undefined") return;
+        new MutationObserver(() => {
+            if (isUpdatingSubtitle) return;
+            if (subEl.textContent !== currentSubtitleText) {
+                isUpdatingSubtitle = true;
+                subEl.textContent = currentSubtitleText;
+                queueMicrotask(() => { isUpdatingSubtitle = false; });
+            }
+        }).observe(subEl, {
+            childList: true,
+            characterData: true,
+            subtree: true
+        });
+    })();
 
     function slugKey(label) {
         return String(label || "")
@@ -690,7 +717,7 @@
 
     function getEmbedState(key) {
         if (!embedCache[key]) {
-            embedCache[key] = { loaded: false, loading: false, tabs: [], activeId: null, html: "" };
+            embedCache[key] = { loaded: false, loading: false, tabs: [], activeId: null, html: "", stylesText: "", scriptsText: "" };
         }
         return embedCache[key];
     }
@@ -746,11 +773,16 @@
         activateStyleForKey(key, state.stylesText || "");
         slot.innerHTML = state.html || "";
 
-        const applyActivePanel = (targetId) => {
+        const applyActivePanel = (targetId, explicitLabel = "") => {
             state.activeId = targetId;
             slot.querySelectorAll(".embed-subpanel").forEach(panel => {
                 panel.classList.toggle("hidden", panel.dataset.embedPanel !== targetId);
             });
+
+            const tabObj = state.tabs.find(t => t.id === targetId);
+            const subtitle = explicitLabel || tabObj?.label || SUBMENU_PAGES[key]?.title || "";
+            if (subtitle) setHeaderTabSubtitle(subtitle);
+
             const hook = window.__embeddedPageHooks?.[key];
             if (hook && typeof hook.activateTab === "function") {
                 hook.activateTab(targetId);
@@ -798,6 +830,8 @@
         const pageCfg = SUBMENU_PAGES[permKey];
         const slot = document.getElementById("embeddedPageSlot");
         if (!slot) return;
+
+        activeEmbeddedKey = null;
 
         if (!pageCfg) {
             activateStyleForKey(permKey, "");
@@ -923,6 +957,7 @@
         };
 
         if (activeKey && !hasPermission(activeKey, "any")) {
+            activeEmbeddedKey = null;
             activeBtn.classList.remove("is-active");
             hideAllSections();
             defSec.classList.remove("hidden");
@@ -932,6 +967,8 @@
             document.getElementById("activeSectionNote").innerHTML =
                 `<div class="perm-denied-banner">Die Rolle „${escapeHtml(permState.activeRole)}“ besitzt keine Berechtigung für diesen Bereich.</div>`;
         } else if (activeKey === "rollen_rechte") {
+            activeEmbeddedKey = null;
+            activateStyleForKey("rollen_rechte", "");
             hideAllSections();
             permSec.classList.remove("hidden");
             tabsBarWrap?.classList.add("hidden");
@@ -943,6 +980,7 @@
             const section = activeBtn.dataset.section || "";
             loadSubmenuPage(activeKey, section);
         } else {
+            activeEmbeddedKey = null;
             tabsBarWrap?.classList.add("hidden");
         }
     }
