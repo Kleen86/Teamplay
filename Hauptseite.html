@@ -654,7 +654,7 @@
                 document.querySelectorAll("#membersContentSlot .members-subpanel").forEach(panel => {
                     panel.classList.toggle("hidden", panel.dataset.membersPanel !== targetId);
                 });
-                document.getElementById("headerSubtitle").textContent = `Mitglieder – ${btn.textContent.trim()}`;
+                document.getElementById("headerSubtitle").textContent = btn.textContent.trim();
             });
         });
     }
@@ -920,14 +920,6 @@
         document.getElementById("headerTitle").textContent = cleanName;
         document.title = `${cleanName} – Neuer Bereich`;
         if (cfg.clubNav[0]) cfg.clubNav[0].label = cleanName;
-    }
-
-    function applyHeader(entry, fallbackSub) {
-        const h = entry?.header || {};
-        if (h.title) document.getElementById("headerTitle").textContent = h.title;
-        document.getElementById("headerSubtitle").textContent = h.subtitle || fallbackSub || "";
-        if (h.badge) document.getElementById("roleBadge").textContent = h.badge;
-        if (h.logoText) document.getElementById("headerLogoFallback").textContent = h.logoText;
     }
 
     syncMatrixWithMenu();
