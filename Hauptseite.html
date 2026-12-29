@@ -440,6 +440,11 @@
         { key: "mitglieder_sperren", label: "Mitglieder sperren", futureHint: "wird später eingerichtet" }
     ];
 
+    function setHeaderTabSubtitle(label) {
+        const subEl = document.getElementById("headerSubtitle");
+        if (subEl) subEl.textContent = (label || "").trim();
+    }
+
     function slugKey(label) {
         return String(label || "")
             .toLowerCase()
@@ -639,7 +644,7 @@
     };
 
     function renderEmbedTabsBar(config) {
-        const { permKey, titlePrefix, tabs, activeId, onSelectTab } = config;
+        const { permKey, tabs, activeId, onSelectTab } = config;
         const bar = document.getElementById("mgmtTabsBar");
         const wrap = document.getElementById("mgmtTabsBarWrap");
         if (!bar || !wrap) return;
@@ -660,18 +665,22 @@
 
         wrap.classList.remove("hidden");
 
+        const activeTabObj = tabs.find(t => t.id === currentActive) || tabs[0];
+        setHeaderTabSubtitle(activeTabObj?.label || "");
+
         bar.querySelectorAll("[data-embed-tab]").forEach(btn => {
             btn.addEventListener("click", () => {
                 const targetId = btn.dataset.embedTab;
+                const tabLabel = btn.textContent.trim();
                 bar.querySelectorAll("[data-embed-tab]").forEach(b => b.classList.toggle("active", b === btn));
-                onSelectTab(targetId, btn.textContent.trim());
-                document.getElementById("headerSubtitle").textContent = `${titlePrefix} – ${btn.textContent.trim()}`;
+                onSelectTab(targetId, tabLabel);
+                setHeaderTabSubtitle(tabLabel);
             });
         });
     }
 
     async function loadEmbeddedPage(options) {
-        const { key, url, slotId, titlePrefix, fallbackTitle } = options;
+        const { key, url, slotId, fallbackTitle } = options;
         const state = embedCache[key];
         const slot = document.getElementById(slotId);
         if (!state || !slot) return;
@@ -686,7 +695,6 @@
         if (state.loaded) {
             renderEmbedTabsBar({
                 permKey: key,
-                titlePrefix,
                 tabs: state.tabs,
                 activeId: state.activeId,
                 onSelectTab: applyActivePanel
@@ -750,7 +758,6 @@
             state.loaded = true;
             renderEmbedTabsBar({
                 permKey: key,
-                titlePrefix,
                 tabs: state.tabs,
                 activeId: state.activeId,
                 onSelectTab: applyActivePanel
@@ -762,7 +769,6 @@
             state.loaded = true;
             renderEmbedTabsBar({
                 permKey: key,
-                titlePrefix,
                 tabs: state.tabs,
                 activeId: state.activeId,
                 onSelectTab: applyActivePanel
@@ -777,7 +783,6 @@
             key: "mitglieder",
             url: MEMBERS_PAGE_URL,
             slotId: "membersContentSlot",
-            titlePrefix: "Mitglieder",
             fallbackTitle: "Mitglieder"
         });
     }
@@ -787,7 +792,6 @@
             key: "kassenbuch",
             url: CASHBOOK_PAGE_URL,
             slotId: "cashbookContentSlot",
-            titlePrefix: "Kassenbuch",
             fallbackTitle: "Kassenbuch"
         });
     }
@@ -826,6 +830,7 @@
             hideAllSections();
             defSec.classList.remove("hidden");
             tabsBarWrap?.classList.add("hidden");
+            setHeaderTabSubtitle("Kein Zugriff");
             document.getElementById("activeSectionHeading").textContent = "Kein Zugriff";
             document.getElementById("activeSectionNote").innerHTML =
                 `<div class="perm-denied-banner">Die Rolle „${escapeHtml(permState.activeRole)}“ besitzt keine Berechtigung für diesen Bereich.</div>`;
@@ -833,6 +838,7 @@
             hideAllSections();
             permSec.classList.remove("hidden");
             tabsBarWrap?.classList.add("hidden");
+            setHeaderTabSubtitle(activeBtn.dataset.section || "Rollen & Rechte");
             renderPermissionsMatrix();
         } else if (activeKey === "mitglieder") {
             hideAllSections();
@@ -848,6 +854,7 @@
             tabsBarWrap?.classList.add("hidden");
             const section = activeBtn.dataset.section || "";
             const groupTitle = activeBtn.dataset.groupTitle || "";
+            setHeaderTabSubtitle(section);
             document.getElementById("activeSectionHeading").textContent = section;
             document.getElementById("activeSectionNote").textContent =
                 `Bereich „${section}“ (${groupTitle}) ausgewählt – Rechte: ${getAccessModeLabel(activeKey)}.`;
@@ -906,7 +913,7 @@
             }
             document.querySelectorAll(".submenu-btn").forEach(b => b.classList.remove("is-active"));
             btn.classList.add("is-active");
-            document.getElementById("headerSubtitle").textContent = btn.dataset.section || "";
+            setHeaderTabSubtitle(btn.dataset.section || "");
             enforcePermissions();
             toggleSidebar(false);
         });
