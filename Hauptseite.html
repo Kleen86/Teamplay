@@ -96,7 +96,7 @@
             font-weight: 700;
         }
 
-        /* Eingebettete Unterseiten (Mitglieder.html / Kassenbuch.html) */
+        /* Eingebettete Unterseiten */
         .page-embed-frame {
             width: 100%;
             min-height: 70vh;
@@ -355,18 +355,11 @@
             </div>
         </section>
 
-        <section id="tabPanel_mitglieder" class="hidden">
-            <div id="membersContentSlot">
+        <!-- Dynamischer Container für alle eingebetteten Untermenü-Seiten -->
+        <section id="embeddedSection" class="hidden">
+            <div id="embeddedPageSlot">
                 <div class="panel-card">
-                    <p class="admin-note">Lade Mitglieder.html …</p>
-                </div>
-            </div>
-        </section>
-
-        <section id="tabPanel_kassenbuch" class="hidden">
-            <div id="cashbookContentSlot">
-                <div class="panel-card">
-                    <p class="admin-note">Lade Kassenbuch.html …</p>
+                    <p class="admin-note">Lade Bereich …</p>
                 </div>
             </div>
         </section>
@@ -402,8 +395,19 @@
 <script>
     const STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
     const USER_SESSION_KEY = "teamplay_user_session";
-    const MEMBERS_PAGE_URL = "Mitglieder.html";
-    const CASHBOOK_PAGE_URL = "Kassenbuch.html";
+
+    // Zentrale Konfiguration für ALLE Untermenü-Seiten (bestehende & zukünftige)
+    const SUBMENU_PAGES = {
+        verein: { url: "Verein.html", title: "Verein" },
+        mitglieder: { url: "Mitglieder.html", title: "Mitglieder" },
+        kassenbuch: { url: "Kassenbuch.html", title: "Kassenbuch" },
+        mein_verein: { url: "MeinVerein.html", title: "Mein Verein" },
+        termine: { url: "Termine.html", title: "Termine" },
+        kapitaen: { url: "Kapitaen.html", title: "Kapitän" },
+        spartenverwaltung: { url: "Spartenverwaltung.html", title: "Spartenverwaltung" }
+    };
+
+    window.__embeddedPageHooks = window.__embeddedPageHooks || {};
 
     const cfg = {
         activeRole: "Admin",
@@ -680,11 +684,16 @@
         });
     }
 
-    /* --- Externe Unterseiten (Mitglieder.html / Kassenbuch.html) einbetten --- */
-    const embedCache = {
-        mitglieder: { loaded: false, loading: false, tabs: [], activeId: null },
-        kassenbuch: { loaded: false, loading: false, tabs: [], activeId: null }
-    };
+    /* --- Einheitliches Einbetten ALLER Untermenü-Seiten --- */
+    const embedCache = {};
+    let activeEmbeddedKey = null;
+
+    function getEmbedState(key) {
+        if (!embedCache[key]) {
+            embedCache[key] = { loaded: false, loading: false, tabs: [], activeId: null, html: "" };
+        }
+        return embedCache[key];
+    }
 
     function renderEmbedTabsBar(config) {
         const { permKey, tabs, activeId, onSelectTab } = config;
@@ -722,34 +731,100 @@
         });
     }
 
-    async function loadEmbeddedPage(options, forceReload = false) {
-        const { key, url, slotId, fallbackTitle } = options;
-        const state = embedCache[key];
-        const slot = document.getElementById(slotId);
-        if (!state || !slot) return;
+    function activateStyleForKey(key, stylesText) {
+        document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
+        if (stylesText && stylesText.trim()) {
+            const styleEl = document.createElement("style");
+            styleEl.setAttribute("data-embed-style", key);
+            styleEl.textContent = stylesText;
+            document.head.appendChild(styleEl);
+        }
+    }
+
+    function mountCachedEmbeddedPage(key, slot) {
+        const state = getEmbedState(key);
+        activateStyleForKey(key, state.stylesText || "");
+        slot.innerHTML = state.html || "";
 
         const applyActivePanel = (targetId) => {
             state.activeId = targetId;
             slot.querySelectorAll(".embed-subpanel").forEach(panel => {
                 panel.classList.toggle("hidden", panel.dataset.embedPanel !== targetId);
             });
+            const hook = window.__embeddedPageHooks?.[key];
+            if (hook && typeof hook.activateTab === "function") {
+                hook.activateTab(targetId);
+            }
         };
 
+        if (state.scriptsText && state.scriptsText.trim()) {
+            const hookBridge = `
+                window.__embeddedPageHooks = window.__embeddedPageHooks || {};
+                window.__embeddedPageHooks[${JSON.stringify(key)}] = {
+                    activateTab: async (tabId) => {
+                        if (typeof switchTab === "function") await switchTab(tabId);
+                    },
+                    reload: async () => {
+                        if (typeof syncClubUsersFromFirebase === "function") await syncClubUsersFromFirebase();
+                        if (typeof renderMembers === "function") renderMembers();
+                        if (typeof renderPendingRequests === "function") renderPendingRequests();
+                        if (typeof renderBannedUsers === "function") renderBannedUsers();
+                        if (typeof renderFeeModels === "function") renderFeeModels();
+                    }
+                };
+            `;
+            const runner = document.createElement("script");
+            runner.textContent = `(() => {\n${state.scriptsText}\n${hookBridge}\n})();`;
+            slot.appendChild(runner);
+        }
+
+        renderEmbedTabsBar({
+            permKey: key,
+            tabs: state.tabs,
+            activeId: state.activeId,
+            onSelectTab: applyActivePanel
+        });
+
+        const initialTab = state.activeId || state.tabs[0]?.id;
+        if (initialTab) applyActivePanel(initialTab);
+
+        const hook = window.__embeddedPageHooks?.[key];
+        if (hook && typeof hook.reload === "function") {
+            hook.reload();
+        }
+    }
+
+    async function loadSubmenuPage(permKey, fallbackTitle, forceReload = false) {
+        const pageCfg = SUBMENU_PAGES[permKey];
+        const slot = document.getElementById("embeddedPageSlot");
+        if (!slot) return;
+
+        if (!pageCfg) {
+            activateStyleForKey(permKey, "");
+            renderEmbedTabsBar({ permKey, tabs: [], activeId: null, onSelectTab: () => {} });
+            setHeaderTabSubtitle(fallbackTitle);
+            slot.innerHTML = `
+                <div class="panel-card">
+                    <h2>${escapeHtml(fallbackTitle)}</h2>
+                    <p class="admin-note">Für diesen Bereich ist noch keine eigene HTML-Seite hinterlegt.</p>
+                </div>
+            `;
+            return;
+        }
+
+        const state = getEmbedState(permKey);
+        activeEmbeddedKey = permKey;
+
         if (state.loaded && !forceReload) {
-            renderEmbedTabsBar({
-                permKey: key,
-                tabs: state.tabs,
-                activeId: state.activeId,
-                onSelectTab: applyActivePanel
-            });
+            mountCachedEmbeddedPage(permKey, slot);
             return;
         }
         if (state.loading) return;
         state.loading = true;
 
         try {
-            const sep = url.includes("?") ? "&" : "?";
-            const bustUrl = `${url}${sep}_ts=${Date.now()}`;
+            const sep = pageCfg.url.includes("?") ? "&" : "?";
+            const bustUrl = `${pageCfg.url}${sep}_ts=${Date.now()}`;
             const res = await fetch(bustUrl, { cache: "no-store" });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const htmlText = await res.text();
@@ -757,18 +832,9 @@
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, "text/html");
 
-            // Styles aus eingebetteter Seite übernehmen
-            const styleId = `embedStyle_${key}`;
-            document.getElementById(styleId)?.remove();
-            const stylesText = Array.from(doc.querySelectorAll("style"))
+            state.stylesText = Array.from(doc.querySelectorAll("style"))
                 .map(s => s.textContent || "")
                 .join("\n");
-            if (stylesText.trim()) {
-                const styleEl = document.createElement("style");
-                styleEl.id = styleId;
-                styleEl.textContent = stylesText;
-                document.head.appendChild(styleEl);
-            }
 
             const rawTabButtons = Array.from(doc.querySelectorAll(".mgmt-tabs-bar .mgmt-tab-btn, .mgmt-tab-btn, [role='tab']"));
             const tabs = rawTabButtons.map((btn, idx) => ({
@@ -779,10 +845,9 @@
             const mainEl = doc.querySelector("main") || doc.body;
             const panels = Array.from(mainEl.querySelectorAll("section, [data-tab-panel]"));
 
+            const tempWrap = document.createElement("div");
             if (tabs.length && panels.length) {
-                slot.innerHTML = "";
                 const normalizedTabs = [];
-
                 panels.forEach((panel, idx) => {
                     const tabInfo = tabs[idx] || { id: panel.id || `panel_${idx}`, label: `Bereich ${idx + 1}` };
                     const panelId = panel.id ? panel.id.replace(/^tabPanel_/, "") : tabInfo.id;
@@ -792,76 +857,42 @@
                     wrapper.className = `embed-subpanel ${idx === 0 ? "" : "hidden"}`.trim();
                     wrapper.dataset.embedPanel = panelId;
                     wrapper.innerHTML = panel.innerHTML;
-                    slot.appendChild(wrapper);
+                    tempWrap.appendChild(wrapper);
                 });
-
                 state.tabs = normalizedTabs;
                 state.activeId = normalizedTabs[0]?.id || null;
             } else {
                 doc.querySelectorAll("header, aside, .sidebar, .sidebar-overlay, nav.mgmt-tabs-bar").forEach(el => el.remove());
                 const contentHtml = (doc.querySelector("main") || doc.body).innerHTML;
-                slot.innerHTML = `<div class="embed-subpanel" data-embed-panel="default">${contentHtml}</div>`;
-                state.tabs = [{ id: "default", label: fallbackTitle }];
+                tempWrap.innerHTML = `<div class="embed-subpanel" data-embed-panel="default">${contentHtml}</div>`;
+                state.tabs = [{ id: "default", label: fallbackTitle || pageCfg.title }];
                 state.activeId = "default";
             }
 
-            // Modals/Backdrops außerhalb von <main> ebenfalls mitnehmen, falls vorhanden
             doc.querySelectorAll(".modal-backdrop").forEach(modal => {
-                const clone = modal.cloneNode(true);
-                slot.appendChild(clone);
+                tempWrap.appendChild(modal.cloneNode(true));
             });
 
-            // Inline-Scripts isoliert ausführen, um const-Kollisionen zu vermeiden
-            const scriptsText = Array.from(doc.querySelectorAll("script:not([src])"))
+            state.html = tempWrap.innerHTML;
+            state.scriptsText = Array.from(doc.querySelectorAll("script:not([src])"))
                 .map(sc => sc.textContent || "")
                 .join("\n;\n");
-            if (scriptsText.trim()) {
-                const runner = document.createElement("script");
-                runner.textContent = `(() => {\n${scriptsText}\n})();`;
-                slot.appendChild(runner);
-            }
-
             state.loaded = true;
-            renderEmbedTabsBar({
-                permKey: key,
-                tabs: state.tabs,
-                activeId: state.activeId,
-                onSelectTab: applyActivePanel
-            });
+
+            mountCachedEmbeddedPage(permKey, slot);
         } catch (err) {
-            console.error(`Fehler beim Einbetten von ${url}:`, err);
-            const sep = url.includes("?") ? "&" : "?";
-            slot.innerHTML = `<iframe class="page-embed-frame" src="${url}${sep}_ts=${Date.now()}" title="${escapeAttr(fallbackTitle)}"></iframe>`;
-            state.tabs = [{ id: "iframe", label: fallbackTitle }];
+            console.error(`Fehler beim Einbetten von ${pageCfg.url}:`, err);
+            const sep = pageCfg.url.includes("?") ? "&" : "?";
+            state.html = `<iframe class="page-embed-frame" src="${pageCfg.url}${sep}_ts=${Date.now()}" title="${escapeAttr(fallbackTitle || pageCfg.title)}"></iframe>`;
+            state.stylesText = "";
+            state.scriptsText = "";
+            state.tabs = [{ id: "iframe", label: fallbackTitle || pageCfg.title }];
             state.activeId = "iframe";
             state.loaded = true;
-            renderEmbedTabsBar({
-                permKey: key,
-                tabs: state.tabs,
-                activeId: state.activeId,
-                onSelectTab: applyActivePanel
-            });
+            mountCachedEmbeddedPage(permKey, slot);
         } finally {
             state.loading = false;
         }
-    }
-
-    function loadMembersPage(forceReload = false) {
-        return loadEmbeddedPage({
-            key: "mitglieder",
-            url: MEMBERS_PAGE_URL,
-            slotId: "membersContentSlot",
-            fallbackTitle: "Mitglieder"
-        }, forceReload);
-    }
-
-    function loadCashbookPage(forceReload = false) {
-        return loadEmbeddedPage({
-            key: "kassenbuch",
-            url: CASHBOOK_PAGE_URL,
-            slotId: "cashbookContentSlot",
-            fallbackTitle: "Kassenbuch"
-        }, forceReload);
     }
 
     function enforcePermissions() {
@@ -882,14 +913,12 @@
         const activeKey = activeBtn?.dataset.permKey;
         const permSec = document.getElementById("permissionsSection");
         const defSec = document.getElementById("defaultSection");
-        const membersSec = document.getElementById("tabPanel_mitglieder");
-        const cashbookSec = document.getElementById("tabPanel_kassenbuch");
+        const embSec = document.getElementById("embeddedSection");
         const tabsBarWrap = document.getElementById("mgmtTabsBarWrap");
 
         const hideAllSections = () => {
             permSec?.classList.add("hidden");
-            membersSec?.classList.add("hidden");
-            cashbookSec?.classList.add("hidden");
+            embSec?.classList.add("hidden");
             defSec?.classList.add("hidden");
         };
 
@@ -908,24 +937,11 @@
             tabsBarWrap?.classList.add("hidden");
             setHeaderTabSubtitle(activeBtn.dataset.section || "Rollen & Rechte");
             renderPermissionsMatrix();
-        } else if (activeKey === "mitglieder") {
-            hideAllSections();
-            membersSec.classList.remove("hidden");
-            loadMembersPage();
-        } else if (activeKey === "kassenbuch") {
-            hideAllSections();
-            cashbookSec.classList.remove("hidden");
-            loadCashbookPage();
         } else if (activeKey) {
             hideAllSections();
-            defSec.classList.remove("hidden");
-            tabsBarWrap?.classList.add("hidden");
+            embSec.classList.remove("hidden");
             const section = activeBtn.dataset.section || "";
-            const groupTitle = activeBtn.dataset.groupTitle || "";
-            setHeaderTabSubtitle(section);
-            document.getElementById("activeSectionHeading").textContent = section;
-            document.getElementById("activeSectionNote").textContent =
-                `Bereich „${section}“ (${groupTitle}) ausgewählt – Rechte: ${getAccessModeLabel(activeKey)}.`;
+            loadSubmenuPage(activeKey, section);
         } else {
             tabsBarWrap?.classList.add("hidden");
         }
