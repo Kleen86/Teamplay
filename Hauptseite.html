@@ -106,7 +106,11 @@
         }
 
         .embed-subpanel.hidden {
-            display: none;
+            display: none !important;
+        }
+
+        .hidden {
+            display: none !important;
         }
 
         /* --- Rollen & Rechte Matrix --- */
@@ -446,50 +450,66 @@
         { key: "mitglieder_sperren", label: "Mitglieder sperren", futureHint: "wird später eingerichtet" }
     ];
 
+    let currentClubTitle = "Gesamtverein";
     let currentSubtitleText = "Neuer Bereich";
-    let isUpdatingSubtitle = false;
-    let subtitleGuardInterval = null;
+    let isUpdatingHeader = false;
 
-    function writeHeaderSubtitleNow(clean) {
+    function syncHostHeaderNow() {
+        const titleEl = document.getElementById("headerTitle");
         const subEl = document.getElementById("headerSubtitle");
-        if (!subEl) return;
-        if (subEl.textContent === clean) return;
-        isUpdatingSubtitle = true;
-        subEl.textContent = clean;
-        queueMicrotask(() => { isUpdatingSubtitle = false; });
+        const subRow = document.querySelector(".header-subtitle-row");
+
+        isUpdatingHeader = true;
+        if (titleEl && titleEl.textContent !== currentClubTitle) {
+            titleEl.textContent = currentClubTitle;
+        }
+        if (subRow) {
+            subRow.classList.remove("hidden");
+            subRow.style.display = "";
+        }
+        if (subEl && subEl.textContent !== currentSubtitleText) {
+            subEl.textContent = currentSubtitleText;
+        }
+        queueMicrotask(() => { isUpdatingHeader = false; });
     }
 
     function setHeaderTabSubtitle(label) {
-        currentSubtitleText = (label || "").trim();
-        writeHeaderSubtitleNow(currentSubtitleText);
+        currentSubtitleText = (label || "").trim() || "Übersicht";
+        syncHostHeaderNow();
     }
 
-    // Harter Schutz: Observer + Nachlauf-Check gegen asynchrone Überschreibungen aus eingebetteten Seiten
-    (function protectHeaderSubtitle() {
-        const subEl = document.getElementById("headerSubtitle");
-        if (!subEl) return;
+    function setClubDisplayName(clubName) {
+        const cleanName = (clubName || "").trim() || "Gesamtverein";
+        currentClubTitle = cleanName;
+        document.querySelectorAll("[data-club-label]").forEach(el => {
+            el.textContent = cleanName;
+        });
+        document.title = `${cleanName} – Neuer Bereich`;
+        if (cfg.clubNav[0]) cfg.clubNav[0].label = cleanName;
+        syncHostHeaderNow();
+    }
+
+    // Harter Header-Schutz gegen Überschreibungen/Verstecken aus eingebetteten Seiten
+    (function protectHeader() {
+        const headerEl = document.querySelector("header");
+        if (!headerEl) return;
 
         if (typeof MutationObserver !== "undefined") {
             new MutationObserver(() => {
-                if (isUpdatingSubtitle) return;
-                if (subEl.textContent !== currentSubtitleText) {
-                    writeHeaderSubtitleNow(currentSubtitleText);
-                }
-            }).observe(subEl, {
+                if (isUpdatingHeader) return;
+                syncHostHeaderNow();
+            }).observe(headerEl, {
                 childList: true,
                 characterData: true,
+                attributes: true,
                 subtree: true
             });
         }
 
-        if (subtitleGuardInterval) clearInterval(subtitleGuardInterval);
-        subtitleGuardInterval = setInterval(() => {
-            if (isUpdatingSubtitle) return;
-            const el = document.getElementById("headerSubtitle");
-            if (el && el.textContent !== currentSubtitleText) {
-                writeHeaderSubtitleNow(currentSubtitleText);
-            }
-        }, 150);
+        setInterval(() => {
+            if (isUpdatingHeader) return;
+            syncHostHeaderNow();
+        }, 200);
     })();
 
     function slugKey(label) {
@@ -652,15 +672,6 @@
         return inAdmin || inEdit || inRead;
     }
 
-    function getAccessModeLabel(permKey) {
-        const role = permState.activeRole;
-        const m = permState.matrix || {};
-        if (m.admin?.[permKey]?.[role]) return "Lesen & Schreiben (Verwaltung)";
-        if (m.sparte_edit?.[permKey]?.[role]) return "Lesen & Schreiben (Sparte)";
-        if (m.sparte_read?.[permKey]?.[role]) return "Nur Lesen (Sparte)";
-        return "Kein Zugriff";
-    }
-
     function renderPermissionsMatrix() {
         const { adminRows, spartenItems } = syncMatrixWithMenu();
         document.getElementById("roleBadge").textContent = permState.activeRole;
@@ -732,7 +743,15 @@
 
     function getEmbedState(key) {
         if (!embedCache[key]) {
-            embedCache[key] = { loaded: false, loading: false, tabs: [], activeId: null, html: "", stylesText: "", scriptsText: "" };
+            embedCache[key] = {
+                loaded: false,
+                loading: false,
+                tabs: [],
+                activeId: null,
+                html: "",
+                stylesText: "",
+                scriptsText: ""
+            };
         }
         return embedCache[key];
     }
@@ -760,7 +779,7 @@
         wrap.classList.remove("hidden");
 
         const activeTabObj = tabs.find(t => t.id === currentActive) || tabs[0];
-        setHeaderTabSubtitle(activeTabObj?.label || "");
+        setHeaderTabSubtitle(activeTabObj?.label || SUBMENU_PAGES[permKey]?.title || "");
 
         bar.querySelectorAll("[data-embed-tab]").forEach(btn => {
             btn.addEventListener("click", async () => {
@@ -768,7 +787,6 @@
                 const tabLabel = btn.textContent.trim();
                 bar.querySelectorAll("[data-embed-tab]").forEach(b => b.classList.toggle("active", b === btn));
                 await onSelectTab(targetId, tabLabel);
-                setHeaderTabSubtitle(tabLabel);
             });
         });
     }
@@ -790,8 +808,11 @@
 
         const applyActivePanel = async (targetId, explicitLabel = "") => {
             state.activeId = targetId;
-            slot.querySelectorAll(".embed-subpanel").forEach(panel => {
-                panel.classList.toggle("hidden", panel.dataset.embedPanel !== targetId);
+            const panels = Array.from(slot.querySelectorAll(".embed-subpanel"));
+            panels.forEach(panel => {
+                const match = panel.dataset.embedPanel === targetId;
+                panel.classList.toggle("hidden", !match);
+                panel.style.display = match ? "" : "none";
             });
 
             const tabObj = state.tabs.find(t => t.id === targetId);
@@ -806,12 +827,17 @@
         };
 
         if (state.scriptsText && state.scriptsText.trim()) {
+            const guardedScripts = state.scriptsText
+                .replace(/document\.getElementById\((["'])headerTitle\1\)/g, "({ textContent: '' })")
+                .replace(/document\.getElementById\((["'])headerSubtitle\1\)/g, "({ textContent: '' })")
+                .replace(/document\.querySelector\((["'])\.header-subtitle-row\1\)/g, "({ classList: { add() {}, remove() {} } })");
+
             const hookBridge = `
                 window.__embeddedPageHooks = window.__embeddedPageHooks || {};
                 window.__embeddedPageHooks[${JSON.stringify(key)}] = {
                     activateTab: async (tabId) => {
-                        if (typeof switchTab === "function") await switchTab(tabId);
-                        else if (typeof switchMgmtTab === "function") await switchMgmtTab(tabId);
+                        if (typeof switchMgmtTab === "function") await switchMgmtTab(tabId);
+                        else if (typeof switchTab === "function") await switchTab(tabId);
                     },
                     reload: async () => {
                         if (typeof syncClubUsersFromFirebase === "function") await syncClubUsersFromFirebase();
@@ -827,7 +853,7 @@
                 };
             `;
             const runner = document.createElement("script");
-            runner.textContent = `(() => {\n${state.scriptsText}\n${hookBridge}\n})();`;
+            runner.textContent = `(() => {\ntry {\n${guardedScripts}\n${hookBridge}\n} catch (e) { console.warn("Embed script Hinweis:", e); }\n})();`;
             slot.appendChild(runner);
         }
 
@@ -845,6 +871,7 @@
         if (hook && typeof hook.reload === "function") {
             hook.reload();
         }
+        syncHostHeaderNow();
     }
 
     async function loadSubmenuPage(permKey, fallbackTitle, forceReload = false) {
@@ -905,8 +932,7 @@
                 const normalizedTabs = [];
                 panels.forEach((panel, idx) => {
                     const tabInfo = tabs[idx] || { id: panel.id || `panel_${idx}`, label: `Bereich ${idx + 1}` };
-                    const panelId = panel.id ? panel.id.replace(/^tabPanel_/, "") : tabInfo.id;
-                    const resolvedId = tabInfo.id || panelId;
+                    const resolvedId = tabInfo.id || (panel.id ? panel.id.replace(/^tabPanel/, "").toLowerCase() : `panel_${idx}`);
                     normalizedTabs.push({ id: resolvedId, label: tabInfo.label });
 
                     const wrapper = document.createElement("div");
@@ -942,8 +968,8 @@
             state.html = `<iframe class="page-embed-frame" src="${pageCfg.url}${sep}_ts=${Date.now()}" title="${escapeAttr(fallbackTitle || pageCfg.title)}"></iframe>`;
             state.stylesText = "";
             state.scriptsText = "";
-            state.tabs = [{ id: "iframe", label: fallbackTitle || pageCfg.title }];
-            state.activeId = "iframe";
+            state.tabs = [{ id: "default", label: fallbackTitle || pageCfg.title }];
+            state.activeId = "default";
             state.loaded = true;
             mountCachedEmbeddedPage(permKey, slot);
         } finally {
@@ -1004,6 +1030,7 @@
         } else {
             activeEmbeddedKey = null;
             tabsBarWrap?.classList.add("hidden");
+            syncHostHeaderNow();
         }
     }
 
@@ -1125,20 +1152,11 @@
         enforcePermissions();
     });
 
-    function setClubDisplayName(clubName) {
-        const cleanName = (clubName || "").trim() || "Gesamtverein";
-        document.querySelectorAll("[data-club-label]").forEach(el => {
-            el.textContent = cleanName;
-        });
-        document.getElementById("headerTitle").textContent = cleanName;
-        document.title = `${cleanName} – Neuer Bereich`;
-        if (cfg.clubNav[0]) cfg.clubNav[0].label = cleanName;
-    }
-
     syncMatrixWithMenu();
     applyUserSessionFromLogin();
     renderPermissionsMatrix();
     enforcePermissions();
+    syncHostHeaderNow();
 </script>
 </body>
 </html>
