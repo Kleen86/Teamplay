@@ -102,7 +102,7 @@
             flex-wrap: wrap;
             gap: 0.65rem;
             align-items: center;
-            justify-content: space-between;
+            justify-content: flex-end;
             margin-bottom: 0.9rem;
             padding: 0.75rem 0.9rem;
             background: var(--crest-soft, #eef4fa);
@@ -117,14 +117,7 @@
             align-items: center;
         }
 
-        .perm-toolbar label {
-            font-size: 0.82rem;
-            font-weight: 700;
-            color: var(--crest-dark, #08437d);
-        }
-
-        .perm-input,
-        .perm-select {
+        .perm-input {
             padding: 0.42rem 0.65rem;
             border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
@@ -158,40 +151,6 @@
             background: #dce8f5;
         }
 
-        .perm-roles-bar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.4rem;
-            margin-bottom: 0.9rem;
-        }
-
-        .perm-role-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-            padding: 0.3rem 0.55rem;
-            border-radius: 999px;
-            background: #ffffff;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #0f172a;
-        }
-
-        .perm-chip-btn {
-            border: none;
-            background: transparent;
-            color: var(--crest-dark, #08437d);
-            font-weight: 700;
-            cursor: pointer;
-            padding: 0 0.15rem;
-            font-size: 0.75rem;
-        }
-
-        .perm-chip-btn.danger {
-            color: #b91c1c;
-        }
-
         .perm-table-wrap {
             overflow-x: auto;
             border: 1px solid var(--crest-border, #c6d8ec);
@@ -222,7 +181,43 @@
         .perm-table th.role-col,
         .perm-table td.role-col {
             text-align: center;
-            width: 96px;
+            min-width: 118px;
+        }
+
+        .role-col-header {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+        }
+
+        .role-move-btn,
+        .role-del-btn {
+            border: none;
+            background: rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            line-height: 1;
+            padding: 0.2rem 0.3rem;
+            cursor: pointer;
+        }
+
+        .role-move-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.32);
+        }
+
+        .role-move-btn:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+
+        .role-del-btn {
+            background: rgba(185, 28, 28, 0.75);
+        }
+
+        .role-del-btn:hover {
+            background: #b91c1c;
         }
 
         .perm-section-row td {
@@ -355,17 +350,11 @@
 
                 <div class="perm-toolbar">
                     <div class="perm-toolbar-group">
-                        <label for="activeRoleSelect">Aktive Rolle:</label>
-                        <select id="activeRoleSelect" class="perm-select"></select>
-                    </div>
-                    <div class="perm-toolbar-group">
                         <input type="text" id="newRoleInput" class="perm-input" placeholder="Neue Rolle (z. B. Kassenwart)">
                         <button type="button" id="addRoleBtn" class="perm-btn">+ Rolle anlegen</button>
                         <button type="button" id="resetMatrixBtn" class="perm-btn perm-btn-secondary">Standard</button>
                     </div>
                 </div>
-
-                <div class="perm-roles-bar" id="rolesOrderBar"></div>
 
                 <div class="perm-table-wrap">
                     <table class="perm-table" id="permissionsMatrixTable">
@@ -449,7 +438,6 @@
             });
         });
 
-        // Rollen & Rechte standardmäßig für Admin aktiv
         matrix.admin.rollen_rechte = matrix.admin.rollen_rechte || {};
         matrix.admin.rollen_rechte.Admin = true;
         return matrix;
@@ -522,10 +510,6 @@
         return { adminRows, spartenItems };
     }
 
-    /**
-     * Zentraler Rechteabgleich für Seiten, Untermenüs und Reiter:
-     * mode: "any" (sichtbar/zugänglich bei beliebigem Haken) | "admin" | "edit" | "read"
-     */
     function hasPermission(permKey, mode = "any") {
         if (!permKey) return true;
         const role = permState.activeRole;
@@ -551,38 +535,24 @@
         return "Kein Zugriff";
     }
 
-    function renderRoleControls() {
-        const select = document.getElementById("activeRoleSelect");
-        select.innerHTML = permState.roles
-            .map(r => `<option value="${escapeAttr(r)}" ${r === permState.activeRole ? "selected" : ""}>${escapeHtml(r)}</option>`)
-            .join("");
-
-        document.getElementById("roleBadge").textContent = permState.activeRole;
-        cfg.activeRole = permState.activeRole;
-
-        const chipBar = document.getElementById("rolesOrderBar");
-        chipBar.innerHTML = "";
-        permState.roles.forEach((role, idx) => {
-            const chip = document.createElement("span");
-            chip.className = "perm-role-chip";
-            chip.innerHTML = `
-                <span>${escapeHtml(role)}</span>
-                <button type="button" class="perm-chip-btn" title="Nach links/oben" data-move="${idx}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>▲</button>
-                <button type="button" class="perm-chip-btn" title="Nach rechts/unten" data-move="${idx}" data-dir="1" ${idx === permState.roles.length - 1 ? "disabled" : ""}>▼</button>
-                ${role !== "Admin" ? `<button type="button" class="perm-chip-btn danger" title="Rolle löschen" data-del-role="${escapeAttr(role)}">✕</button>` : ""}
-            `;
-            chipBar.appendChild(chip);
-        });
-    }
-
     function renderPermissionsMatrix() {
         const { adminRows, spartenItems } = syncMatrixWithMenu();
-        renderRoleControls();
+        document.getElementById("roleBadge").textContent = permState.activeRole;
+        cfg.activeRole = permState.activeRole;
 
         const headRow = document.getElementById("permissionsMatrixHead");
         headRow.innerHTML = `
             <th>Bereich / Reiter</th>
-            ${permState.roles.map(r => `<th class="role-col">${escapeHtml(r)}</th>`).join("")}
+            ${permState.roles.map((role, idx) => `
+                <th class="role-col">
+                    <div class="role-col-header">
+                        <button type="button" class="role-move-btn" title="Spalte nach links" data-move="${idx}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>◀</button>
+                        <span>${escapeHtml(role)}</span>
+                        <button type="button" class="role-move-btn" title="Spalte nach rechts" data-move="${idx}" data-dir="1" ${idx === permState.roles.length - 1 ? "disabled" : ""}>▶</button>
+                        ${role !== "Admin" ? `<button type="button" class="role-del-btn" title="Rolle löschen" data-del-role="${escapeAttr(role)}">✕</button>` : ""}
+                    </div>
+                </th>
+            `).join("")}
         `;
 
         const tbody = document.getElementById("permissionsMatrixBody");
@@ -631,7 +601,6 @@
     }
 
     function enforcePermissions() {
-        // Sidebar-Unterpunkte filtern
         document.querySelectorAll(".submenu-btn").forEach(btn => {
             const key = btn.dataset.permKey;
             const allowed = hasPermission(key, "any");
@@ -639,20 +608,17 @@
             if (li) li.classList.toggle("hidden", !allowed);
         });
 
-        // Hauptgruppen ausblenden, falls kein Unterpunkt sichtbar ist
         document.querySelectorAll(".menu-group").forEach(group => {
             const visibleSubs = Array.from(group.querySelectorAll(".submenu-btn"))
                 .filter(btn => !btn.closest("li")?.classList.contains("hidden"));
             group.classList.toggle("hidden", visibleSubs.length === 0);
         });
 
-        // Reiter (Tabs) filtern
         document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
             const key = btn.dataset.permKey || slugKey(btn.textContent);
             btn.classList.toggle("hidden", !hasPermission(key, "any"));
         });
 
-        // Aktiven Unterpunkt prüfen
         const activeBtn = document.querySelector(".submenu-btn.is-active");
         const activeKey = activeBtn?.dataset.permKey;
         const permSec = document.getElementById("permissionsSection");
@@ -692,7 +658,6 @@
         return escapeHtml(str).replace(/'/g, "&#39;");
     }
 
-    // Sidebar Toggle
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
 
@@ -705,7 +670,6 @@
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
 
-    // Hauptpunkte per Klick ein-/ausklappen
     document.querySelectorAll("[data-menu-toggle]").forEach(btn => {
         btn.addEventListener("click", () => {
             const group = btn.closest(".menu-group");
@@ -715,7 +679,6 @@
         });
     });
 
-    // Unterpunkte aktivieren (mit Rechteabgleich)
     document.querySelectorAll(".submenu-btn").forEach(btn => {
         btn.addEventListener("click", () => {
             const key = btn.dataset.permKey;
@@ -729,13 +692,6 @@
             enforcePermissions();
             toggleSidebar(false);
         });
-    });
-
-    // Matrix-Events
-    document.getElementById("activeRoleSelect").addEventListener("change", (e) => {
-        permState.activeRole = e.target.value;
-        savePermState();
-        enforcePermissions();
     });
 
     document.getElementById("addRoleBtn").addEventListener("click", () => {
@@ -763,7 +719,7 @@
         enforcePermissions();
     });
 
-    document.getElementById("rolesOrderBar").addEventListener("click", (e) => {
+    document.getElementById("permissionsMatrixHead").addEventListener("click", (e) => {
         const moveIdx = e.target.dataset?.move;
         if (moveIdx !== undefined) {
             const idx = Number(moveIdx);
@@ -799,7 +755,6 @@
         enforcePermissions();
     });
 
-    // Platzhalter-Hook für den späteren Login
     function setClubDisplayName(clubName) {
         const cleanName = (clubName || "").trim() || "Gesamtverein";
         document.querySelectorAll("[data-club-label]").forEach(el => {
@@ -833,7 +788,6 @@
         });
     });
 
-    // Initiale Synchronisation & Rechteprüfung
     syncMatrixWithMenu();
     renderPermissionsMatrix();
     enforcePermissions();
