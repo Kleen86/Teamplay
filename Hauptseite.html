@@ -670,6 +670,14 @@
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
 
+    document.getElementById("logoutBtn")?.addEventListener("click", () => {
+        toggleSidebar(false);
+        try {
+            sessionStorage.clear();
+        } catch {}
+        window.location.href = "index.html";
+    });
+
     document.querySelectorAll("[data-menu-toggle]").forEach(btn => {
         btn.addEventListener("click", () => {
             const group = btn.closest(".menu-group");
