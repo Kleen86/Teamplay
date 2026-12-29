@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gesamtverein – Vereinsname</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="blue">
+
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Gesamtverein</h1>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Vereinsname</div>
+            </div>
+        </div>
+    </div>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">–</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">V</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay" style="display: none;"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="sidebar-section-label">Verein</div>
+    <div class="club-nav-list" id="sidebarClubList"><div class="nav-group"><div class="nav-item-row"><button type="button" class="nav-sub-toggle">▾</button><button type="button" class="nav-item" style="flex: 1 1 0%;">Vereinsname</button></div><div class="nav-submenu"><button type="button" class="nav-subitem">Verein</button><button type="button" class="nav-subitem">Mitglieder</button><button type="button" class="nav-subitem">Rechte</button></div></div></div>
+
+    <div class="sidebar-section-label">Sparten</div>
+    <div id="sidebarDepartmentsContainer"><div class="dept-group"><button type="button" class="dept-toggle-btn">
+                    <span class="dept-toggle-left">
+                        <span class="dept-icon">🏅</span>
+                        <span class="dept-name">Allgemein</span>
+                    </span>
+                    <span class="dept-chevron">▾</span>
+                </button><div class="dept-submenu"><button type="button" class="nav-subitem">Mein Verein</button><button type="button" class="nav-subitem">Termine</button><button type="button" class="nav-subitem">Kapitän</button><button type="button" class="nav-subitem">Spartenverwaltung</button></div></div></div>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail">–</div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<nav class="mgmt-tabs-bar" aria-label="Bereiche" id="mgmtTabsBarWrap">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar"></div>
+</nav>
+
+<main class="mgmt-scroll-body" id="mgmtScrollBody">
+    <div class="page-stack" id="pageStack"><section>
+                <div class="panel-card">
+                    <h2>Grundlayout bereit</h2>
+                    <p class="admin-note">
+                        Dieser Bereich ist noch leer oder für die Rolle „Admin“ ausgeblendet. Öffne unten rechts die <strong>Dev-Tools</strong> (<code>Strg + Umschalt + D</code>).
+                    </p>
+                </div></section></div>
+</main>
+
+<script>
+    const cfg = {"activeRole":"Admin","hideLocked":false,"clubNav":[{"id":"club_my8b2kmn_jm56","label":"Vereinsname","href":"#","collapsed":false,"header":{},"roles":[],"children":[{"id":"csub_my8b2s3m_exfz","label":"Verein","href":"#","header":{},"roles":[]},{"id":"csub_my8b2wnn_oi78","label":"Mitglieder","href":"#","header":{},"roles":[]},{"id":"csub_my8b35i2_po08","label":"Rechte","href":"#","header":{},"roles":[]}]}],"deptNav":[{"id":"dept_my8b3hf8_zbtp","icon":"🏅","name":"Allgemein","collapsed":false,"header":{},"roles":[],"children":[{"id":"dsub_my8b6m49_oavk","label":"Mein Verein","href":"#","header":{},"roles":[]},{"id":"dsub_my8b7ex7_dir0","label":"Termine","href":"#","header":{},"roles":[]},{"id":"dsub_my8b7od2_ztvs","label":"Kapitän","href":"#","header":{},"roles":[]},{"id":"dsub_my8b8pur_stfz","label":"Spartenverwaltung","href":"#","header":{},"roles":[]}]}],"tabs":[]};
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
+    document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
+    document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
+    sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
+
+    function applyHeader(entry, fallbackSub) {
+        const h = entry?.header || {};
+        if (h.title) document.getElementById("headerTitle").textContent = h.title;
+        document.getElementById("headerSubtitle").textContent = h.subtitle || fallbackSub || "";
+        if (h.badge) document.getElementById("roleBadge").textContent = h.badge;
+        if (h.logoText) document.getElementById("headerLogoFallback").textContent = h.logoText;
+    }
+
+    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.dataset.mgmtTab;
+            document.querySelectorAll(".mgmt-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+            document.querySelectorAll("main section").forEach(sec => sec.classList.toggle("hidden", sec.id !== "tabPanel_" + id));
+            const tab = cfg.tabs.find(t => t.id === id);
+            applyHeader(tab, btn.textContent);
+        });
+    });
+</script>
+</body>
+</html>
