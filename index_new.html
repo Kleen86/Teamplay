@@ -7,7 +7,7 @@
     <!-- Bindet dein bestehendes Stylesheet ein -->
     <link rel="stylesheet" href="styles.css">
     <style>
-        /* Fallback-Variablen, falls styles.css lokal noch nicht geladen ist */
+        /* Grundfarbe Königsblau (Fallback, falls styles.css lokal noch nicht geladen ist) */
         :root {
             --crest-dark: #0f172a;
             --crest-primary: #1d4ed8;
@@ -43,16 +43,16 @@
             padding: 0.55rem 0.9rem;
             border: 1px solid rgba(255, 255, 255, 0.18);
             border-radius: 999px;
-            background: #0f172a;
+            background: #1d4ed8;
             color: #f8fafc;
             font-size: 0.82rem;
             font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 8px 20px rgba(29, 78, 216, 0.32);
             transition: transform 0.15s ease, background 0.15s ease;
         }
         .dev-fab:hover {
-            background: #1e293b;
+            background: #1e40af;
             transform: translateY(-1px);
         }
 
@@ -81,14 +81,14 @@
             align-items: center;
             justify-content: space-between;
             padding: 0.85rem 1rem;
-            background: #0f172a;
+            background: #1d4ed8;
             color: #f8fafc;
             font-weight: 700;
             font-size: 0.92rem;
         }
         .dev-drawer-header button {
             background: transparent;
-            border: 1px solid rgba(255,255,255,0.25);
+            border: 1px solid rgba(255,255,255,0.3);
             color: #f8fafc;
             border-radius: 6px;
             padding: 0.15rem 0.5rem;
@@ -240,10 +240,10 @@
         }
     </style>
 </head>
-<body data-theme="blue">
+<body data-theme="blue" style="background:#1d4ed8;">
 
 <!-- ==================== HEADER (gleiche Größe & Struktur) ==================== -->
-<header>
+<header style="background:#1d4ed8;">
     <div class="header-left">
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
@@ -350,7 +350,7 @@
             <div class="dev-field">
                 <label for="devThemeSelect">Vereinsfarbe (Theme)</label>
                 <select id="devThemeSelect">
-                    <option value="blue">Blau (#1d4ed8)</option>
+                    <option value="blue">Königsblau (#1d4ed8)</option>
                     <option value="green">Grün (#15803d)</option>
                     <option value="red">Rot (#b91c1c)</option>
                     <option value="amber">Amber (#b45309)</option>
@@ -426,8 +426,14 @@
 <script>
 (() => {
     const STORAGE_KEY = "vereinsverwaltung_layout_builder_v1";
+    const THEME_COLORS = {
+        blue: "#1d4ed8",
+        green: "#15803d",
+        red: "#b91c1c",
+        amber: "#b45309",
+        slate: "#334155"
+    };
 
-    // Basis-Zustand (startet bewusst leer bei Verein, Sparten & Tabs)
     const defaultState = () => ({
         headerTitle: "Gesamtverein",
         headerSubtitle: "Neuer Bereich",
@@ -435,9 +441,9 @@
         logoText: "V",
         userEmail: "–",
         theme: "blue",
-        clubNav: [],     // [{ id, label, href }]
-        deptNav: [],     // [{ id, icon, name }]
-        tabs: [],        // [{ id, label, cards: [{ id, title, html }] }]
+        clubNav: [],
+        deptNav: [],
+        tabs: [],
         activeTabId: null
     });
 
@@ -481,7 +487,6 @@
             .replace(/"/g, "&quot;");
     }
 
-    // ==================== SIDEBAR TOGGLE ====================
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
     function toggleSidebar(open) {
@@ -492,17 +497,22 @@
     document.getElementById("closeSidebar").addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay.addEventListener("click", () => toggleSidebar(false));
 
-    // ==================== RENDER-FUNKTIONEN ====================
     function renderAll() {
-        // Header & Theme
-        document.body.setAttribute("data-theme", state.theme || "blue");
+        const themeKey = state.theme || "blue";
+        const primaryColor = THEME_COLORS[themeKey] || THEME_COLORS.blue;
+
+        document.body.setAttribute("data-theme", themeKey);
+        document.body.style.background = primaryColor;
+        document.documentElement.style.setProperty("--crest-primary", primaryColor);
+        const headerEl = document.querySelector("header");
+        if (headerEl) headerEl.style.background = primaryColor;
+
         document.getElementById("headerTitle").textContent = state.headerTitle || "Gesamtverein";
         document.getElementById("headerSubtitle").textContent = state.headerSubtitle || "";
         document.getElementById("roleBadge").textContent = state.roleBadge || "–";
         document.getElementById("headerLogoFallback").textContent = state.logoText || "V";
         document.getElementById("sidebarUserEmail").textContent = state.userEmail || "–";
 
-        // Sidebar: Verein
         const clubWrap = document.getElementById("sidebarClubList");
         clubWrap.innerHTML = "";
         if (!state.clubNav.length) {
@@ -520,7 +530,6 @@
             });
         }
 
-        // Sidebar: Sparten
         const deptWrap = document.getElementById("sidebarDepartmentsContainer");
         deptWrap.innerHTML = "";
         if (!state.deptNav.length) {
@@ -545,7 +554,6 @@
             });
         }
 
-        // Tab-Leiste & Hauptbereich
         const tabsBar = document.getElementById("mgmtTabsBar");
         const pageStack = document.getElementById("pageStack");
         tabsBar.innerHTML = "";
@@ -608,7 +616,6 @@
     }
 
     function renderDevLists() {
-        // Inputs synchronisieren
         document.getElementById("devTitleInput").value = state.headerTitle;
         document.getElementById("devSubtitleInput").value = state.headerSubtitle;
         document.getElementById("devRoleInput").value = state.roleBadge;
@@ -616,7 +623,6 @@
         document.getElementById("devUserEmailInput").value = state.userEmail;
         document.getElementById("devThemeSelect").value = state.theme;
 
-        // Verein-Liste
         const devClubList = document.getElementById("devClubList");
         devClubList.innerHTML = "";
         state.clubNav.forEach(item => {
@@ -633,7 +639,6 @@
             devClubList.appendChild(li);
         });
 
-        // Sparten-Liste
         const devDeptList = document.getElementById("devDeptList");
         devDeptList.innerHTML = "";
         state.deptNav.forEach(dept => {
@@ -650,7 +655,6 @@
             devDeptList.appendChild(li);
         });
 
-        // Tabs-Liste
         const devTabsList = document.getElementById("devTabsList");
         devTabsList.innerHTML = "";
         state.tabs.forEach(tab => {
@@ -669,7 +673,6 @@
         });
     }
 
-    // ==================== DEV-DRAWER EVENTS ====================
     const devDrawer = document.getElementById("devDrawer");
     const toggleDev = (force) => devDrawer.classList.toggle("open", force);
 
@@ -690,7 +693,6 @@
         });
     });
 
-    // Header Inputs live binden
     ["devTitleInput", "devSubtitleInput", "devRoleInput", "devLogoTextInput", "devUserEmailInput"].forEach(id => {
         document.getElementById(id).addEventListener("input", (e) => {
             const map = {
@@ -710,7 +712,6 @@
         renderAll();
     });
 
-    // Verein hinzufügen
     document.getElementById("devAddClubItemBtn").addEventListener("click", () => {
         const label = document.getElementById("devClubItemName").value.trim();
         const href = document.getElementById("devClubItemHref").value.trim() || "#";
@@ -721,7 +722,6 @@
         renderAll();
     });
 
-    // Sparte hinzufügen
     document.getElementById("devAddDeptBtn").addEventListener("click", () => {
         const icon = document.getElementById("devDeptIcon").value.trim() || "🏅";
         const name = document.getElementById("devDeptName").value.trim();
@@ -731,7 +731,6 @@
         renderAll();
     });
 
-    // Tab hinzufügen
     document.getElementById("devAddTabBtn").addEventListener("click", () => {
         const label = document.getElementById("devTabLabelInput").value.trim();
         if (!label) return;
@@ -743,7 +742,6 @@
         renderAll();
     });
 
-    // Karte hinzufügen
     document.getElementById("devAddCardBtn").addEventListener("click", () => {
         if (!state.tabs.length) {
             const firstTab = { id: uid("tab"), label: "Übersicht", cards: [] };
@@ -759,8 +757,9 @@
         renderAll();
     });
 
-    // ==================== EXPORT (sauberes HTML ohne Dev-Tools) ====================
     function buildCleanHtml() {
+        const themeKey = state.theme || "blue";
+        const primaryColor = THEME_COLORS[themeKey] || THEME_COLORS.blue;
         const headerHtml = document.querySelector("header").outerHTML;
         const overlayHtml = document.getElementById("sidebarOverlay").outerHTML;
         const sidebarHtml = document.getElementById("sidebar").outerHTML;
@@ -774,8 +773,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${escapeHtml(state.headerTitle)} – ${escapeHtml(state.headerSubtitle)}</title>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        :root { --crest-primary: ${primaryColor}; }
+    </style>
 </head>
-<body data-theme="${escapeHtml(state.theme)}">
+<body data-theme="${escapeHtml(themeKey)}" style="background:${primaryColor};">
 
 ${headerHtml}
 
