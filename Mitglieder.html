@@ -831,15 +831,19 @@
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
     const headerSubtitleEl = document.getElementById("headerSubtitle");
+    const isStandaloneMitglieder =
+        !window.__hauptseiteEmbedMode &&
+        document.getElementById("sidebarMitgliederBtn") !== null;
 
     function applyHeaderTabOnly() {
+        if (!isStandaloneMitglieder) return;
         const expected = TAB_LABELS[activeTab] || "Beitragsmodelle";
         if (headerSubtitleEl && headerSubtitleEl.textContent !== expected) {
             headerSubtitleEl.textContent = expected;
         }
     }
 
-    if (headerSubtitleEl && typeof MutationObserver !== "undefined") {
+    if (isStandaloneMitglieder && headerSubtitleEl && typeof MutationObserver !== "undefined") {
         new MutationObserver(() => applyHeaderTabOnly()).observe(headerSubtitleEl, {
             childList: true,
             characterData: true,
@@ -881,9 +885,12 @@
         });
 
         const clubName = getActiveClubName();
-        document.getElementById("headerTitle").textContent = clubName;
+        const headerTitleEl = document.getElementById("headerTitle");
+        if (headerTitleEl && isStandaloneMitglieder) {
+            headerTitleEl.textContent = clubName;
+        }
         const session = getActiveSession();
-        if (session?.email) {
+        if (session?.email && isStandaloneMitglieder) {
             document.getElementById("sidebarUserEmail").textContent = session.email;
         }
         applyHeaderTabOnly();
