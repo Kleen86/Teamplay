@@ -722,7 +722,7 @@
         });
     }
 
-    async function loadEmbeddedPage(options) {
+    async function loadEmbeddedPage(options, forceReload = false) {
         const { key, url, slotId, fallbackTitle } = options;
         const state = embedCache[key];
         const slot = document.getElementById(slotId);
@@ -735,7 +735,7 @@
             });
         };
 
-        if (state.loaded) {
+        if (state.loaded && !forceReload) {
             renderEmbedTabsBar({
                 permKey: key,
                 tabs: state.tabs,
@@ -748,12 +748,27 @@
         state.loading = true;
 
         try {
-            const res = await fetch(url, { cache: "no-store" });
+            const sep = url.includes("?") ? "&" : "?";
+            const bustUrl = `${url}${sep}_ts=${Date.now()}`;
+            const res = await fetch(bustUrl, { cache: "no-store" });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const htmlText = await res.text();
 
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, "text/html");
+
+            // Styles aus eingebetteter Seite übernehmen
+            const styleId = `embedStyle_${key}`;
+            document.getElementById(styleId)?.remove();
+            const stylesText = Array.from(doc.querySelectorAll("style"))
+                .map(s => s.textContent || "")
+                .join("\n");
+            if (stylesText.trim()) {
+                const styleEl = document.createElement("style");
+                styleEl.id = styleId;
+                styleEl.textContent = stylesText;
+                document.head.appendChild(styleEl);
+            }
 
             const rawTabButtons = Array.from(doc.querySelectorAll(".mgmt-tabs-bar .mgmt-tab-btn, .mgmt-tab-btn, [role='tab']"));
             const tabs = rawTabButtons.map((btn, idx) => ({
@@ -790,13 +805,21 @@
                 state.activeId = "default";
             }
 
-            doc.querySelectorAll("script:not([src])").forEach(sc => {
-                if (sc.textContent && sc.textContent.trim()) {
-                    const s = document.createElement("script");
-                    s.textContent = sc.textContent;
-                    slot.appendChild(s);
-                }
+            // Modals/Backdrops außerhalb von <main> ebenfalls mitnehmen, falls vorhanden
+            doc.querySelectorAll(".modal-backdrop").forEach(modal => {
+                const clone = modal.cloneNode(true);
+                slot.appendChild(clone);
             });
+
+            // Inline-Scripts isoliert ausführen, um const-Kollisionen zu vermeiden
+            const scriptsText = Array.from(doc.querySelectorAll("script:not([src])"))
+                .map(sc => sc.textContent || "")
+                .join("\n;\n");
+            if (scriptsText.trim()) {
+                const runner = document.createElement("script");
+                runner.textContent = `(() => {\n${scriptsText}\n})();`;
+                slot.appendChild(runner);
+            }
 
             state.loaded = true;
             renderEmbedTabsBar({
@@ -805,8 +828,10 @@
                 activeId: state.activeId,
                 onSelectTab: applyActivePanel
             });
-        } catch {
-            slot.innerHTML = `<iframe class="page-embed-frame" src="${url}" title="${escapeAttr(fallbackTitle)}"></iframe>`;
+        } catch (err) {
+            console.error(`Fehler beim Einbetten von ${url}:`, err);
+            const sep = url.includes("?") ? "&" : "?";
+            slot.innerHTML = `<iframe class="page-embed-frame" src="${url}${sep}_ts=${Date.now()}" title="${escapeAttr(fallbackTitle)}"></iframe>`;
             state.tabs = [{ id: "iframe", label: fallbackTitle }];
             state.activeId = "iframe";
             state.loaded = true;
@@ -821,22 +846,22 @@
         }
     }
 
-    function loadMembersPage() {
+    function loadMembersPage(forceReload = false) {
         return loadEmbeddedPage({
             key: "mitglieder",
             url: MEMBERS_PAGE_URL,
             slotId: "membersContentSlot",
             fallbackTitle: "Mitglieder"
-        });
+        }, forceReload);
     }
 
-    function loadCashbookPage() {
+    function loadCashbookPage(forceReload = false) {
         return loadEmbeddedPage({
             key: "kassenbuch",
             url: CASHBOOK_PAGE_URL,
             slotId: "cashbookContentSlot",
             fallbackTitle: "Kassenbuch"
-        });
+        }, forceReload);
     }
 
     function enforcePermissions() {
