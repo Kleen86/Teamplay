@@ -7,17 +7,22 @@
     <!-- Bindet dein bestehendes Stylesheet ein -->
     <link rel="stylesheet" href="styles.css">
     <style>
-        /* Grundfarbe Königsblau (Fallback, falls styles.css lokal noch nicht geladen ist) */
+        /* Fallback-Variablen exakt an die Vorlage (Königsblau mit heller Abstufung) angepasst */
         :root {
-            --crest-dark: #0f172a;
+            --crest-dark: #08437d;
             --crest-primary: #1d4ed8;
-            --crest-soft: #f8fafc;
-            --crest-border: #cbd5e1;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
             --text-muted: #64748b;
         }
 
         /* Theme-Farbschema (kompatibel mit deinem Theme-Picker) */
-        [data-theme="blue"]  { --crest-primary: #1d4ed8; }
+        [data-theme="blue"]  {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+        }
         [data-theme="green"] { --crest-primary: #15803d; }
         [data-theme="red"]   { --crest-primary: #b91c1c; }
         [data-theme="amber"] { --crest-primary: #b45309; }
@@ -41,18 +46,18 @@
             align-items: center;
             gap: 0.45rem;
             padding: 0.55rem 0.9rem;
-            border: 1px solid rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.22);
             border-radius: 999px;
-            background: #1d4ed8;
+            background: var(--crest-dark, #08437d);
             color: #f8fafc;
             font-size: 0.82rem;
             font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 8px 20px rgba(29, 78, 216, 0.32);
+            box-shadow: 0 8px 20px rgba(8, 67, 125, 0.28);
             transition: transform 0.15s ease, background 0.15s ease;
         }
         .dev-fab:hover {
-            background: #1e40af;
+            background: #0a549c;
             transform: translateY(-1px);
         }
 
@@ -65,8 +70,8 @@
             z-index: 9500;
             background: #ffffff;
             color: #0f172a;
-            border-left: 1px solid #cbd5e1;
-            box-shadow: -8px 0 30px rgba(15, 23, 42, 0.18);
+            border-left: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: -8px 0 30px rgba(8, 67, 125, 0.18);
             display: flex;
             flex-direction: column;
             transform: translateX(100%);
@@ -81,14 +86,14 @@
             align-items: center;
             justify-content: space-between;
             padding: 0.85rem 1rem;
-            background: #1d4ed8;
+            background: var(--crest-dark, #08437d);
             color: #f8fafc;
             font-weight: 700;
             font-size: 0.92rem;
         }
         .dev-drawer-header button {
             background: transparent;
-            border: 1px solid rgba(255,255,255,0.3);
+            border: 1px solid rgba(255,255,255,0.28);
             color: #f8fafc;
             border-radius: 6px;
             padding: 0.15rem 0.5rem;
@@ -96,8 +101,8 @@
         }
         .dev-drawer-tabs {
             display: flex;
-            border-bottom: 1px solid #e2e8f0;
-            background: #f8fafc;
+            border-bottom: 1px solid var(--crest-border, #c6d8ec);
+            background: var(--crest-soft, #eef4fa);
             overflow-x: auto;
         }
         .dev-tab-btn {
@@ -113,8 +118,8 @@
             white-space: nowrap;
         }
         .dev-tab-btn.active {
-            color: var(--crest-primary);
-            border-bottom-color: var(--crest-primary);
+            color: var(--crest-dark, #08437d);
+            border-bottom-color: var(--crest-dark, #08437d);
             background: #ffffff;
         }
         .dev-drawer-body {
@@ -141,16 +146,16 @@
         .dev-field label {
             font-size: 0.76rem;
             font-weight: 700;
-            color: #334155;
+            color: var(--crest-dark, #08437d);
         }
         .dev-field input,
         .dev-field select,
         .dev-field textarea {
             padding: 0.45rem 0.6rem;
-            border: 1px solid #cbd5e1;
+            border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
             font-size: 0.84rem;
-            background: #f8fafc;
+            background: var(--crest-soft, #eef4fa);
             color: #0f172a;
         }
         .dev-field textarea {
@@ -167,25 +172,24 @@
         }
         .dev-btn {
             padding: 0.48rem 0.75rem;
-            border: 1px solid #cbd5e1;
+            border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
-            background: #f8fafc;
-            color: #0f172a;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
             font-size: 0.8rem;
             font-weight: 700;
             cursor: pointer;
         }
         .dev-btn:hover {
-            background: #e2e8f0;
+            background: #dce8f5;
         }
         .dev-btn-primary {
-            background: var(--crest-primary);
-            border-color: var(--crest-primary);
+            background: var(--crest-dark, #08437d);
+            border-color: var(--crest-dark, #08437d);
             color: #ffffff;
         }
         .dev-btn-primary:hover {
-            filter: brightness(0.92);
-            background: var(--crest-primary);
+            background: #0a549c;
         }
         .dev-btn-danger {
             background: #fee2e2;
@@ -206,9 +210,9 @@
             justify-content: space-between;
             gap: 0.4rem;
             padding: 0.4rem 0.55rem;
-            border: 1px solid #e2e8f0;
+            border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
-            background: #f8fafc;
+            background: var(--crest-soft, #eef4fa);
             font-size: 0.8rem;
         }
         .dev-list-item button {
@@ -227,8 +231,8 @@
         }
         .dev-drawer-footer {
             padding: 0.75rem 1rem;
-            border-top: 1px solid #e2e8f0;
-            background: #f8fafc;
+            border-top: 1px solid var(--crest-border, #c6d8ec);
+            background: var(--crest-soft, #eef4fa);
             display: flex;
             flex-direction: column;
             gap: 0.45rem;
@@ -240,10 +244,10 @@
         }
     </style>
 </head>
-<body data-theme="blue" style="background:#1d4ed8;">
+<body data-theme="blue">
 
 <!-- ==================== HEADER (gleiche Größe & Struktur) ==================== -->
-<header style="background:#1d4ed8;">
+<header>
     <div class="header-left">
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
@@ -350,7 +354,7 @@
             <div class="dev-field">
                 <label for="devThemeSelect">Vereinsfarbe (Theme)</label>
                 <select id="devThemeSelect">
-                    <option value="blue">Königsblau (#1d4ed8)</option>
+                    <option value="blue">Blau (#1d4ed8)</option>
                     <option value="green">Grün (#15803d)</option>
                     <option value="red">Rot (#b91c1c)</option>
                     <option value="amber">Amber (#b45309)</option>
@@ -371,7 +375,7 @@
             </div>
             <ul class="dev-list" id="devClubList"></ul>
 
-            <hr style="border:none; border-top:1px solid #e2e8f0; width:100%;">
+            <hr style="border:none; border-top:1px solid var(--crest-border, #c6d8ec); width:100%;">
 
             <div class="dev-field">
                 <label>Bereich „Sparten“ – Sparte hinzufügen</label>
@@ -395,7 +399,7 @@
             </div>
             <ul class="dev-list" id="devTabsList"></ul>
 
-            <hr style="border:none; border-top:1px solid #e2e8f0; width:100%;">
+            <hr style="border:none; border-top:1px solid var(--crest-border, #c6d8ec); width:100%;">
 
             <div class="dev-field">
                 <label for="devCardTitleInput">Neue Inhalts-Karte (panel-card) im aktiven Tab</label>
@@ -426,14 +430,8 @@
 <script>
 (() => {
     const STORAGE_KEY = "vereinsverwaltung_layout_builder_v1";
-    const THEME_COLORS = {
-        blue: "#1d4ed8",
-        green: "#15803d",
-        red: "#b91c1c",
-        amber: "#b45309",
-        slate: "#334155"
-    };
 
+    // Basis-Zustand (startet bewusst leer bei Verein, Sparten & Tabs)
     const defaultState = () => ({
         headerTitle: "Gesamtverein",
         headerSubtitle: "Neuer Bereich",
@@ -441,9 +439,9 @@
         logoText: "V",
         userEmail: "–",
         theme: "blue",
-        clubNav: [],
-        deptNav: [],
-        tabs: [],
+        clubNav: [],     // [{ id, label, href }]
+        deptNav: [],     // [{ id, icon, name }]
+        tabs: [],        // [{ id, label, cards: [{ id, title, html }] }]
         activeTabId: null
     });
 
@@ -487,6 +485,7 @@
             .replace(/"/g, "&quot;");
     }
 
+    // ==================== SIDEBAR TOGGLE ====================
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
     function toggleSidebar(open) {
@@ -497,22 +496,17 @@
     document.getElementById("closeSidebar").addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay.addEventListener("click", () => toggleSidebar(false));
 
+    // ==================== RENDER-FUNKTIONEN ====================
     function renderAll() {
-        const themeKey = state.theme || "blue";
-        const primaryColor = THEME_COLORS[themeKey] || THEME_COLORS.blue;
-
-        document.body.setAttribute("data-theme", themeKey);
-        document.body.style.background = primaryColor;
-        document.documentElement.style.setProperty("--crest-primary", primaryColor);
-        const headerEl = document.querySelector("header");
-        if (headerEl) headerEl.style.background = primaryColor;
-
+        // Header & Theme
+        document.body.setAttribute("data-theme", state.theme || "blue");
         document.getElementById("headerTitle").textContent = state.headerTitle || "Gesamtverein";
         document.getElementById("headerSubtitle").textContent = state.headerSubtitle || "";
         document.getElementById("roleBadge").textContent = state.roleBadge || "–";
         document.getElementById("headerLogoFallback").textContent = state.logoText || "V";
         document.getElementById("sidebarUserEmail").textContent = state.userEmail || "–";
 
+        // Sidebar: Verein
         const clubWrap = document.getElementById("sidebarClubList");
         clubWrap.innerHTML = "";
         if (!state.clubNav.length) {
@@ -530,6 +524,7 @@
             });
         }
 
+        // Sidebar: Sparten
         const deptWrap = document.getElementById("sidebarDepartmentsContainer");
         deptWrap.innerHTML = "";
         if (!state.deptNav.length) {
@@ -554,6 +549,7 @@
             });
         }
 
+        // Tab-Leiste & Hauptbereich
         const tabsBar = document.getElementById("mgmtTabsBar");
         const pageStack = document.getElementById("pageStack");
         tabsBar.innerHTML = "";
@@ -616,6 +612,7 @@
     }
 
     function renderDevLists() {
+        // Inputs synchronisieren
         document.getElementById("devTitleInput").value = state.headerTitle;
         document.getElementById("devSubtitleInput").value = state.headerSubtitle;
         document.getElementById("devRoleInput").value = state.roleBadge;
@@ -623,6 +620,7 @@
         document.getElementById("devUserEmailInput").value = state.userEmail;
         document.getElementById("devThemeSelect").value = state.theme;
 
+        // Verein-Liste
         const devClubList = document.getElementById("devClubList");
         devClubList.innerHTML = "";
         state.clubNav.forEach(item => {
@@ -639,6 +637,7 @@
             devClubList.appendChild(li);
         });
 
+        // Sparten-Liste
         const devDeptList = document.getElementById("devDeptList");
         devDeptList.innerHTML = "";
         state.deptNav.forEach(dept => {
@@ -655,6 +654,7 @@
             devDeptList.appendChild(li);
         });
 
+        // Tabs-Liste
         const devTabsList = document.getElementById("devTabsList");
         devTabsList.innerHTML = "";
         state.tabs.forEach(tab => {
@@ -673,6 +673,7 @@
         });
     }
 
+    // ==================== DEV-DRAWER EVENTS ====================
     const devDrawer = document.getElementById("devDrawer");
     const toggleDev = (force) => devDrawer.classList.toggle("open", force);
 
@@ -693,6 +694,7 @@
         });
     });
 
+    // Header Inputs live binden
     ["devTitleInput", "devSubtitleInput", "devRoleInput", "devLogoTextInput", "devUserEmailInput"].forEach(id => {
         document.getElementById(id).addEventListener("input", (e) => {
             const map = {
@@ -712,6 +714,7 @@
         renderAll();
     });
 
+    // Verein hinzufügen
     document.getElementById("devAddClubItemBtn").addEventListener("click", () => {
         const label = document.getElementById("devClubItemName").value.trim();
         const href = document.getElementById("devClubItemHref").value.trim() || "#";
@@ -722,6 +725,7 @@
         renderAll();
     });
 
+    // Sparte hinzufügen
     document.getElementById("devAddDeptBtn").addEventListener("click", () => {
         const icon = document.getElementById("devDeptIcon").value.trim() || "🏅";
         const name = document.getElementById("devDeptName").value.trim();
@@ -731,6 +735,7 @@
         renderAll();
     });
 
+    // Tab hinzufügen
     document.getElementById("devAddTabBtn").addEventListener("click", () => {
         const label = document.getElementById("devTabLabelInput").value.trim();
         if (!label) return;
@@ -742,6 +747,7 @@
         renderAll();
     });
 
+    // Karte hinzufügen
     document.getElementById("devAddCardBtn").addEventListener("click", () => {
         if (!state.tabs.length) {
             const firstTab = { id: uid("tab"), label: "Übersicht", cards: [] };
@@ -757,9 +763,8 @@
         renderAll();
     });
 
+    // ==================== EXPORT (sauberes HTML ohne Dev-Tools) ====================
     function buildCleanHtml() {
-        const themeKey = state.theme || "blue";
-        const primaryColor = THEME_COLORS[themeKey] || THEME_COLORS.blue;
         const headerHtml = document.querySelector("header").outerHTML;
         const overlayHtml = document.getElementById("sidebarOverlay").outerHTML;
         const sidebarHtml = document.getElementById("sidebar").outerHTML;
@@ -773,11 +778,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${escapeHtml(state.headerTitle)} – ${escapeHtml(state.headerSubtitle)}</title>
     <link rel="stylesheet" href="styles.css">
-    <style>
-        :root { --crest-primary: ${primaryColor}; }
-    </style>
 </head>
-<body data-theme="${escapeHtml(themeKey)}" style="background:${primaryColor};">
+<body data-theme="${escapeHtml(state.theme)}">
 
 ${headerHtml}
 
