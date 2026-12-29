@@ -811,6 +811,7 @@
                 window.__embeddedPageHooks[${JSON.stringify(key)}] = {
                     activateTab: async (tabId) => {
                         if (typeof switchTab === "function") await switchTab(tabId);
+                        else if (typeof switchMgmtTab === "function") await switchMgmtTab(tabId);
                     },
                     reload: async () => {
                         if (typeof syncClubUsersFromFirebase === "function") await syncClubUsersFromFirebase();
@@ -818,6 +819,10 @@
                         if (typeof renderPendingRequests === "function") renderPendingRequests();
                         if (typeof renderBannedUsers === "function") renderBannedUsers();
                         if (typeof renderFeeModels === "function") renderFeeModels();
+                        if (typeof renderDepartmentsManager === "function") renderDepartmentsManager();
+                        if (typeof renderHalls === "function") renderHalls();
+                        if (typeof renderTrainingSchedules === "function") renderTrainingSchedules();
+                        if (typeof renderClubDocs === "function") renderClubDocs();
                     }
                 };
             `;
@@ -901,11 +906,12 @@
                 panels.forEach((panel, idx) => {
                     const tabInfo = tabs[idx] || { id: panel.id || `panel_${idx}`, label: `Bereich ${idx + 1}` };
                     const panelId = panel.id ? panel.id.replace(/^tabPanel_/, "") : tabInfo.id;
-                    normalizedTabs.push({ id: panelId, label: tabInfo.label });
+                    const resolvedId = tabInfo.id || panelId;
+                    normalizedTabs.push({ id: resolvedId, label: tabInfo.label });
 
                     const wrapper = document.createElement("div");
                     wrapper.className = `embed-subpanel ${idx === 0 ? "" : "hidden"}`.trim();
-                    wrapper.dataset.embedPanel = panelId;
+                    wrapper.dataset.embedPanel = resolvedId;
                     wrapper.innerHTML = panel.innerHTML;
                     tempWrap.appendChild(wrapper);
                 });
@@ -919,7 +925,7 @@
                 state.activeId = "default";
             }
 
-            doc.querySelectorAll(".modal-backdrop").forEach(modal => {
+            doc.querySelectorAll(".modal-backdrop, .modal-overlay").forEach(modal => {
                 tempWrap.appendChild(modal.cloneNode(true));
             });
 
