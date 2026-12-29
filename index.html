@@ -371,6 +371,79 @@
     </div>
 </div>
 
+<!-- Entkoppelter UI-Block: Tabs, Admin-Button und Modals funktionieren sofort -->
+<script>
+    (() => {
+        const authMainView = document.getElementById('authMainView');
+        const clubPendingInfoView = document.getElementById('clubPendingInfoView');
+        const memberPendingInfoView = document.getElementById('memberPendingInfoView');
+        const tabLogin = document.getElementById('tabLogin');
+        const tabRegister = document.getElementById('tabRegister');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const msgBox = document.getElementById('msgBox');
+
+        function showLoginTab() {
+            clubPendingInfoView?.classList.remove('active');
+            memberPendingInfoView?.classList.remove('active');
+            if (authMainView) authMainView.style.display = 'block';
+            tabLogin?.classList.add('active');
+            tabRegister?.classList.remove('active');
+            if (loginForm) loginForm.style.display = 'block';
+            if (registerForm) registerForm.style.display = 'none';
+            if (msgBox) msgBox.className = 'msg';
+        }
+
+        function showRegisterTab() {
+            clubPendingInfoView?.classList.remove('active');
+            memberPendingInfoView?.classList.remove('active');
+            if (authMainView) authMainView.style.display = 'block';
+            tabRegister?.classList.add('active');
+            tabLogin?.classList.remove('active');
+            if (registerForm) registerForm.style.display = 'block';
+            if (loginForm) loginForm.style.display = 'none';
+            if (msgBox) msgBox.className = 'msg';
+        }
+
+        window.__teamplayShowLoginTab = showLoginTab;
+
+        tabLogin?.addEventListener('click', showLoginTab);
+        tabRegister?.addEventListener('click', showRegisterTab);
+        document.getElementById('backToLoginFromInfoBtn')?.addEventListener('click', showLoginTab);
+        document.getElementById('backToLoginFromMemberInfoBtn')?.addEventListener('click', showLoginTab);
+
+        const resetModal = document.getElementById('resetModal');
+        document.getElementById('openResetModalBtn')?.addEventListener('click', () => {
+            const resetMsgBox = document.getElementById('resetMsgBox');
+            const loginEmail = document.getElementById('loginEmail');
+            const resetEmail = document.getElementById('resetEmail');
+            if (resetMsgBox) resetMsgBox.className = 'msg';
+            if (loginEmail?.value.trim() && resetEmail) resetEmail.value = loginEmail.value.trim();
+            resetModal?.classList.add('open');
+            resetEmail?.focus();
+        });
+        document.getElementById('closeResetModalBtn')?.addEventListener('click', () => resetModal?.classList.remove('open'));
+        document.getElementById('cancelResetBtn')?.addEventListener('click', () => resetModal?.classList.remove('open'));
+
+        const adminModal = document.getElementById('platformAdminLoginModal');
+        const dashboardModal = document.getElementById('platformDashboardModal');
+
+        document.getElementById('openPlatformAdminBtn')?.addEventListener('click', () => {
+            if (typeof window.__teamplayOpenAdmin === 'function') {
+                window.__teamplayOpenAdmin();
+            } else {
+                const msg = document.getElementById('platformAdminLoginMsg');
+                if (msg) msg.className = 'msg';
+                adminModal?.classList.add('open');
+                document.getElementById('platformAdminEmail')?.focus();
+            }
+        });
+        document.getElementById('closePlatformAdminLoginBtn')?.addEventListener('click', () => adminModal?.classList.remove('open'));
+        document.getElementById('cancelPlatformAdminLoginBtn')?.addEventListener('click', () => adminModal?.classList.remove('open'));
+        document.getElementById('closePlatformDashboardBtn')?.addEventListener('click', () => dashboardModal?.classList.remove('open'));
+    })();
+</script>
+
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
@@ -385,6 +458,7 @@
     const firebaseConfig = {
         apiKey: "AIzaSyC6NPP86dwgWIsz3AmiSPsaMwnfOnFWc-Y",
         authDomain: "teamplay-cff92.firebaseapp.com",
+        databaseURL: "https://teamplay-cff92-default-rtdb.firebaseio.com",
         projectId: "teamplay-cff92",
         storageBucket: "teamplay-cff92.firebasestorage.app",
         messagingSenderId: "606283392939",
@@ -395,8 +469,7 @@
     const app = initializeApp(firebaseConfig);
     try { getAnalytics(app); } catch (_) {}
     const auth = getAuth(app);
-    // Falls deine RTDB eine regionale URL hat, hier ergänzen: getDatabase(app, "https://...")
-    const db = getDatabase(app);
+    const db = getDatabase(app, firebaseConfig.databaseURL);
 
     const BOARD_ADMIN_FLAG = 'openBoardAdminDash';
     const TARGET_PAGE = 'sparte.html';
@@ -406,8 +479,6 @@
     const authMainView = document.getElementById('authMainView');
     const clubPendingInfoView = document.getElementById('clubPendingInfoView');
     const memberPendingInfoView = document.getElementById('memberPendingInfoView');
-    const tabLogin = document.getElementById('tabLogin');
-    const tabRegister = document.getElementById('tabRegister');
     const loginForm = document.getElementById('loginForm');
     const loginBtn = document.getElementById('loginBtn');
     const loginClubInput = document.getElementById('loginClub');
@@ -428,13 +499,11 @@
     const regScopeHint = document.getElementById('regScopeHint');
     const msgBox = document.getElementById('msgBox');
 
-    const resetModal = document.getElementById('resetModal');
     const resetPasswordForm = document.getElementById('resetPasswordForm');
     const resetEmailInput = document.getElementById('resetEmail');
     const resetMsgBox = document.getElementById('resetMsgBox');
     const sendResetBtn = document.getElementById('sendResetBtn');
 
-    const openPlatformAdminBtn = document.getElementById('openPlatformAdminBtn');
     const platformAdminLoginModal = document.getElementById('platformAdminLoginModal');
     const platformAdminLoginForm = document.getElementById('platformAdminLoginForm');
     const platformAdminLoginMsg = document.getElementById('platformAdminLoginMsg');
@@ -463,32 +532,6 @@
             .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
         return base || 'verein';
     }
-
-    function switchToLoginTab() {
-        clubPendingInfoView.classList.remove('active');
-        memberPendingInfoView.classList.remove('active');
-        authMainView.style.display = 'block';
-        tabLogin.classList.add('active');
-        tabRegister.classList.remove('active');
-        loginForm.style.display = 'block';
-        registerForm.style.display = 'none';
-        msgBox.className = 'msg';
-    }
-
-    tabLogin.addEventListener('click', switchToLoginTab);
-    tabRegister.addEventListener('click', () => {
-        clubPendingInfoView.classList.remove('active');
-        memberPendingInfoView.classList.remove('active');
-        authMainView.style.display = 'block';
-        tabRegister.classList.add('active');
-        tabLogin.classList.remove('active');
-        registerForm.style.display = 'block';
-        loginForm.style.display = 'none';
-        msgBox.className = 'msg';
-    });
-
-    document.getElementById('backToLoginFromInfoBtn').addEventListener('click', switchToLoginTab);
-    document.getElementById('backToLoginFromMemberInfoBtn').addEventListener('click', switchToLoginTab);
 
     function applyPlatformLogo(logoDataUrl) {
         const authImg = document.getElementById('authLogoImg');
@@ -689,16 +732,6 @@
         else await loadClubDepartments(regExistingClub.value);
     });
 
-    document.getElementById('openResetModalBtn').addEventListener('click', () => {
-        resetMsgBox.className = 'msg';
-        const val = document.getElementById('loginEmail').value.trim();
-        if (val) resetEmailInput.value = val;
-        resetModal.classList.add('open');
-        resetEmailInput.focus();
-    });
-    document.getElementById('closeResetModalBtn').addEventListener('click', () => resetModal.classList.remove('open'));
-    document.getElementById('cancelResetBtn').addEventListener('click', () => resetModal.classList.remove('open'));
-
     resetPasswordForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = resetEmailInput.value.trim();
@@ -731,7 +764,7 @@
         return (boardSnap?.exists() && boardSnap.val() === true) || (legacySnap?.exists() && legacySnap.val() === true);
     }
 
-    openPlatformAdminBtn.addEventListener('click', async () => {
+    window.__teamplayOpenAdmin = async () => {
         if (auth.currentUser && await isUidBoardAdmin(auth.currentUser.uid)) {
             sessionStorage.setItem(BOARD_ADMIN_FLAG, '1');
             isBoardAdminSession = true;
@@ -739,16 +772,14 @@
             openBoardAdminDashboard();
             return;
         }
-        const emailSnap = await get(ref(db, 'platformConfig/boardAdminEmail')).catch(() => null);
         const adminEmailInput = document.getElementById('platformAdminEmail');
-        if (emailSnap?.exists() && !adminEmailInput.value) adminEmailInput.value = emailSnap.val();
         platformAdminLoginMsg.className = 'msg';
         platformAdminLoginModal.classList.add('open');
         adminEmailInput.focus();
-    });
 
-    document.getElementById('closePlatformAdminLoginBtn').addEventListener('click', () => platformAdminLoginModal.classList.remove('open'));
-    document.getElementById('cancelPlatformAdminLoginBtn').addEventListener('click', () => platformAdminLoginModal.classList.remove('open'));
+        const emailSnap = await get(ref(db, 'platformConfig/boardAdminEmail')).catch(() => null);
+        if (emailSnap?.exists() && !adminEmailInput.value) adminEmailInput.value = emailSnap.val();
+    };
 
     document.getElementById('platformAdminResetBtn').addEventListener('click', async () => {
         const email = document.getElementById('platformAdminEmail').value.trim();
@@ -821,7 +852,6 @@
         platformDashboardModal.classList.add('open');
     }
 
-    document.getElementById('closePlatformDashboardBtn').addEventListener('click', () => platformDashboardModal.classList.remove('open'));
     document.getElementById('platformAdminLogoutBtn').addEventListener('click', async () => {
         sessionStorage.removeItem(BOARD_ADMIN_FLAG);
         isBoardAdminSession = false;
@@ -829,7 +859,7 @@
         cleanupClubsListener();
         platformDashboardModal.classList.remove('open');
         await signOut(auth);
-        switchToLoginTab();
+        if (typeof window.__teamplayShowLoginTab === 'function') window.__teamplayShowLoginTab();
         showMsg('Boardadmin abgemeldet.', 'success');
     });
 
