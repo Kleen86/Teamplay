@@ -38,7 +38,6 @@
       padding: 18px 16px 36px;
     }
 
-    /* Top Bar mit Admin-Button wie im Screenshot */
     .topbar {
       width: 100%;
       max-width: 460px;
@@ -68,7 +67,6 @@
       transform: scale(0.98);
     }
 
-    /* Hauptkarte */
     .card {
       width: 100%;
       max-width: 460px;
@@ -120,7 +118,6 @@
       color: var(--slate-600);
     }
 
-    /* Segmented Toggle */
     .segmented {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -149,7 +146,6 @@
       box-shadow: 0 4px 12px rgba(15, 79, 142, 0.28);
     }
 
-    /* Formulare */
     .field {
       margin-bottom: 18px;
       position: relative;
@@ -180,7 +176,6 @@
       box-shadow: 0 0 0 3px rgba(26, 102, 179, 0.16);
     }
 
-    /* Such-Dropdown für Vereine */
     .search-results {
       position: absolute;
       left: 0;
@@ -339,7 +334,6 @@
       color: var(--warning);
     }
 
-    /* Modal für Boardadmin */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -388,7 +382,6 @@
       color: var(--slate-600);
     }
 
-    /* Admin-Dashboard */
     .dashboard {
       width: 100%;
       max-width: 820px;
@@ -490,7 +483,6 @@
     <button type="button" class="admin-btn" id="openAdminBtn">Admin</button>
   </div>
 
-  <!-- Login / Registrieren Karte -->
   <main class="card" id="authCard">
     <div class="brand-header">
       <div class="tp-badge" aria-hidden="true">TP</div>
@@ -508,7 +500,6 @@
     </div>
 
     <form id="authForm" novalidate>
-      <!-- Vereinssuche (auf Anmelde- und Registrierungsseite sichtbar, Suche ab 2 Zeichen) -->
       <div class="field" id="clubSearchField">
         <label for="clubSearchInput">Verein suchen (ab 2 Buchstaben) *</label>
         <input
@@ -546,7 +537,6 @@
     </form>
   </main>
 
-  <!-- Boardadmin Bereich (2 Seiten: Vereine anlegen / Nutzer freigeben) -->
   <section class="dashboard" id="adminDashboard" aria-label="Boardadmin Bereich">
     <div class="dash-head">
       <div>
@@ -568,7 +558,6 @@
       </button>
     </div>
 
-    <!-- Seite 1: Vereine anlegen -->
     <div id="adminPageClubs">
       <form id="createClubForm">
         <div class="grid-2">
@@ -598,7 +587,6 @@
       </div>
     </div>
 
-    <!-- Seite 2: Nutzer freigeben (nur erster Nutzer eines Vereins) -->
     <div id="adminPageApprovals" class="hidden">
       <p class="lead" style="margin-top:0;">
         Hier erscheint ausschließlich der <strong>erste registrierte Nutzer eines Vereins</strong>. Nach der Freigabe erhält er das Recht <strong>Admin</strong>. Alle weiteren Nutzer werden auf <code>Hauptseite.html</code> verwaltet.
@@ -610,7 +598,6 @@
     </div>
   </section>
 
-  <!-- Zusatzfenster (Modal) für Boardadmin Setup & Login -->
   <div class="modal-backdrop" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
     <div class="modal">
       <div class="modal-header">
@@ -638,20 +625,18 @@
   </div>
 
   <script>
-    // Firebase Realtime Database Basis-URL (Region: europe-west1 / westeurope)
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const MAIN_PAGE = "Hauptseite.html";
 
     const SESSION_KEY = "teamplay_boardadmin_session";
     const USER_SESSION_KEY = "teamplay_user_session";
 
-    let authMode = "login"; // "login" | "register"
-    let adminModalMode = "login"; // "setup" | "login" | "error"
+    let authMode = "login";
+    let adminModalMode = "login";
     let clubsCache = {};
     let selectedClubId = "";
     let selectedClubName = "";
 
-    // DOM Elemente
     const authCard = document.getElementById("authCard");
     const adminDashboard = document.getElementById("adminDashboard");
     const adminModal = document.getElementById("adminModal");
@@ -836,7 +821,6 @@
       }
     });
 
-    // Login / Registrieren Toggle
     function setAuthMode(mode, preserveStatus = false) {
       authMode = mode;
       const isLogin = mode === "login";
@@ -858,13 +842,16 @@
     tabRegister.addEventListener("click", () => setAuthMode("register"));
 
     function redirectToMainPage(sessionData) {
-      localStorage.setItem(USER_SESSION_KEY, JSON.stringify(sessionData));
+      const serialized = JSON.stringify(sessionData);
+      localStorage.setItem(USER_SESSION_KEY, serialized);
+      try {
+        sessionStorage.setItem(USER_SESSION_KEY, serialized);
+      } catch (_) {}
       setTimeout(() => {
         window.location.href = MAIN_PAGE;
       }, 350);
     }
 
-    // Registrieren & Einloggen
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearStatus(authStatus);
@@ -953,7 +940,6 @@
           return;
         }
 
-        // Login: Nutzer MUSS im ausgewählten Verein in Firebase angelegt sein
         const clubUser = existingUsers[userKey];
         if (!clubUser) {
           setStatus(authStatus, `Der Nutzer ist im Verein „${clubName}“ nicht angelegt.`, "error");
@@ -994,7 +980,6 @@
       setStatus(authStatus, "Bitte wende dich für das Zurücksetzen deines Passworts an deinen Vereins- oder Boardadmin.", "info");
     });
 
-    // Adminbereich Navigation (2 Seiten)
     function switchAdminPage(page) {
       const isClubs = page === "clubs";
       adminNavClubs.classList.toggle("active", isClubs);
@@ -1015,7 +1000,6 @@
     adminNavClubs.addEventListener("click", () => switchAdminPage("clubs"));
     adminNavApprovals.addEventListener("click", () => switchAdminPage("approvals"));
 
-    // Boardadmin Modal
     async function checkBoardAdminState() {
       clearStatus(adminModalStatus);
       adminModalTitle.textContent = "Boardadmin";
@@ -1136,7 +1120,6 @@
       authCard.classList.remove("hidden");
     });
 
-    // Vereine anlegen
     createClubForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearStatus(clubStatus);
@@ -1214,7 +1197,6 @@
       }
     }
 
-    // Seite 2: Nur der erste Nutzer eines Vereins (noch nicht freigegeben)
     async function renderPendingClubAdmins() {
       approvalList.innerHTML = '<div class="club-meta">Lade offene Vereins-Admins…</div>';
       try {
@@ -1282,7 +1264,6 @@
       }
     }
 
-    // Initiales Laden & Session-Check
     ensureClubsLoaded().catch(() => {});
 
     const existingAdminSession = sessionStorage.getItem(SESSION_KEY);
