@@ -43,6 +43,40 @@
             background: #0a549c;
         }
 
+        .sidebar-dept-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            margin-top: 0.45rem;
+        }
+
+        .sidebar-dept-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.52rem 0.8rem;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--crest-dark, #08437d);
+            font-size: 0.86rem;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .sidebar-dept-btn:hover {
+            background: var(--crest-soft, #eef4fa);
+        }
+
+        .sidebar-dept-btn.active {
+            background: var(--crest-primary, #1d4ed8);
+            border-color: var(--crest-primary, #1d4ed8);
+            color: #ffffff;
+        }
+
         .hidden {
             display: none !important;
         }
@@ -247,6 +281,7 @@
             <button type="button" class="menu-main-btn" id="sidebarSpartenverwaltungBtn">
                 <span>Spartenverwaltung</span>
             </button>
+            <div class="sidebar-dept-list" id="sidebarDeptList"></div>
         </div>
     </div>
 
@@ -272,7 +307,7 @@
                 <div class="panel-card">
                     <h2 id="membersHeading">Mitglieder, Rollen und Mannschaftszugehörigkeit</h2>
                     <p class="admin-note" id="membersScopeNote">
-                        Zeigt Nutzer des Vereins, die dieser Sparte zugeordnet sind. Rollenänderungen erfolgen spartenspezifisch bzw. zentral durch den Verein und sind hier nur lesbar.
+                        Zeigt Vereinsmitglieder aus dem Reiter „Mitglieder“, die für die aktuell gewählte Sparte mit einer Rolle eingetragen sind.
                     </p>
                     <div class="profile-feedback" id="membersFeedback"></div>
                     <div class="table-wrap">
@@ -445,23 +480,24 @@
     };
 
     const urlParams = new URLSearchParams(window.location.search);
-    const clubId = (urlParams.get("club") || sessionStorage.getItem("activeClubId") || "").trim();
-    const deptId = (urlParams.get("dept") || sessionStorage.getItem("activeDeptId") || "").trim();
+    let clubId = (urlParams.get("club") || sessionStorage.getItem("activeClubId") || "").trim();
+    let activeDeptId = (urlParams.get("dept") || sessionStorage.getItem("activeDeptId") || "").trim();
 
     if (clubId) sessionStorage.setItem("activeClubId", clubId);
-    if (deptId) sessionStorage.setItem("activeDeptId", deptId);
+    if (activeDeptId) sessionStorage.setItem("activeDeptId", activeDeptId);
 
     const state = {
         currentUser: null,
         clubMeta: { name: "Verein", logoUrl: "" },
-        deptMeta: { name: "Sparte", icon: "🏅" },
-        clubUsers: {},          // clubs/{clubId}/users
-        globalUsers: {},        // users/{uid}
-        deptMembers: {},        // clubs/{clubId}/departments/{deptId}/members
-        deptMemberRoles: {},    // clubs/{clubId}/departmentMembers/{deptId}/{uid}
-        joinRequests: {},       // clubs/{clubId}/departments/{deptId}/joinRequests
-        bannedUsers: {},        // clubs/{clubId}/departments/{deptId}/bannedUsers
-        teams: [],              // [{ name, category }]
+        departments: {},            // clubs/{clubId}/departments
+        clubMembers: {},            // clubs/{clubId}/members (Reiter Mitglieder des Vereins)
+        clubUsers: {},              // clubs/{clubId}/users
+        globalUsers: {},            // users/{uid}
+        deptMembers: {},            // clubs/{clubId}/departments/{deptId}/members
+        deptMemberRoles: {},        // clubs/{clubId}/departmentMembers/{deptId}/{uid}
+        joinRequests: {},           // clubs/{clubId}/departments/{deptId}/joinRequests
+        bannedUsers: {},            // clubs/{clubId}/departments/{deptId}/bannedUsers
+        teams: [],                  // [{ name, category }]
         teamCategoriesOrder: [],
         trainingSchedules: [],
         matchTimes: [],
@@ -470,8 +506,13 @@
 
     let activeAdminTab = "permissions";
     let draggedCategoryName = null;
-    let listenersAttached = false;
-    const unsubs = [];
+    let baseListenersAttached = false;
+    let deptUnsub = null;
+    let deptMembersUnsub = null;
+    let deptRolesUnsub = null;
+    let joinReqUnsub = null;
+    let bannedUnsub = null;
+    const baseUnsubs = [];
 
     function escapeHtml(str) {
         return String(str || "").replace(/[&<>"']/g, (c) => ({
@@ -494,13 +535,16 @@
     }
 
     function normalizeRole(role) {
-        const r = String(role || "reader").toLowerCase().trim();
+        if (role === null || role === undefined) return null;
+        const r = String(role).toLowerCase().trim();
+        if (!r) return null;
         if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
         if (r === "vorstand" || r === "board" || r === "president") return "vorstand";
         if (r === "kassenwart" || r === "treasurer") return "kassenwart";
         if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
         if (r === "captain") return "captain";
-        return "reader";
+        if (r === "reader" || r === "leser" || r === "member" || r === "mitglied") return "reader";
+        return r;
     }
 
     function formatRoleLabel(role) {
@@ -510,7 +554,43 @@
         if (r === "kassenwart") return "Kassenwart";
         if (r === "spartenleiter") return "Spartenleiter";
         if (r === "captain") return "Captain";
-        return "Leser";
+        if (r === "reader") return "Leser";
+        return String(role || "Leser");
+    }
+
+    function extractRoleForDept(uid, deptKey, clubMember, clubUser, deptMemberEntry, deptRoleEntry) {
+        if (!deptKey) return null;
+
+        // 1. Explizite Spartenrollen-Map im Verein
+        if (deptRoleEntry !== undefined && deptRoleEntry !== null) {
+            const raw = typeof deptRoleEntry === "string" ? deptRoleEntry : deptRoleEntry.role;
+            const norm = normalizeRole(raw);
+            if (norm) return norm;
+        }
+
+        // 2. Sparten-Mitgliedseintrag
+        if (deptMemberEntry && typeof deptMemberEntry === "object" && deptMemberEntry.role) {
+            const norm = normalizeRole(deptMemberEntry.role);
+            if (norm) return norm;
+        }
+
+        // 3. Vereins-Mitglieder-Objekt (clubs/{clubId}/members/{uid})
+        const cmRoles = clubMember?.departmentRoles || clubMember?.rolesByDepartment;
+        if (cmRoles && typeof cmRoles === "object" && Object.prototype.hasOwnProperty.call(cmRoles, deptKey)) {
+            const raw = typeof cmRoles[deptKey] === "string" ? cmRoles[deptKey] : cmRoles[deptKey]?.role;
+            const norm = normalizeRole(raw);
+            if (norm) return norm;
+        }
+
+        // 4. Vereins-User-Objekt (clubs/{clubId}/users/{uid})
+        const cuRoles = clubUser?.departmentRoles || clubUser?.rolesByDepartment;
+        if (cuRoles && typeof cuRoles === "object" && Object.prototype.hasOwnProperty.call(cuRoles, deptKey)) {
+            const raw = typeof cuRoles[deptKey] === "string" ? cuRoles[deptKey] : cuRoles[deptKey]?.role;
+            const norm = normalizeRole(raw);
+            if (norm) return norm;
+        }
+
+        return null;
     }
 
     function timeToMinutes(t) {
@@ -566,92 +646,110 @@
         return ordered;
     }
 
-    function getDeptLabel() {
-        return `${state.deptMeta.icon || "🏅"} ${state.deptMeta.name || deptId || "Sparte"}`.trim();
+    function getDeptMeta(deptKey = activeDeptId) {
+        const d = state.departments?.[deptKey] || {};
+        return {
+            name: d.name || deptKey || "Sparte",
+            icon: d.icon || "🏅"
+        };
     }
 
-    /* --- Vereins- & Sparten-Mitglieder zusammenführen --- */
+    function getDeptLabel(deptKey = activeDeptId) {
+        const meta = getDeptMeta(deptKey);
+        return `${meta.icon} ${meta.name}`.trim();
+    }
+
+    /* --- Vereinsmitglieder aus Reiter "Mitglieder" filtern nach Spartenrolle --- */
     function getDepartmentMemberEntries() {
-        const merged = new Map();
+        if (!activeDeptId) return [];
 
-        // 1. Sparten-Mitglieder aus departments/{deptId}/members
-        Object.entries(state.deptMembers || {}).forEach(([uid, m]) => {
-            if (!m || m.active === false) return;
-            merged.set(uid, { uid, deptEntry: m });
-        });
+        const clubMemberUids = new Set([
+            ...Object.keys(state.clubMembers || {}),
+            ...Object.keys(state.clubUsers || {})
+        ]);
 
-        // 2. Nutzer aus clubs/{clubId}/users, die dieser Sparte zugeordnet sind
-        Object.entries(state.clubUsers || {}).forEach(([uid, u]) => {
-            if (!u) return;
-            const deptList = Array.isArray(u.departments)
-                ? u.departments
-                : (u.departments && typeof u.departments === "object" ? Object.keys(u.departments) : []);
-            const hasDeptRole = Boolean(u.departmentRoles && Object.prototype.hasOwnProperty.call(u.departmentRoles, deptId));
-            const inDeptMembers = Boolean(state.deptMemberRoles && Object.prototype.hasOwnProperty.call(state.deptMemberRoles, uid));
-            const matchesSingleDept = u.departmentId === deptId || u.deptId === deptId;
+        const entries = [];
 
-            if (deptList.includes(deptId) || hasDeptRole || inDeptMembers || matchesSingleDept || merged.has(uid)) {
-                const prev = merged.get(uid) || { uid, deptEntry: {} };
-                merged.set(uid, { uid, deptEntry: prev.deptEntry, clubUser: u });
-            }
-        });
-
-        // 3. Explizite Einträge aus clubs/{clubId}/departmentMembers/{deptId}
-        Object.entries(state.deptMemberRoles || {}).forEach(([uid, roleInfo]) => {
+        clubMemberUids.forEach((uid) => {
             if (state.bannedUsers && state.bannedUsers[uid]) return;
-            const prev = merged.get(uid) || { uid, deptEntry: {} };
-            merged.set(uid, { ...prev, deptRoleEntry: roleInfo });
-        });
 
-        // Gesperrte Nutzer nicht in aktiver Mitgliederliste anzeigen
-        for (const uid of Array.from(merged.keys())) {
-            if (state.bannedUsers && state.bannedUsers[uid]) {
-                merged.delete(uid);
-            }
-        }
+            const clubMember = state.clubMembers?.[uid] || {};
+            const clubUser = state.clubUsers?.[uid] || {};
+            const globalUser = state.globalUsers?.[uid] || {};
+            const deptMemberEntry = state.deptMembers?.[uid] || {};
+            const deptRoleEntry = state.deptMemberRoles?.[uid];
 
-        return Array.from(merged.values()).map(({ uid, deptEntry = {}, clubUser = {}, deptRoleEntry }) => {
-            const globalUser = state.globalUsers[uid] || {};
+            // Nur Mitglieder einbringen, die für die aktive Sparte mit einer Rolle eingetragen sind
+            const deptRole = extractRoleForDept(uid, activeDeptId, clubMember, clubUser, deptMemberEntry, deptRoleEntry);
+            if (!deptRole) return;
 
             const firstName = String(
-                deptEntry.firstName ?? clubUser.firstName ?? globalUser.firstName ?? ""
+                clubMember.firstName ?? clubUser.firstName ?? globalUser.firstName ?? deptMemberEntry.firstName ?? ""
             ).trim();
             const lastName = String(
-                deptEntry.lastName ?? clubUser.lastName ?? globalUser.lastName ?? ""
+                clubMember.lastName ?? clubUser.lastName ?? globalUser.lastName ?? deptMemberEntry.lastName ?? ""
             ).trim();
             const fullName = `${firstName} ${lastName}`.trim()
-                || String(clubUser.displayName || globalUser.displayName || deptEntry.name || clubUser.email || globalUser.email || uid).trim();
-            const email = String(deptEntry.email || clubUser.email || globalUser.email || "").trim();
-
-            const rawRole =
-                (typeof deptRoleEntry === "string" ? deptRoleEntry : deptRoleEntry?.role)
-                ?? deptEntry.role
-                ?? clubUser.departmentRoles?.[deptId]
-                ?? clubUser.role
-                ?? "reader";
+                || String(clubMember.displayName || clubUser.displayName || globalUser.displayName || clubMember.email || clubUser.email || globalUser.email || uid).trim();
+            const email = String(clubMember.email || clubUser.email || globalUser.email || deptMemberEntry.email || "").trim();
 
             const team = String(
-                deptEntry.team
-                ?? clubUser.departmentTeams?.[deptId]
-                ?? clubUser.team
+                deptMemberEntry.team
+                ?? clubMember.departmentTeams?.[activeDeptId]
+                ?? clubUser.departmentTeams?.[activeDeptId]
                 ?? ""
             ).trim();
 
-            return {
+            entries.push({
                 uid,
                 firstName,
                 lastName,
                 fullName,
                 email,
-                role: normalizeRole(rawRole),
+                role: deptRole,
                 team
-            };
-        }).sort((a, b) => a.fullName.localeCompare(b.fullName, "de"));
+            });
+        });
+
+        return entries.sort((a, b) => a.fullName.localeCompare(b.fullName, "de"));
+    }
+
+    /* --- Sidebar Sparten-Menü rendern --- */
+    function renderSidebarDepartments() {
+        const container = document.getElementById("sidebarDeptList");
+        if (!container) return;
+        container.innerHTML = "";
+
+        const deptEntries = Object.entries(state.departments || {});
+        if (!deptEntries.length) {
+            if (activeDeptId) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "sidebar-dept-btn active";
+                btn.textContent = getDeptLabel(activeDeptId);
+                container.appendChild(btn);
+            }
+            return;
+        }
+
+        deptEntries
+            .sort(([, a], [, b]) => String(a?.name || "").localeCompare(String(b?.name || ""), "de"))
+            .forEach(([deptKey, deptObj]) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = `sidebar-dept-btn${deptKey === activeDeptId ? " active" : ""}`;
+                btn.textContent = `${deptObj?.icon || "🏅"} ${deptObj?.name || deptKey}`.trim();
+                btn.onclick = () => {
+                    selectDepartment(deptKey);
+                    toggleSidebar(false);
+                };
+                container.appendChild(btn);
+            });
     }
 
     /* --- Header & Logo --- */
     function renderHeaderBranding() {
-        const deptLabel = getDeptLabel();
+        const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte gewählt";
         const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
         const tabLabel = (activeTabBtn?.textContent || "Mitglieder Sparte").trim();
         document.title = `Spartenverwaltung – ${deptLabel}`;
@@ -659,7 +757,7 @@
         document.getElementById("headerSubtitle").textContent = tabLabel;
         document.querySelector(".header-subtitle-row")?.classList.add("hidden");
 
-        document.getElementById("roleBadge").textContent = formatRoleLabel(state.currentUserDeptRole);
+        document.getElementById("roleBadge").textContent = formatRoleLabel(state.currentUserDeptRole || "reader");
 
         const logoImg = document.getElementById("headerLogoImg");
         const logoFallback = document.getElementById("headerLogoFallback");
@@ -687,7 +785,7 @@
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
     document.getElementById("sidebarSpartenverwaltungBtn")?.addEventListener("click", () => {
-        switchAdminTab(activeAdminTab);
+        switchAdminTab("permissions");
         toggleSidebar(false);
     });
     document.getElementById("logoutBtn")?.addEventListener("click", async () => {
@@ -734,18 +832,18 @@
         if (!tbody) return;
         tbody.innerHTML = "";
 
-        const deptLabel = getDeptLabel();
+        const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte";
         document.getElementById("membersHeading").textContent = `Mitglieder, Rollen und Mannschaftszugehörigkeit (${deptLabel})`;
-        document.getElementById("membersScopeNote").innerHTML = `Zeigt Nutzer des Vereins <strong>${escapeHtml(state.clubMeta.name || clubId)}</strong>, die der Sparte <strong>${escapeHtml(deptLabel)}</strong> zugeordnet sind. Die Rolle gilt nur für diese Sparte und ist hier schreibgeschützt.`;
+        document.getElementById("membersScopeNote").innerHTML = `Zeigt Vereinsmitglieder aus dem Reiter „Mitglieder“ des Vereins <strong>${escapeHtml(state.clubMeta.name || clubId)}</strong>, die für die Sparte <strong>${escapeHtml(deptLabel)}</strong> mit einer Rolle eingetragen sind.`;
 
-        if (!clubId || !deptId) {
-            tbody.innerHTML = `<tr><td colspan="4">Kein Vereins- oder Spartenkontext gefunden (URL-Parameter <code>?club=...&amp;dept=...</code> prüfen).</td></tr>`;
+        if (!clubId || !activeDeptId) {
+            tbody.innerHTML = `<tr><td colspan="4">Bitte im Hauptmenü eine Sparte auswählen.</td></tr>`;
             return;
         }
 
         const entries = getDepartmentMemberEntries();
         if (!entries.length) {
-            tbody.innerHTML = `<tr><td colspan="4">Keine Mitglieder in der Sparte ${escapeHtml(deptLabel)}.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="4">Keine Vereinsmitglieder mit Rolle für die Sparte ${escapeHtml(deptLabel)} eingetragen.</td></tr>`;
             return;
         }
 
@@ -785,7 +883,7 @@
                 const selectedTeam = teamSel.value;
                 try {
                     await Promise.all([
-                        update(ref(db, `clubs/${clubId}/departments/${deptId}/members/${member.uid}`), {
+                        update(ref(db, `clubs/${clubId}/departments/${activeDeptId}/members/${member.uid}`), {
                             team: selectedTeam,
                             firstName: member.firstName,
                             lastName: member.lastName,
@@ -793,7 +891,8 @@
                             role: member.role,
                             updatedAt: Date.now()
                         }),
-                        set(ref(db, `clubs/${clubId}/users/${member.uid}/departmentTeams/${deptId}`), selectedTeam)
+                        set(ref(db, `clubs/${clubId}/members/${member.uid}/departmentTeams/${activeDeptId}`), selectedTeam),
+                        set(ref(db, `clubs/${clubId}/users/${member.uid}/departmentTeams/${activeDeptId}`), selectedTeam)
                     ]);
                     setFeedback("membersFeedback", `Mannschaft für ${member.fullName} aktualisiert.`);
                 } catch (err) {
@@ -826,7 +925,7 @@
                     const bannedAt = Date.now();
                     try {
                         await Promise.all([
-                            set(ref(db, `clubs/${clubId}/departments/${deptId}/bannedUsers/${member.uid}`), {
+                            set(ref(db, `clubs/${clubId}/departments/${activeDeptId}/bannedUsers/${member.uid}`), {
                                 uid: member.uid,
                                 firstName: member.firstName,
                                 lastName: member.lastName,
@@ -834,10 +933,12 @@
                                 bannedAt,
                                 bannedBy: currentUid || ""
                             }),
-                            remove(ref(db, `clubs/${clubId}/departments/${deptId}/members/${member.uid}`)),
-                            remove(ref(db, `clubs/${clubId}/departmentMembers/${deptId}/${member.uid}`)),
-                            remove(ref(db, `clubs/${clubId}/users/${member.uid}/departmentRoles/${deptId}`)),
-                            remove(ref(db, `clubs/${clubId}/users/${member.uid}/departmentTeams/${deptId}`))
+                            remove(ref(db, `clubs/${clubId}/departments/${activeDeptId}/members/${member.uid}`)),
+                            remove(ref(db, `clubs/${clubId}/departmentMembers/${activeDeptId}/${member.uid}`)),
+                            remove(ref(db, `clubs/${clubId}/members/${member.uid}/departmentRoles/${activeDeptId}`)),
+                            remove(ref(db, `clubs/${clubId}/members/${member.uid}/departmentTeams/${activeDeptId}`)),
+                            remove(ref(db, `clubs/${clubId}/users/${member.uid}/departmentRoles/${activeDeptId}`)),
+                            remove(ref(db, `clubs/${clubId}/users/${member.uid}/departmentTeams/${activeDeptId}`))
                         ]);
                         setFeedback("membersFeedback", `${member.fullName} in die Sperrliste verschoben.`);
                     } catch (err) {
@@ -859,7 +960,7 @@
         if (!tbody) return;
         tbody.innerHTML = "";
 
-        const deptLabel = getDeptLabel();
+        const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte";
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
 
         const entries = Object.entries(state.joinRequests || {}).filter(([, r]) => r && r.status === "pending");
@@ -871,9 +972,10 @@
         entries.forEach(([uid, reqData]) => {
             const tr = document.createElement("tr");
             const globalUser = state.globalUsers[uid] || {};
+            const clubMember = state.clubMembers[uid] || {};
             const clubUser = state.clubUsers[uid] || {};
-            const label = `${reqData.firstName || clubUser.firstName || globalUser.firstName || ""} ${reqData.lastName || clubUser.lastName || globalUser.lastName || ""}`.trim()
-                || reqData.email || clubUser.email || globalUser.email || uid;
+            const label = `${reqData.firstName || clubMember.firstName || clubUser.firstName || globalUser.firstName || ""} ${reqData.lastName || clubMember.lastName || clubUser.lastName || globalUser.lastName || ""}`.trim()
+                || reqData.email || clubMember.email || clubUser.email || globalUser.email || uid;
 
             tr.innerHTML = `<td>${escapeHtml(label)}</td><td><span class="status-pending">Ausstehend · Rolle: Leser</span></td>`;
             const tdAct = document.createElement("td");
@@ -886,18 +988,19 @@
             appBtn.textContent = "Freigeben";
             appBtn.onclick = async () => {
                 const approvedAt = Date.now();
-                const email = reqData.email || clubUser.email || globalUser.email || "";
-                const firstName = reqData.firstName || clubUser.firstName || globalUser.firstName || "";
-                const lastName = reqData.lastName || clubUser.lastName || globalUser.lastName || "";
+                const email = reqData.email || clubMember.email || clubUser.email || globalUser.email || "";
+                const firstName = reqData.firstName || clubMember.firstName || clubUser.firstName || globalUser.firstName || "";
+                const lastName = reqData.lastName || clubMember.lastName || clubUser.lastName || globalUser.lastName || "";
                 try {
                     await Promise.all([
-                        set(ref(db, `clubs/${clubId}/departments/${deptId}/members/${uid}`), {
+                        set(ref(db, `clubs/${clubId}/departments/${activeDeptId}/members/${uid}`), {
                             uid, firstName, lastName, email, role: "reader", team: "", active: true, joinedAt: approvedAt
                         }),
-                        set(ref(db, `clubs/${clubId}/departmentMembers/${deptId}/${uid}`), { role: "reader", updatedAt: approvedAt }),
-                        set(ref(db, `clubs/${clubId}/users/${uid}/departmentRoles/${deptId}`), "reader"),
-                        remove(ref(db, `clubs/${clubId}/departments/${deptId}/joinRequests/${uid}`)),
-                        push(ref(db, `clubs/${clubId}/departments/${deptId}/roleAudit`), {
+                        set(ref(db, `clubs/${clubId}/departmentMembers/${activeDeptId}/${uid}`), { role: "reader", updatedAt: approvedAt }),
+                        set(ref(db, `clubs/${clubId}/members/${uid}/departmentRoles/${activeDeptId}`), "reader"),
+                        set(ref(db, `clubs/${clubId}/users/${uid}/departmentRoles/${activeDeptId}`), "reader"),
+                        remove(ref(db, `clubs/${clubId}/departments/${activeDeptId}/joinRequests/${uid}`)),
+                        push(ref(db, `clubs/${clubId}/departments/${activeDeptId}/roleAudit`), {
                             targetUid: uid, targetEmail: email, action: "department_approve_reader", role: "reader", createdAt: approvedAt
                         })
                     ]);
@@ -914,7 +1017,7 @@
             rejBtn.textContent = "Ablehnen";
             rejBtn.onclick = async () => {
                 try {
-                    await remove(ref(db, `clubs/${clubId}/departments/${deptId}/joinRequests/${uid}`));
+                    await remove(ref(db, `clubs/${clubId}/departments/${activeDeptId}/joinRequests/${uid}`));
                     setFeedback("pendingFeedback", "Anfrage abgelehnt.");
                 } catch (err) {
                     console.error(err);
@@ -934,7 +1037,7 @@
         if (!tbody) return;
         tbody.innerHTML = "";
 
-        const deptLabel = getDeptLabel();
+        const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte";
         document.getElementById("bannedHeading").textContent = `Sperrliste (${deptLabel})`;
 
         const entries = Object.entries(state.bannedUsers || {});
@@ -961,7 +1064,7 @@
                 const now = Date.now();
                 try {
                     await Promise.all([
-                        set(ref(db, `clubs/${clubId}/departments/${deptId}/members/${uid}`), {
+                        set(ref(db, `clubs/${clubId}/departments/${activeDeptId}/members/${uid}`), {
                             uid,
                             firstName: info?.firstName || "",
                             lastName: info?.lastName || "",
@@ -971,9 +1074,10 @@
                             active: true,
                             joinedAt: now
                         }),
-                        set(ref(db, `clubs/${clubId}/departmentMembers/${deptId}/${uid}`), { role: "reader", updatedAt: now }),
-                        set(ref(db, `clubs/${clubId}/users/${uid}/departmentRoles/${deptId}`), "reader"),
-                        remove(ref(db, `clubs/${clubId}/departments/${deptId}/bannedUsers/${uid}`))
+                        set(ref(db, `clubs/${clubId}/departmentMembers/${activeDeptId}/${uid}`), { role: "reader", updatedAt: now }),
+                        set(ref(db, `clubs/${clubId}/members/${uid}/departmentRoles/${activeDeptId}`), "reader"),
+                        set(ref(db, `clubs/${clubId}/users/${uid}/departmentRoles/${activeDeptId}`), "reader"),
+                        remove(ref(db, `clubs/${clubId}/departments/${activeDeptId}/bannedUsers/${uid}`))
                     ]);
                     setFeedback("bannedFeedback", "Nutzer als Leser entsperrt.");
                 } catch (err) {
@@ -998,8 +1102,8 @@
     const teamCategoryNewInput = document.getElementById("teamCategoryNewInput");
 
     async function persistTeams() {
-        if (!clubId || !deptId) return;
-        await update(ref(db, `clubs/${clubId}/departments/${deptId}`), {
+        if (!clubId || !activeDeptId) return;
+        await update(ref(db, `clubs/${clubId}/departments/${activeDeptId}`), {
             teams: state.teams,
             teamCategoriesOrder: getOrderedCategories()
         });
@@ -1358,7 +1462,7 @@
             delBtn.textContent = "✕";
             delBtn.onclick = async () => {
                 if (!confirm(`Spielzeit für ${dayName} (${cat}) wirklich löschen?`)) return;
-                await remove(ref(db, `clubs/${clubId}/departments/${deptId}/matchTimes/${entry.id}`));
+                await remove(ref(db, `clubs/${clubId}/departments/${activeDeptId}/matchTimes/${entry.id}`));
                 setFeedback("matchTimesFeedback", `Spielzeit für ${dayName} (${cat}) gelöscht.`);
             };
 
@@ -1413,20 +1517,114 @@
             updatedAt: Date.now()
         };
 
-        await set(ref(db, `clubs/${clubId}/departments/${deptId}/matchTimes/${id}`), entry);
+        await set(ref(db, `clubs/${clubId}/departments/${activeDeptId}/matchTimes/${id}`), entry);
         setFeedback("matchTimesFeedback", `Heimspielstart für ${weekdayNames[weekday]} (${category}) auf ${startTime} Uhr gespeichert.`);
         matchTimeModal.classList.remove("open");
     });
 
-    /* --- Firebase Realtime Listener --- */
-    function attachFirebaseListeners(uid) {
-        if (listenersAttached) return;
-        listenersAttached = true;
+    /* --- Sparten-Listener wechseln --- */
+    function detachDepartmentListeners() {
+        [deptUnsub, deptMembersUnsub, deptRolesUnsub, joinReqUnsub, bannedUnsub].forEach((fn) => {
+            if (typeof fn === "function") fn();
+        });
+        deptUnsub = deptMembersUnsub = deptRolesUnsub = joinReqUnsub = bannedUnsub = null;
+    }
+
+    function attachDepartmentListeners(deptKey) {
+        detachDepartmentListeners();
+
+        state.deptMembers = {};
+        state.deptMemberRoles = {};
+        state.joinRequests = {};
+        state.bannedUsers = {};
+        state.teams = [];
+        state.teamCategoriesOrder = [];
+        state.trainingSchedules = [];
+        state.matchTimes = [];
+
+        if (!clubId || !deptKey) {
+            renderHeaderBranding();
+            renderMembers();
+            renderPendingRequests();
+            renderBannedUsers();
+            renderTeams();
+            renderMatchTimesList();
+            return;
+        }
+
+        const uid = state.currentUser?.uid;
+
+        deptUnsub = onValue(ref(db, `clubs/${clubId}/departments/${deptKey}`), (snap) => {
+            const val = snap.val() || {};
+            state.teams = normalizeTeamsData(val.teams);
+            state.teamCategoriesOrder = Array.isArray(val.teamCategoriesOrder) ? val.teamCategoriesOrder.filter(Boolean) : [];
+            state.trainingSchedules = val.trainingSchedules
+                ? (Array.isArray(val.trainingSchedules) ? val.trainingSchedules : Object.values(val.trainingSchedules))
+                : [];
+            state.matchTimes = val.matchTimes
+                ? (Array.isArray(val.matchTimes) ? val.matchTimes : Object.values(val.matchTimes))
+                : [];
+
+            renderHeaderBranding();
+            renderMembers();
+            renderTeams();
+            renderMatchTimesList();
+        }, (err) => console.error("Firebase Fehler (department):", err));
+
+        deptMembersUnsub = onValue(ref(db, `clubs/${clubId}/departments/${deptKey}/members`), (snap) => {
+            const val = snap.val();
+            state.deptMembers = val && typeof val === "object" ? val : {};
+            renderMembers();
+        }, (err) => console.error("Firebase Fehler (dept members):", err));
+
+        deptRolesUnsub = onValue(ref(db, `clubs/${clubId}/departmentMembers/${deptKey}`), (snap) => {
+            const val = snap.val();
+            state.deptMemberRoles = val && typeof val === "object" ? val : {};
+            const myRole = extractRoleForDept(
+                uid, deptKey, state.clubMembers?.[uid], state.clubUsers?.[uid], state.deptMembers?.[uid], val?.[uid]
+            );
+            if (myRole) state.currentUserDeptRole = myRole;
+            renderHeaderBranding();
+            renderMembers();
+        }, (err) => console.error("Firebase Fehler (departmentMembers):", err));
+
+        joinReqUnsub = onValue(ref(db, `clubs/${clubId}/departments/${deptKey}/joinRequests`), (snap) => {
+            const val = snap.val();
+            state.joinRequests = val && typeof val === "object" ? val : {};
+            renderPendingRequests();
+        }, (err) => console.error("Firebase Fehler (joinRequests):", err));
+
+        bannedUnsub = onValue(ref(db, `clubs/${clubId}/departments/${deptKey}/bannedUsers`), (snap) => {
+            const val = snap.val();
+            state.bannedUsers = val && typeof val === "object" ? val : {};
+            renderBannedUsers();
+            renderMembers();
+        }, (err) => console.error("Firebase Fehler (bannedUsers):", err));
+    }
+
+    function selectDepartment(deptKey) {
+        if (!deptKey) return;
+        activeDeptId = deptKey;
+        sessionStorage.setItem("activeDeptId", activeDeptId);
+
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set("dept", activeDeptId);
+        if (clubId) nextUrl.searchParams.set("club", clubId);
+        window.history.replaceState({}, "", nextUrl.toString());
+
+        renderSidebarDepartments();
+        attachDepartmentListeners(activeDeptId);
+    }
+
+    /* --- Basis-Firebase-Listener (Verein, Mitglieder, Nutzer, Spartenliste) --- */
+    function attachBaseListeners(uid) {
+        if (baseListenersAttached) return;
+        baseListenersAttached = true;
 
         const watch = (path, handler) => {
             const r = ref(db, path);
             const unsub = onValue(r, (snap) => handler(snap.val()), (err) => console.error(`Firebase Fehler (${path}):`, err));
-            unsubs.push(unsub);
+            baseUnsubs.push(unsub);
         };
 
         watch("users", (val) => {
@@ -1450,68 +1648,45 @@
             renderMembers();
         });
 
+        watch(`clubs/${clubId}/departments`, (val) => {
+            state.departments = val && typeof val === "object" ? val : {};
+            const deptKeys = Object.keys(state.departments);
+            if (!activeDeptId && deptKeys.length > 0) {
+                selectDepartment(deptKeys[0]);
+                return;
+            }
+            renderSidebarDepartments();
+            renderHeaderBranding();
+            renderMembers();
+            renderPendingRequests();
+            renderBannedUsers();
+        });
+
+        watch(`clubs/${clubId}/members`, (val) => {
+            state.clubMembers = val && typeof val === "object" ? val : {};
+            const myRole = extractRoleForDept(
+                uid, activeDeptId, val?.[uid], state.clubUsers?.[uid], state.deptMembers?.[uid], state.deptMemberRoles?.[uid]
+            );
+            if (myRole) state.currentUserDeptRole = myRole;
+            renderHeaderBranding();
+            renderMembers();
+            renderPendingRequests();
+        });
+
         watch(`clubs/${clubId}/users`, (val) => {
             state.clubUsers = val && typeof val === "object" ? val : {};
-            const myRole = val?.[uid]?.departmentRoles?.[deptId] || val?.[uid]?.role;
-            if (myRole) state.currentUserDeptRole = normalizeRole(myRole);
+            const myRole = extractRoleForDept(
+                uid, activeDeptId, state.clubMembers?.[uid], val?.[uid], state.deptMembers?.[uid], state.deptMemberRoles?.[uid]
+            );
+            if (myRole) state.currentUserDeptRole = myRole;
             renderHeaderBranding();
             renderMembers();
             renderPendingRequests();
         });
 
-        if (!deptId) {
-            renderMembers();
-            return;
+        if (activeDeptId) {
+            attachDepartmentListeners(activeDeptId);
         }
-
-        watch(`clubs/${clubId}/departments/${deptId}`, (val) => {
-            if (!val) return;
-            state.deptMeta = {
-                name: val.name || deptId,
-                icon: val.icon || "🏅"
-            };
-            state.teams = normalizeTeamsData(val.teams);
-            state.teamCategoriesOrder = Array.isArray(val.teamCategoriesOrder) ? val.teamCategoriesOrder.filter(Boolean) : [];
-            state.trainingSchedules = val.trainingSchedules
-                ? (Array.isArray(val.trainingSchedules) ? val.trainingSchedules : Object.values(val.trainingSchedules))
-                : [];
-            state.matchTimes = val.matchTimes
-                ? (Array.isArray(val.matchTimes) ? val.matchTimes : Object.values(val.matchTimes))
-                : [];
-
-            renderHeaderBranding();
-            renderMembers();
-            renderTeams();
-            renderMatchTimesList();
-        });
-
-        watch(`clubs/${clubId}/departments/${deptId}/members`, (val) => {
-            state.deptMembers = val && typeof val === "object" ? val : {};
-            if (val?.[uid]?.role) state.currentUserDeptRole = normalizeRole(val[uid].role);
-            renderHeaderBranding();
-            renderMembers();
-        });
-
-        watch(`clubs/${clubId}/departmentMembers/${deptId}`, (val) => {
-            state.deptMemberRoles = val && typeof val === "object" ? val : {};
-            const myEntry = val?.[uid];
-            if (myEntry) {
-                state.currentUserDeptRole = normalizeRole(typeof myEntry === "string" ? myEntry : myEntry.role);
-            }
-            renderHeaderBranding();
-            renderMembers();
-        });
-
-        watch(`clubs/${clubId}/departments/${deptId}/joinRequests`, (val) => {
-            state.joinRequests = val && typeof val === "object" ? val : {};
-            renderPendingRequests();
-        });
-
-        watch(`clubs/${clubId}/departments/${deptId}/bannedUsers`, (val) => {
-            state.bannedUsers = val && typeof val === "object" ? val : {};
-            renderBannedUsers();
-            renderMembers();
-        });
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1522,19 +1697,18 @@
         state.currentUser = user;
         document.getElementById("sidebarUserEmail").textContent = user.email || user.uid;
 
-        if (clubId && deptId) {
+        if (!clubId) {
             try {
-                const snap = await get(ref(db, `clubs/${clubId}/departmentMembers/${deptId}/${user.uid}`));
-                if (snap.exists()) {
-                    const v = snap.val();
-                    state.currentUserDeptRole = normalizeRole(typeof v === "string" ? v : v.role);
-                }
+                const uSnap = await get(ref(db, `users/${user.uid}`));
+                const uVal = uSnap.val() || {};
+                clubId = (uVal.activeClubId || uVal.clubId || "").trim();
+                if (clubId) sessionStorage.setItem("activeClubId", clubId);
             } catch (e) {
-                console.warn("Rollen-Vorabprüfung fehlgeschlagen:", e);
+                console.warn("Club-Fallback fehlgeschlagen:", e);
             }
         }
 
-        attachFirebaseListeners(user.uid);
+        attachBaseListeners(user.uid);
         switchAdminTab(activeAdminTab);
     });
 </script>
