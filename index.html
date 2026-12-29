@@ -604,7 +604,7 @@
     }
 
     // Login / Registrieren Toggle
-    function setAuthMode(mode) {
+    function setAuthMode(mode, preserveStatus = false) {
       authMode = mode;
       const isLogin = mode === "login";
       tabLogin.classList.toggle("active", isLogin);
@@ -616,7 +616,9 @@
       nameField.classList.toggle("hidden", isLogin);
       forgotRow.classList.toggle("hidden", !isLogin);
       submitAuthBtn.textContent = isLogin ? "Einloggen" : "Registrieren";
-      clearStatus(authStatus);
+      if (!preserveStatus) {
+        clearStatus(authStatus);
+      }
 
       if (!isLogin) {
         loadClubsForRegistration();
@@ -683,7 +685,7 @@
       return null;
     }
 
-    // Mitglieder Login / Registrierung
+    // Mitglieder Registrieren (ohne Weiterleitung) / Einloggen (mit Weiterleitung zu Hauptseite.html)
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearStatus(authStatus);
@@ -743,14 +745,15 @@
             createdAt: now
           });
 
-          setStatus(authStatus, `Registrierung in „${clubName}“ erfolgreich! Weiterleitung…`, "success");
-          redirectToMainPage({
-            email,
-            name: fullName,
-            clubId,
-            clubName,
-            loggedInAt: now
-          });
+          // Zur Anmelden-Ansicht wechseln, damit der Nutzer sich dort einloggt
+          document.getElementById("password").value = "";
+          document.getElementById("fullName").value = "";
+          setAuthMode("login", true);
+          setStatus(
+            authStatus,
+            `Registrierung in „${clubName}“ erfolgreich! Bitte jetzt mit E-Mail und Passwort einloggen.`,
+            "success"
+          );
         } else {
           const found = await findUserForLogin(userKey);
           if (!found || !found.user || found.user.passwordHash !== pwHash) {
