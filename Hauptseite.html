@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gesamtverein – Vereinsname</title>
+    <title>Hauptseite</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body data-theme="blue">
@@ -14,7 +14,7 @@
         <div class="header-titles">
             <h1 id="headerTitle">Gesamtverein</h1>
             <div class="header-subtitle-row">
-                <div class="header-subtitle" id="headerSubtitle">Vereinsname</div>
+                <div class="header-subtitle" id="headerSubtitle">Neuer Bereich</div>
             </div>
         </div>
     </div>
@@ -35,16 +35,10 @@
     </div>
 
     <div class="sidebar-section-label">Verein</div>
-    <div class="club-nav-list" id="sidebarClubList"><div class="nav-group"><div class="nav-item-row"><button type="button" class="nav-sub-toggle">▾</button><button type="button" class="nav-item" style="flex: 1 1 0%;">Vereinsname</button></div><div class="nav-submenu"><button type="button" class="nav-subitem">Verein</button><button type="button" class="nav-subitem">Mitglieder</button><button type="button" class="nav-subitem">Rechte</button></div></div></div>
+    <div class="club-nav-list" id="sidebarClubList"><div class="nav-empty-hint">Noch keine Einträge</div></div>
 
     <div class="sidebar-section-label">Sparten</div>
-    <div id="sidebarDepartmentsContainer"><div class="dept-group"><button type="button" class="dept-toggle-btn">
-                    <span class="dept-toggle-left">
-                        <span class="dept-icon">🏅</span>
-                        <span class="dept-name">Allgemein</span>
-                    </span>
-                    <span class="dept-chevron">▾</span>
-                </button><div class="dept-submenu"><button type="button" class="nav-subitem">Mein Verein</button><button type="button" class="nav-subitem">Termine</button><button type="button" class="nav-subitem">Kapitän</button><button type="button" class="nav-subitem">Spartenverwaltung</button></div></div></div>
+    <div id="sidebarDepartmentsContainer"><div class="nav-empty-hint">Noch keine Sparten</div></div>
 
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user" id="sidebarUserEmail">–</div>
@@ -66,7 +60,7 @@
 </main>
 
 <script>
-    const cfg = {"activeRole":"Admin","hideLocked":false,"clubNav":[{"id":"club_my8b2kmn_jm56","label":"Vereinsname","href":"#","collapsed":false,"header":{},"roles":[],"children":[{"id":"csub_my8b2s3m_exfz","label":"Verein","href":"#","header":{},"roles":[]},{"id":"csub_my8b2wnn_oi78","label":"Mitglieder","href":"#","header":{},"roles":[]},{"id":"csub_my8b35i2_po08","label":"Rechte","href":"#","header":{},"roles":[]}]}],"deptNav":[{"id":"dept_my8b3hf8_zbtp","icon":"🏅","name":"Allgemein","collapsed":false,"header":{},"roles":[],"children":[{"id":"dsub_my8b6m49_oavk","label":"Mein Verein","href":"#","header":{},"roles":[]},{"id":"dsub_my8b7ex7_dir0","label":"Termine","href":"#","header":{},"roles":[]},{"id":"dsub_my8b7od2_ztvs","label":"Kapitän","href":"#","header":{},"roles":[]},{"id":"dsub_my8b8pur_stfz","label":"Spartenverwaltung","href":"#","header":{},"roles":[]}]}],"tabs":[]};
+    const cfg = {"activeRole":"Admin","hideLocked":false,"clubNav":[],"deptNav":[],"tabs":[]};
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
     function toggleSidebar(open) {
