@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mitglieder</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        :root {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+            --text-muted: #64748b;
+        }
+
+        /* --- Sidebar Menü (nur Mitglieder) --- */
+        .menu-group {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 0.35rem;
+        }
+
+        .menu-main-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.62rem 0.85rem;
+            border: none;
+            border-radius: 8px;
+            background: var(--crest-dark, #08437d);
+            color: #f8fafc;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .menu-main-btn:hover {
+            background: #0a549c;
+        }
+
+        /* --- Spezifische Styles aus dem Beispielcode --- */
+        .member-edit-btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.85rem;
+            line-height: 1;
+        }
+        .member-name-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            white-space: nowrap;
+        }
+        .members-table th.col-address,
+        .members-table td.col-address {
+            min-width: 240px;
+            white-space: nowrap;
+        }
+        .members-table th.col-roles-depts,
+        .members-table td.col-roles-depts {
+            min-width: 155px;
+            white-space: nowrap;
+        }
+        .fee-models-table-wrap {
+            margin-top: 0.75rem;
+        }
+        .fee-models-table th.num,
+        .fee-models-table td.num {
+            text-align: right;
+            white-space: nowrap;
+        }
+        .fee-models-table th.center,
+        .fee-models-table td.center {
+            text-align: center;
+            white-space: nowrap;
+        }
+        .fee-model-title {
+            font-weight: 700;
+            color: var(--crest-dark);
+        }
+        .fee-model-amount {
+            font-weight: 700;
+            color: #0f172a;
+            white-space: nowrap;
+        }
+        .partner-badge {
+            display: inline-block;
+            margin-left: 0.4rem;
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+            vertical-align: middle;
+        }
+        .checkbox-inline-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            color: var(--crest-dark);
+            cursor: pointer;
+            user-select: none;
+        }
+        .partner-picker-row {
+            display: flex;
+            gap: 0.45rem;
+            align-items: center;
+        }
+        .partner-picker-row select {
+            flex: 1;
+            padding: 0.48rem 0.65rem;
+            border: 1px solid var(--crest-border);
+            border-radius: 8px;
+            background: var(--crest-soft);
+        }
+        .partner-chips-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.45rem;
+        }
+        .partner-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.25rem 0.55rem;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0c4a6e;
+            border: 1px solid #bae6fd;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .partner-chip-remove {
+            border: none;
+            background: transparent;
+            color: #0369a1;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0 0.1rem;
+            line-height: 1;
+        }
+        .partner-chip-remove:hover {
+            color: #b91c1c;
+        }
+        .fee-muted-text {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body data-theme="blue">
+
+<header>
+    <div class="header-left">
+        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
+        <div class="header-titles">
+            <h1 id="headerTitle">Mitglieder</h1>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Mitglieder</div>
+            </div>
+        </div>
+    </div>
+    <div class="header-right header-right--subrow">
+        <span class="role-pill role-pill--subrow" id="roleBadge">Admin</span>
+        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
+            <img id="headerLogoImg" alt="Vereinslogo">
+            <span class="logo-fallback" id="headerLogoFallback">M</span>
+        </div>
+    </div>
+</header>
+
+<div class="sidebar-overlay" id="sidebarOverlay" style="display: none;"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>Menü</span>
+        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
+    </div>
+
+    <div class="club-nav-list" id="sidebarClubList">
+        <div class="menu-group">
+            <button type="button" class="menu-main-btn" id="sidebarMitgliederBtn">
+                <span>Mitglieder</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-user" id="sidebarUserEmail">Lokal-Modus</div>
+    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
+</aside>
+
+<nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="berechtigungen">Mitglieder</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="beitragsmodelle">Beitragsmodelle</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="kassenbuch">Kassenbuch</button>
+    </div>
+</nav>
+
+<main class="mgmt-scroll-body" id="mgmtScrollBody">
+    <div class="page-stack">
+
+        <!-- REITER 1: Mitglieder (inkl. Beitrittsanfragen & Sperrliste) -->
+        <section id="tabPanelBerechtigungen">
+            <div class="page-stack">
+                <div class="panel-card" id="membersCard">
+                    <div class="cashbook-header">
+                        <div>
+                            <h2 style="margin:0;">Mitgliederverwaltung</h2>
+                            <p class="admin-note" style="margin:0.2rem 0 0;">
+                                Hier werden die Stammdaten und Berechtigungen der Mitglieder des Vereins verwaltet. Über das Stiftsymbol vor einem Mitglied lassen sich die persönlichen Daten und das Beitragsmodell erfassen; über <strong>Rollen &amp; Sparten</strong> werden getrennte Vereins- und Spartenrollen vergeben.
+                            </p>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="openNewMemberModalBtn">+ Mitglied erfassen</button>
+                    </div>
+                    <div class="profile-feedback" id="membersFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Bearbeiten</th>
+                                    <th>Nachname</th>
+                                    <th>Vorname</th>
+                                    <th>E-Mailadresse</th>
+                                    <th>Geburtsdatum</th>
+                                    <th>Telefonnummer</th>
+                                    <th class="col-address">Anschrift</th>
+                                    <th>PLZ</th>
+                                    <th>Wohnort</th>
+                                    <th>Eintrittsdatum</th>
+                                    <th>Beitragsmodell</th>
+                                    <th class="col-roles-depts">Rollen &amp; Sparten</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="membersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card" id="pendingRequestsCard">
+                    <h2>Offene Beitrittsanfragen</h2>
+                    <p class="admin-note">
+                        Neue Vereins- oder Spartenanfragen prüfen und <strong>Freigeben</strong> (Startrolle: <strong>Leser</strong>) oder <strong>Ablehnen</strong>. Bei Freigabe wird der Nutzer gleichzeitig in die Mitgliederlisten des Vereins und der Sparte aufgenommen und aus allen offenen Beitrittsanfragen entfernt.
+                    </p>
+                    <div class="profile-feedback" id="pendingFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Nutzer (E-Mail)</th>
+                                    <th>Ziel / Status</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pendingRequestsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card" id="bannedUsersCard">
+                    <h2>Sperrliste</h2>
+                    <p class="admin-note">
+                        Zeigt alle für diesen Verein gesperrten Nutzer. Beim <strong>Entsperren &amp; zurückführen</strong> wird der Nutzer wieder in diesen Verein aufgenommen (Rolle: <strong>Leser</strong>).
+                    </p>
+                    <div class="profile-feedback" id="bannedFeedback"></div>
+                    <div class="table-wrap">
+                        <table class="members-table">
+                            <thead>
+                                <tr>
+                                    <th>Gesperrter Nutzer (E-Mail / UID)</th>
+                                    <th>Gesperrt am</th>
+                                    <th>Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bannedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- REITER 2: Beitragsmodelle -->
+        <section id="tabPanelBeitragsmodelle" class="hidden">
+            <div class="panel-card">
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Beitragsmodelle</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Beitragsmodelle anlegen und verwalten. Die Bezeichnungen stehen anschließend im Mitglieder-Bearbeitungsfenster zur Auswahl.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openFeeModelModalBtn">+ Beitragsmodell anlegen</button>
+                </div>
+                <div class="profile-feedback" id="feeModelsFeedback"></div>
+                <div class="table-wrap fee-models-table-wrap">
+                    <table class="members-table fee-models-table">
+                        <thead>
+                            <tr>
+                                <th>Modell</th>
+                                <th class="num">Monatsbeitrag</th>
+                                <th class="num">Jahresbeitrag</th>
+                                <th class="center">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feeModelsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- REITER 3: Kassenbuch -->
+        <section id="tabPanelKassenbuch" class="hidden">
+            <div class="panel-card">
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Kassenbuch</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Buchungen erfassen, zeitlich abgrenzen, Rechnungsbelege ablegen und per Klick im Dokumentenfenster öffnen.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openCashbookModalBtn">+ Kassenbuchung anlegen</button>
+                </div>
+
+                <div class="cashbook-filter-bar" aria-label="Zeitliche Abgrenzung">
+                    <div class="cashbook-filter-field">
+                        <label for="cbFilterFrom">Von</label>
+                        <input type="date" id="cbFilterFrom">
+                    </div>
+                    <div class="cashbook-filter-field">
+                        <label for="cbFilterTo">Bis</label>
+                        <input type="date" id="cbFilterTo">
+                    </div>
+                    <button type="button" class="btn" id="cbResetFilterBtn">Alle Zeiträume</button>
+                    <div id="cbFilterStatus" style="font-size:0.76rem; color:var(--text-muted); margin-left:auto;"></div>
+                </div>
+
+                <div class="cashbook-summary">
+                    <div class="cashbook-kpi">
+                        <div class="cashbook-kpi-label">Buchungen</div>
+                        <div class="cashbook-kpi-value" id="cashbookCount">0</div>
+                    </div>
+                    <div class="cashbook-kpi">
+                        <div class="cashbook-kpi-label">Gesamtsumme</div>
+                        <div class="cashbook-kpi-value" id="cashbookTotal">0,00 €</div>
+                    </div>
+                </div>
+
+                <div class="profile-feedback" id="cashbookFeedback"></div>
+
+                <div class="table-wrap">
+                    <table class="cashbook-table" id="cashbookTable">
+                        <thead>
+                            <tr>
+                                <th>Bezeichnung</th>
+                                <th>Rechnungsdatum</th>
+                                <th class="num">Betrag (€)</th>
+                                <th class="center">Dokument</th>
+                                <th class="center">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cashbookTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+</main>
+
+<!-- Modal: Mitglied anlegen / Stammdaten bearbeiten -->
+<div class="modal-backdrop hidden" id="memberDetailsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="memberDetailsModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="memberDetailsModalTitle">Mitglied bearbeiten</h3>
+            <button type="button" class="btn" id="closeMemberDetailsModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="memberDetailsForm" class="modal-body">
+            <div id="memberDetailsEmailInfo" style="font-size:0.84rem; font-weight:700; color:var(--crest-dark);"></div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdLastName">Nachname</label>
+                    <input type="text" id="mdLastName" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdFirstName">Vorname</label>
+                    <input type="text" id="mdFirstName" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="mdEmail">E-Mailadresse</label>
+                <input type="email" id="mdEmail" placeholder="name@beispiel.de" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdBirthDate">Geburtsdatum</label>
+                    <input type="date" id="mdBirthDate" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdPhone">Telefonnummer</label>
+                    <input type="tel" id="mdPhone" placeholder="z. B. 04401 123456" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="mdAddress">Anschrift</label>
+                <input type="text" id="mdAddress" placeholder="Straße &amp; Hausnummer" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdPostalCode">Postleitzahl</label>
+                    <input type="text" id="mdPostalCode" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdCity">Wohnort</label>
+                    <input type="text" id="mdCity" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="mdJoinDate">Eintrittsdatum</label>
+                    <input type="date" id="mdJoinDate" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="mdFeeModel">Beitragsmodell</label>
+                    <select id="mdFeeModel" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);"></select>
+                </div>
+            </div>
+            <div class="field-group hidden" id="mdPartnerGroup">
+                <label for="mdPartnerMemberSelect">Partnermitglieder im Partnertarif (Beitragszahler: aktuelles Mitglied)</label>
+                <div class="partner-picker-row">
+                    <select id="mdPartnerMemberSelect"></select>
+                    <button type="button" class="btn" id="addPartnerMemberBtn">Hinzufügen</button>
+                </div>
+                <div class="partner-chips-list" id="mdPartnerChipsList"></div>
+                <div class="admin-note" id="mdPartnerHint" style="margin-top:0.25rem;">
+                    Wähle nacheinander ein oder mehrere Mitglieder aus. Nur dieses Mitglied führt die Beiträge; bei den Partnern steht „Partner“ und die Beiträge sind ausgegraut.
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="mdIban">IBAN</label>
+                <input type="text" id="mdIban" placeholder="DE00 0000 0000 0000 0000 00" style="padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="profile-feedback" id="memberDetailsFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelMemberDetailsModalBtn">Abbrechen</button>
+            <button type="submit" form="memberDetailsForm" class="btn btn-primary" id="saveMemberDetailsBtn">Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Beitragsmodell anlegen -->
+<div class="modal-backdrop hidden" id="feeModelModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="feeModelModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="feeModelModalTitle">Beitragsmodell anlegen</h3>
+            <button type="button" class="btn" id="closeFeeModelModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="feeModelForm" class="modal-body">
+            <div class="field-group">
+                <label for="feeModelName">Bezeichnung</label>
+                <input type="text" id="feeModelName" placeholder="z. B. Erwachsene Aktiv" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="feeModelMonthly">Monatsbeitrag (€)</label>
+                    <input type="number" id="feeModelMonthly" step="0.01" placeholder="z. B. 10.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="feeModelYearly">Jahresbeitrag (€)</label>
+                    <input type="number" id="feeModelYearly" step="0.01" placeholder="z. B. 120.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+            <div class="field-group">
+                <label class="checkbox-inline-row" for="feeModelPartnerTariff">
+                    <input type="checkbox" id="feeModelPartnerTariff">
+                    <span>Partnertarif</span>
+                </label>
+            </div>
+            <div class="profile-feedback" id="feeModelFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelFeeModelModalBtn">Abbrechen</button>
+            <button type="submit" form="feeModelForm" class="btn btn-primary" id="saveFeeModelBtn">Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Rollen & Sparten zuordnen -->
+<div class="modal-backdrop hidden" id="rolesDeptsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="rolesDeptsModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="rolesDeptsModalTitle">Rollen &amp; Sparten</h3>
+            <button type="button" class="btn" id="closeRolesDeptsModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="rolesDeptsModalMemberInfo" style="font-size:0.86rem; font-weight:700; color:var(--crest-dark);"></div>
+            <div class="table-wrap">
+                <table class="roles-depts-modal-table">
+                    <thead>
+                        <tr>
+                            <th>Sparte / Bereich</th>
+                            <th>Rolle</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rolesDeptsModalTableBody"></tbody>
+                </table>
+            </div>
+            <div class="profile-feedback" id="rolesDeptsModalFeedback"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-primary" id="doneRolesDeptsModalBtn">Fertig</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Kassenbuchung anlegen -->
+<div class="modal-backdrop hidden" id="cashbookModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cashbookModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="cashbookModalTitle">Kassenbuchung anlegen</h3>
+            <button type="button" class="btn" id="closeCashbookModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="cashbookForm" class="modal-body">
+            <div class="field-group">
+                <label for="cbDescription">Bezeichnung der Buchung</label>
+                <input type="text" id="cbDescription" placeholder="z. B. Rechnung Sportgeräte" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+            </div>
+
+            <div class="form-grid-2">
+                <div class="field-group">
+                    <label for="cbDate">Datum der Rechnung</label>
+                    <input type="date" id="cbDate" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+                <div class="field-group">
+                    <label for="cbAmount">Rechnungsbetrag (€)</label>
+                    <input type="number" id="cbAmount" step="0.01" placeholder="z. B. -129.90 oder 250.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                </div>
+            </div>
+
+            <div class="doc-drop-box">
+                <label for="cbDocInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Dokumentenablage (PDF / Bild)</label>
+                <input type="file" id="cbDocInput" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx">
+                <div id="cbDocInfo" style="font-size:0.8rem; color:var(--text-muted);">Kein Dokument ausgewählt.</div>
+            </div>
+
+            <div class="profile-feedback" id="cbFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelCashbookModalBtn">Abbrechen</button>
+            <button type="submit" form="cashbookForm" class="btn btn-primary" id="saveCashbookEntryBtn">Speichern</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Dokumentenvorschau -->
+<div class="modal-overlay" id="docPreviewModal">
+    <div class="modal modal-preview">
+        <h2 id="docPreviewTitle">Vorschau</h2>
+        <div class="preview-frame-wrap" id="docPreviewBody"></div>
+        <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const STORAGE_KEY = "mitglieder_verwaltung_local_v1";
+    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
+    const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
+    const VIRTUAL_ADMIN_DEPT = { id: VIRTUAL_ADMIN_DEPT_ID, name: "Verwaltung", icon: "🏛️" };
+
+    const ROLES = [
+        { key: "admin", label: "Admin" },
+        { key: "vorstand", label: "Vorstand" },
+        { key: "kassenwart", label: "Kassenwart" },
+        { key: "spartenleiter", label: "Spartenleiter" },
+        { key: "captain", label: "Captain" },
+        { key: "reader", label: "Leser" }
+    ];
+    const roleLabels = Object.fromEntries(ROLES.map(r => [r.key, r.label]));
+
+    function createInitialState() {
+        return {
+            departments: [
+                { id: "allgemein", name: "Allgemein", icon: "🏅" }
+            ],
+            members: {},
+            pendingRequests: {},
+            bannedUsers: {},
+            feeModels: [],
+            cashbook: []
+        };
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return createInitialState();
+            const parsed = JSON.parse(raw);
+            return {
+                departments: Array.isArray(parsed.departments) && parsed.departments.length
+                    ? parsed.departments
+                    : [{ id: "allgemein", name: "Allgemein", icon: "🏅" }],
+                members: parsed.members || {},
+                pendingRequests: parsed.pendingRequests || {},
+                bannedUsers: parsed.bannedUsers || {},
+                feeModels: Array.isArray(parsed.feeModels) ? parsed.feeModels : [],
+                cashbook: Array.isArray(parsed.cashbook) ? parsed.cashbook : []
+            };
+        } catch {
+            return createInitialState();
+        }
+    }
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (err) {
+            console.warn("LocalStorage speichern fehlgeschlagen:", err);
+        }
+    }
+
+    let appState = loadState();
+    let activeTab = "berechtigungen";
+    let editingMemberUid = null;
+    let isCreatingNewMember = false;
+    let selectedPartnerMembers = [];
+    let isSyncingFeeAmounts = false;
+    let activeRolesDeptsUid = null;
+    let cbFilterFrom = "";
+    let cbFilterTo = "";
+    let pendingDocPayload = null;
+    let activePreviewBlobUrl = null;
+    let previewToken = 0;
+
+    /* --- Hilfsfunktionen --- */
+    function setFeedback(elId, message, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle("error", isError);
+        el.textContent = message;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function formatEur(val) {
+        const num = Number(val) || 0;
+        return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(num);
+    }
+
+    function roundTwo(val) {
+        return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+    }
+
+    function formatDateDe(isoDate) {
+        if (!isoDate) return "–";
+        const parts = String(isoDate).split("-");
+        if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        return isoDate;
+    }
+
+    function normalizeRole(role) {
+        const r = String(role || "reader").toLowerCase().trim();
+        if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
+        if (r === "vorstand" || r === "board" || r === "president") return "vorstand";
+        if (r === "kassenwart" || r === "treasurer") return "kassenwart";
+        if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
+        if (r === "captain") return "captain";
+        return "reader";
+    }
+
+    function getMemberNameOnly(uid, member) {
+        const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim();
+        return fullName || member?.email || uid;
+    }
+
+    function getMemberDisplayLabel(uid, member) {
+        const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim();
+        if (fullName && member?.email) return `${fullName} (${member.email})`;
+        if (fullName) return fullName;
+        if (member?.email) return member.email;
+        return uid;
+    }
+
+    function getFeeModelById(feeModelId) {
+        if (!feeModelId) return null;
+        return appState.feeModels.find(f => f.id === feeModelId) || null;
+    }
+
+    function getFeeModelNameById(feeModelId) {
+        const found = getFeeModelById(feeModelId);
+        return found ? found.name : "–";
+    }
+
+    function getFeeModelAmounts(model) {
+        const monthly = Number(model?.monthlyAmount);
+        const yearly = Number(model?.yearlyAmount);
+        return {
+            monthlyAmount: Number.isNaN(monthly) ? 0 : roundTwo(monthly),
+            yearlyAmount: Number.isNaN(yearly) ? 0 : roundTwo(yearly)
+        };
+    }
+
+    function isPartnerSecondaryMember(uid, member) {
+        if (!member || !member.feeModelId) return false;
+        if (member.partnerBillingRole === "secondary") return true;
+        if (member.partnerPrimaryUid && member.partnerPrimaryUid !== uid) return true;
+        return false;
+    }
+
+    /* --- Sidebar & Tab-Navigation --- */
+    const sidebar = document.getElementById("sidebar");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
+
+    document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
+    document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
+    sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
+    document.getElementById("sidebarMitgliederBtn")?.addEventListener("click", () => {
+        switchTab("berechtigungen");
+        toggleSidebar(false);
+    });
+    document.getElementById("logoutBtn")?.addEventListener("click", () => {
+        toggleSidebar(false);
+        window.location.href = "index.html";
+    });
+
+    function switchTab(tabKey) {
+        activeTab = tabKey;
+        const panelMap = {
+            berechtigungen: "tabPanelBerechtigungen",
+            beitragsmodelle: "tabPanelBeitragsmodelle",
+            kassenbuch: "tabPanelKassenbuch"
+        };
+        const labelMap = {
+            berechtigungen: "Mitglieder",
+            beitragsmodelle: "Beitragsmodelle",
+            kassenbuch: "Kassenbuch"
+        };
+
+        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.mgmtTab === tabKey);
+        });
+        Object.entries(panelMap).forEach(([key, id]) => {
+            document.getElementById(id)?.classList.toggle("hidden", key !== tabKey);
+        });
+        document.getElementById("headerSubtitle").textContent = labelMap[tabKey] || "Mitglieder";
+
+        if (tabKey === "berechtigungen") {
+            renderMembers();
+            renderPendingRequests();
+            renderBannedUsers();
+        } else if (tabKey === "beitragsmodelle") {
+            renderFeeModels();
+        } else if (tabKey === "kassenbuch") {
+            renderCashbook();
+        }
+    }
+
+    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab));
+    });
+
+    /* --- Modal: Mitglied erfassen / bearbeiten --- */
+    const memberDetailsModalBackdrop = document.getElementById("memberDetailsModalBackdrop");
+    const memberDetailsForm = document.getElementById("memberDetailsForm");
+    const mdFeeModelSelect = document.getElementById("mdFeeModel");
+    const mdPartnerGroup = document.getElementById("mdPartnerGroup");
+    const mdPartnerMemberSelect = document.getElementById("mdPartnerMemberSelect");
+    const addPartnerMemberBtn = document.getElementById("addPartnerMemberBtn");
+    const mdPartnerChipsList = document.getElementById("mdPartnerChipsList");
+
+    function populateFeeModelSelect(selectedId = "") {
+        mdFeeModelSelect.innerHTML = "";
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "— Kein Beitragsmodell —";
+        mdFeeModelSelect.appendChild(emptyOpt);
+
+        appState.feeModels.forEach((model) => {
+            const opt = document.createElement("option");
+            opt.value = model.id;
+            opt.textContent = model.name;
+            if (model.id === selectedId) opt.selected = true;
+            mdFeeModelSelect.appendChild(opt);
+        });
+    }
+
+    function normalizePartnerEntries(rawList) {
+        const result = [];
+        const seen = new Set();
+        (rawList || []).forEach((item) => {
+            const uid = typeof item === "string" ? item : item?.uid;
+            if (!uid || uid === editingMemberUid || seen.has(uid)) return;
+            seen.add(uid);
+            const member = appState.members[uid];
+            const name = (typeof item === "object" && item?.name)
+                ? item.name
+                : getMemberNameOnly(uid, member);
+            result.push({ uid, name });
+        });
+        return result;
+    }
+
+    function populatePartnerMemberDropdown() {
+        const chosenSet = new Set(selectedPartnerMembers.map(p => p.uid));
+        mdPartnerMemberSelect.innerHTML = "";
+
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "— Mitglied auswählen —";
+        mdPartnerMemberSelect.appendChild(emptyOpt);
+
+        const entries = Object.entries(appState.members || {})
+            .filter(([uid]) => uid !== editingMemberUid && !chosenSet.has(uid))
+            .sort(([, a], [, b]) => getMemberDisplayLabel("", a).localeCompare(getMemberDisplayLabel("", b), "de"));
+
+        entries.forEach(([uid, m]) => {
+            const opt = document.createElement("option");
+            opt.value = uid;
+            opt.textContent = getMemberDisplayLabel(uid, m);
+            mdPartnerMemberSelect.appendChild(opt);
+        });
+
+        addPartnerMemberBtn.disabled = entries.length === 0;
+    }
+
+    function renderPartnerChips() {
+        mdPartnerChipsList.innerHTML = "";
+        if (!selectedPartnerMembers.length) {
+            const hint = document.createElement("span");
+            hint.className = "fee-muted-text";
+            hint.style.fontSize = "0.8rem";
+            hint.textContent = "Noch keine Partnermitglieder hinterlegt.";
+            mdPartnerChipsList.appendChild(hint);
+            return;
+        }
+
+        selectedPartnerMembers.forEach((partner) => {
+            const chip = document.createElement("span");
+            chip.className = "partner-chip";
+
+            const label = document.createElement("span");
+            label.textContent = partner.name;
+
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "partner-chip-remove";
+            removeBtn.textContent = "✕";
+            removeBtn.title = `${partner.name} entfernen`;
+            removeBtn.addEventListener("click", () => {
+                selectedPartnerMembers = selectedPartnerMembers.filter(p => p.uid !== partner.uid);
+                renderPartnerChips();
+                populatePartnerMemberDropdown();
+            });
+
+            chip.append(label, removeBtn);
+            mdPartnerChipsList.appendChild(chip);
+        });
+    }
+
+    function syncPartnerSectionVisibility(preselectedEntries = null) {
+        const selectedModelId = mdFeeModelSelect.value || "";
+        const model = getFeeModelById(selectedModelId);
+        const showPartnerBox = Boolean(model && model.partnerTariff);
+
+        mdPartnerGroup.classList.toggle("hidden", !showPartnerBox);
+        if (!showPartnerBox) {
+            selectedPartnerMembers = [];
+            mdPartnerChipsList.innerHTML = "";
+            mdPartnerMemberSelect.innerHTML = "";
+            return;
+        }
+
+        if (Array.isArray(preselectedEntries)) {
+            selectedPartnerMembers = normalizePartnerEntries(preselectedEntries);
+        } else if (!selectedPartnerMembers.length && editingMemberUid) {
+            const currentMember = appState.members[editingMemberUid] || {};
+            if (Array.isArray(currentMember.partnerMembers) && currentMember.partnerMembers.length) {
+                selectedPartnerMembers = normalizePartnerEntries(currentMember.partnerMembers);
+            } else {
+                const derived = Object.entries(appState.members)
+                    .filter(([uid, m]) => uid !== editingMemberUid && m?.partnerPrimaryUid === editingMemberUid)
+                    .map(([uid, m]) => ({ uid, name: getMemberNameOnly(uid, m) }));
+                selectedPartnerMembers = normalizePartnerEntries(derived);
+            }
+        }
+
+        renderPartnerChips();
+        populatePartnerMemberDropdown();
+    }
+
+    addPartnerMemberBtn.addEventListener("click", () => {
+        const uid = mdPartnerMemberSelect.value;
+        if (!uid || !appState.members[uid]) return;
+        if (selectedPartnerMembers.some(p => p.uid === uid)) return;
+        selectedPartnerMembers.push({ uid, name: getMemberNameOnly(uid, appState.members[uid]) });
+        renderPartnerChips();
+        populatePartnerMemberDropdown();
+    });
+
+    mdFeeModelSelect.addEventListener("change", () => syncPartnerSectionVisibility());
+
+    function openNewMemberModal() {
+        editingMemberUid = null;
+        isCreatingNewMember = true;
+        selectedPartnerMembers = [];
+
+        document.getElementById("memberDetailsModalTitle").textContent = "Mitglied erfassen";
+        document.getElementById("memberDetailsEmailInfo").textContent = "Neues Mitglied lokal anlegen";
+        memberDetailsForm.reset();
+        document.getElementById("mdJoinDate").value = new Date().toISOString().slice(0, 10);
+        populateFeeModelSelect("");
+        syncPartnerSectionVisibility([]);
+        setFeedback("memberDetailsFeedback", "");
+
+        memberDetailsModalBackdrop.classList.remove("hidden");
+        document.getElementById("mdLastName").focus();
+    }
+
+    function openMemberDetailsModal(uid) {
+        const member = appState.members[uid];
+        if (!member) return;
+        editingMemberUid = uid;
+        isCreatingNewMember = false;
+        selectedPartnerMembers = [];
+
+        document.getElementById("memberDetailsModalTitle").textContent = "Mitglied bearbeiten";
+        document.getElementById("memberDetailsEmailInfo").textContent = member.email || uid;
+        document.getElementById("mdLastName").value = member.lastName || "";
+        document.getElementById("mdFirstName").value = member.firstName || "";
+        document.getElementById("mdEmail").value = member.email || "";
+        document.getElementById("mdBirthDate").value = member.birthDate || "";
+        document.getElementById("mdPhone").value = member.phone || "";
+        document.getElementById("mdAddress").value = member.address || "";
+        document.getElementById("mdPostalCode").value = member.postalCode || "";
+        document.getElementById("mdCity").value = member.city || "";
+        document.getElementById("mdJoinDate").value = member.joinDate || "";
+        document.getElementById("mdIban").value = member.iban || "";
+        populateFeeModelSelect(member.feeModelId || "");
+        syncPartnerSectionVisibility();
+        setFeedback("memberDetailsFeedback", "");
+
+        memberDetailsModalBackdrop.classList.remove("hidden");
+        document.getElementById("mdLastName").focus();
+    }
+
+    function closeMemberDetailsModal() {
+        editingMemberUid = null;
+        isCreatingNewMember = false;
+        selectedPartnerMembers = [];
+        memberDetailsModalBackdrop.classList.add("hidden");
+        memberDetailsForm.reset();
+        mdPartnerGroup.classList.add("hidden");
+        mdPartnerChipsList.innerHTML = "";
+        mdPartnerMemberSelect.innerHTML = "";
+        setFeedback("memberDetailsFeedback", "");
+    }
+
+    document.getElementById("openNewMemberModalBtn").addEventListener("click", openNewMemberModal);
+    document.getElementById("closeMemberDetailsModalBtn").addEventListener("click", closeMemberDetailsModal);
+    document.getElementById("cancelMemberDetailsModalBtn").addEventListener("click", closeMemberDetailsModal);
+    memberDetailsModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === memberDetailsModalBackdrop) closeMemberDetailsModal();
+    });
+
+    memberDetailsForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const emailVal = document.getElementById("mdEmail").value.trim();
+        const feeModelId = mdFeeModelSelect.value || "";
+        const selectedModel = getFeeModelById(feeModelId);
+        const isPartnerTariff = Boolean(selectedModel && selectedModel.partnerTariff);
+        const activePartners = isPartnerTariff ? normalizePartnerEntries(selectedPartnerMembers) : [];
+        const selectedPartnerUids = activePartners.map(p => p.uid);
+
+        const targetUid = isCreatingNewMember
+            ? `member_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+            : editingMemberUid;
+
+        const previousPartners = new Set(
+            Object.entries(appState.members)
+                .filter(([uid, m]) => uid !== targetUid && m?.partnerPrimaryUid === targetUid)
+                .map(([uid]) => uid)
+        );
+
+        const payerName = `${document.getElementById("mdFirstName").value.trim()} ${document.getElementById("mdLastName").value.trim()}`.trim()
+            || emailVal
+            || targetUid;
+
+        const existing = appState.members[targetUid] || {
+            uid: targetUid,
+            role: "reader",
+            departmentIds: [],
+            departmentRoles: {}
+        };
+
+        appState.members[targetUid] = {
+            ...existing,
+            lastName: document.getElementById("mdLastName").value.trim(),
+            firstName: document.getElementById("mdFirstName").value.trim(),
+            email: emailVal,
+            birthDate: document.getElementById("mdBirthDate").value || "",
+            phone: document.getElementById("mdPhone").value.trim(),
+            address: document.getElementById("mdAddress").value.trim(),
+            postalCode: document.getElementById("mdPostalCode").value.trim(),
+            city: document.getElementById("mdCity").value.trim(),
+            joinDate: document.getElementById("mdJoinDate").value || "",
+            iban: document.getElementById("mdIban").value.trim(),
+            feeModelId,
+            partnerBillingRole: activePartners.length ? "primary" : null,
+            partnerPrimaryUid: null,
+            partnerPrimaryName: null,
+            partnerUids: activePartners.length ? selectedPartnerUids : null,
+            partnerMembers: activePartners.length ? activePartners : null
+        };
+
+        const nextPartnerSet = new Set(selectedPartnerUids);
+        previousPartners.forEach((oldPartnerUid) => {
+            if (!nextPartnerSet.has(oldPartnerUid) && appState.members[oldPartnerUid]) {
+                appState.members[oldPartnerUid].partnerBillingRole = null;
+                appState.members[oldPartnerUid].partnerPrimaryUid = null;
+                appState.members[oldPartnerUid].partnerPrimaryName = null;
+                appState.members[oldPartnerUid].partnerUids = null;
+                appState.members[oldPartnerUid].partnerMembers = null;
+            }
+        });
+
+        activePartners.forEach((partner) => {
+            if (!appState.members[partner.uid]) return;
+            appState.members[partner.uid].feeModelId = feeModelId;
+            appState.members[partner.uid].partnerBillingRole = "secondary";
+            appState.members[partner.uid].partnerPrimaryUid = targetUid;
+            appState.members[partner.uid].partnerPrimaryName = payerName;
+            appState.members[partner.uid].partnerUids = null;
+            appState.members[partner.uid].partnerMembers = null;
+        });
+
+        saveState();
+        renderMembers();
+        const wasNew = isCreatingNewMember;
+        closeMemberDetailsModal();
+        setFeedback(
+            "membersFeedback",
+            wasNew
+                ? "Neues Mitglied wurde erfasst."
+                : (activePartners.length
+                    ? "Mitgliederdaten und Partnertarif-Zuordnung gespeichert."
+                    : "Mitgliederdaten gespeichert.")
+        );
+    });
+
+    /* --- Render: Mitglieder --- */
+    function renderMembers() {
+        const tbody = document.getElementById("membersTableBody");
+        tbody.innerHTML = "";
+
+        const entries = Object.entries(appState.members || {});
+        if (!entries.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 13;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Keine Mitglieder vorhanden. Klicke oben rechts auf „+ Mitglied erfassen“.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, m]) => {
+            const tr = document.createElement("tr");
+
+            const tdEdit = document.createElement("td");
+            const nameWrap = document.createElement("div");
+            nameWrap.className = "member-name-cell";
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "btn member-edit-btn";
+            editBtn.title = "Mitgliederdaten bearbeiten";
+            editBtn.textContent = "✎";
+            editBtn.addEventListener("click", () => openMemberDetailsModal(uid));
+            nameWrap.appendChild(editBtn);
+            tdEdit.appendChild(nameWrap);
+
+            const tdLastName = document.createElement("td"); tdLastName.textContent = m.lastName || "–";
+            const tdFirstName = document.createElement("td"); tdFirstName.textContent = m.firstName || "–";
+            const tdEmail = document.createElement("td"); tdEmail.textContent = m.email || "–";
+            const tdBirthDate = document.createElement("td"); tdBirthDate.textContent = formatDateDe(m.birthDate);
+            const tdPhone = document.createElement("td"); tdPhone.textContent = m.phone || "–";
+            const tdAddress = document.createElement("td"); tdAddress.className = "col-address"; tdAddress.textContent = m.address || "–";
+            const tdPostalCode = document.createElement("td"); tdPostalCode.textContent = m.postalCode || "–";
+            const tdCity = document.createElement("td"); tdCity.textContent = m.city || "–";
+            const tdJoinDate = document.createElement("td"); tdJoinDate.textContent = formatDateDe(m.joinDate);
+
+            const tdFeeModel = document.createElement("td");
+            if (isPartnerSecondaryMember(uid, m)) {
+                const payerName = m.partnerPrimaryName
+                    || (m.partnerPrimaryUid ? getMemberNameOnly(m.partnerPrimaryUid, appState.members[m.partnerPrimaryUid]) : "");
+                tdFeeModel.innerHTML = `<span class="fee-muted-text">Partner</span>${payerName ? ` <span class="fee-muted-text">(${escapeHtml(payerName)})</span>` : ""}`;
+            } else {
+                tdFeeModel.textContent = getFeeModelNameById(m.feeModelId);
+            }
+
+            const tdRolesDepts = document.createElement("td");
+            tdRolesDepts.className = "col-roles-depts";
+            const openModalBtn = document.createElement("button");
+            openModalBtn.type = "button";
+            openModalBtn.className = "btn";
+            openModalBtn.style.padding = "0.3rem 0.65rem";
+            openModalBtn.style.fontSize = "0.8rem";
+            openModalBtn.textContent = "Rollen & Sparten";
+            openModalBtn.addEventListener("click", () => openRolesDeptsModal(uid));
+            tdRolesDepts.appendChild(openModalBtn);
+
+            const tdActions = document.createElement("td");
+            const actionsWrap = document.createElement("div");
+            actionsWrap.className = "member-actions-cell";
+            const banBtn = document.createElement("button");
+            banBtn.type = "button";
+            banBtn.className = "btn btn-danger member-delete-btn";
+            banBtn.textContent = "Sperren";
+            banBtn.addEventListener("click", () => banMember(uid));
+            actionsWrap.appendChild(banBtn);
+            tdActions.appendChild(actionsWrap);
+
+            tr.append(tdEdit, tdLastName, tdFirstName, tdEmail, tdBirthDate, tdPhone, tdAddress, tdPostalCode, tdCity, tdJoinDate, tdFeeModel, tdRolesDepts, tdActions);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function banMember(uid) {
+        const m = appState.members[uid];
+        if (!m) return;
+        const label = getMemberDisplayLabel(uid, m);
+        if (!confirm(`Mitglied ${label} entfernen und auf die Sperrliste setzen?`)) return;
+
+        appState.bannedUsers[uid] = {
+            ...m,
+            bannedAt: new Date().toISOString()
+        };
+        delete appState.members[uid];
+        saveState();
+        renderMembers();
+        renderBannedUsers();
+        setFeedback("membersFeedback", `${label} wurde entfernt und auf die Sperrliste gesetzt.`);
+    }
+
+    /* --- Render: Offene Beitrittsanfragen --- */
+    function renderPendingRequests() {
+        const tbody = document.getElementById("pendingRequestsTableBody");
+        tbody.innerHTML = "";
+        const entries = Object.entries(appState.pendingRequests || {});
+        if (!entries.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 3;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Keine offenen Beitrittsanfragen für diesen Verein.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement("tr");
+            const tdUser = document.createElement("td");
+            tdUser.textContent = getMemberDisplayLabel(uid, entry);
+
+            const tdStatus = document.createElement("td");
+            const pill = document.createElement("span");
+            pill.className = "status-pending";
+            pill.textContent = "Ausstehend · Leser";
+            tdStatus.appendChild(pill);
+
+            const tdActions = document.createElement("td");
+            const wrap = document.createElement("div");
+            wrap.className = "member-actions-cell";
+
+            const approveBtn = document.createElement("button");
+            approveBtn.type = "button";
+            approveBtn.className = "btn btn-success member-delete-btn";
+            approveBtn.textContent = "Freigeben";
+            approveBtn.onclick = () => {
+                appState.members[uid] = {
+                    ...entry,
+                    uid,
+                    role: "reader",
+                    departmentIds: entry.departmentIds || ["allgemein"],
+                    departmentRoles: { allgemein: "reader" }
+                };
+                delete appState.pendingRequests[uid];
+                saveState();
+                renderPendingRequests();
+                renderMembers();
+                setFeedback("pendingFeedback", `${entry.email || uid} wurde als Leser aufgenommen.`);
+            };
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.type = "button";
+            rejectBtn.className = "btn btn-danger member-delete-btn";
+            rejectBtn.textContent = "Ablehnen";
+            rejectBtn.onclick = () => {
+                if (!confirm(`Beitrittsanfrage von ${entry.email || uid} ablehnen?`)) return;
+                delete appState.pendingRequests[uid];
+                saveState();
+                renderPendingRequests();
+                setFeedback("pendingFeedback", "Anfrage abgelehnt und entfernt.");
+            };
+
+            wrap.append(approveBtn, rejectBtn);
+            tdActions.appendChild(wrap);
+            tr.append(tdUser, tdStatus, tdActions);
+            tbody.appendChild(tr);
+        });
+    }
+
+    /* --- Render: Sperrliste --- */
+    function renderBannedUsers() {
+        const tbody = document.getElementById("bannedTableBody");
+        tbody.innerHTML = "";
+        const entries = Object.entries(appState.bannedUsers || {});
+        if (!entries.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 3;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Keine gesperrten Nutzer für diesen Verein.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement("tr");
+            const tdUser = document.createElement("td");
+            tdUser.textContent = getMemberDisplayLabel(uid, entry);
+
+            const tdDate = document.createElement("td");
+            tdDate.textContent = entry.bannedAt ? new Date(entry.bannedAt).toLocaleDateString("de-DE") : "–";
+
+            const tdActions = document.createElement("td");
+            const wrap = document.createElement("div");
+            wrap.className = "member-actions-cell";
+
+            const restoreBtn = document.createElement("button");
+            restoreBtn.type = "button";
+            restoreBtn.className = "btn btn-success member-delete-btn";
+            restoreBtn.textContent = "Entsperren & zurückführen";
+            restoreBtn.onclick = () => {
+                const { bannedAt, ...rest } = entry;
+                appState.members[uid] = { ...rest, uid, role: "reader" };
+                delete appState.bannedUsers[uid];
+                saveState();
+                renderBannedUsers();
+                renderMembers();
+                setFeedback("bannedFeedback", `${entry.email || uid} wurde entsperrt und als Leser zurückgeführt.`);
+            };
+
+            wrap.appendChild(restoreBtn);
+            tdActions.appendChild(wrap);
+            tr.append(tdUser, tdDate, tdActions);
+            tbody.appendChild(tr);
+        });
+    }
+
+    /* --- Modal: Rollen & Sparten --- */
+    const rolesDeptsModalBackdrop = document.getElementById("rolesDeptsModalBackdrop");
+    const rolesDeptsModalTableBody = document.getElementById("rolesDeptsModalTableBody");
+    const rolesDeptsModalMemberInfo = document.getElementById("rolesDeptsModalMemberInfo");
+
+    function openRolesDeptsModal(uid) {
+        const member = appState.members[uid];
+        if (!member) return;
+        activeRolesDeptsUid = uid;
+        rolesDeptsModalMemberInfo.textContent = getMemberDisplayLabel(uid, member);
+        setFeedback("rolesDeptsModalFeedback", "");
+        renderRolesDeptsModalContent(uid);
+        rolesDeptsModalBackdrop.classList.remove("hidden");
+    }
+
+    function closeRolesDeptsModal() {
+        activeRolesDeptsUid = null;
+        rolesDeptsModalBackdrop.classList.add("hidden");
+        rolesDeptsModalTableBody.innerHTML = "";
+        setFeedback("rolesDeptsModalFeedback", "");
+    }
+
+    document.getElementById("closeRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
+    document.getElementById("doneRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
+    rolesDeptsModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === rolesDeptsModalBackdrop) closeRolesDeptsModal();
+    });
+
+    function renderRolesDeptsModalContent(uid) {
+        const member = appState.members[uid];
+        if (!member) return;
+        rolesDeptsModalTableBody.innerHTML = "";
+
+        const assignedIds = new Set(member.departmentIds || []);
+
+        const trAdmin = document.createElement("tr");
+        const tdAdminName = document.createElement("td");
+        tdAdminName.innerHTML = `<strong>${VIRTUAL_ADMIN_DEPT.icon} Verwaltung</strong><span class="dept-sub-hint">Verein &amp; Verwaltung (alle Vereins-Reiter)</span>`;
+        const tdAdminRole = document.createElement("td");
+        const adminRoleSel = document.createElement("select");
+        adminRoleSel.className = "dept-role-select";
+        const currentClubRole = normalizeRole(member.role || "reader");
+        ROLES.forEach(role => {
+            const opt = document.createElement("option");
+            opt.value = role.key;
+            opt.textContent = role.label;
+            if (currentClubRole === role.key) opt.selected = true;
+            adminRoleSel.appendChild(opt);
+        });
+        adminRoleSel.addEventListener("change", () => {
+            member.role = normalizeRole(adminRoleSel.value);
+            saveState();
+            setFeedback("rolesDeptsModalFeedback", `Rolle für Verwaltung auf „${roleLabels[member.role]}“ gesetzt.`);
+        });
+        tdAdminRole.appendChild(adminRoleSel);
+        trAdmin.append(tdAdminName, tdAdminRole);
+        rolesDeptsModalTableBody.appendChild(trAdmin);
+
+        appState.departments.forEach(dept => {
+            const tr = document.createElement("tr");
+            const tdName = document.createElement("td");
+            tdName.textContent = `${dept.icon || "🏅"} ${dept.name}`;
+
+            const tdRole = document.createElement("td");
+            const sel = document.createElement("select");
+            sel.className = "dept-role-select";
+            const isAssigned = assignedIds.has(dept.id);
+            const currentDeptRole = member.departmentRoles?.[dept.id] || null;
+
+            const noneOpt = document.createElement("option");
+            noneOpt.value = "__NONE__";
+            noneOpt.textContent = "— Nicht zugeteilt —";
+            if (!isAssigned) noneOpt.selected = true;
+            sel.appendChild(noneOpt);
+
+            ROLES.forEach(role => {
+                const opt = document.createElement("option");
+                opt.value = role.key;
+                opt.textContent = role.label;
+                if (isAssigned && currentDeptRole === role.key) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            sel.addEventListener("change", () => {
+                if (!member.departmentRoles) member.departmentRoles = {};
+                if (sel.value === "__NONE__") {
+                    assignedIds.delete(dept.id);
+                    delete member.departmentRoles[dept.id];
+                    setFeedback("rolesDeptsModalFeedback", `Aus „${dept.name}“ entfernt.`);
+                } else {
+                    assignedIds.add(dept.id);
+                    member.departmentRoles[dept.id] = normalizeRole(sel.value);
+                    setFeedback("rolesDeptsModalFeedback", `Rolle in „${dept.name}“ auf „${roleLabels[sel.value]}“ gesetzt.`);
+                }
+                member.departmentIds = Array.from(assignedIds);
+                saveState();
+            });
+
+            tdRole.appendChild(sel);
+            tr.append(tdName, tdRole);
+            rolesDeptsModalTableBody.appendChild(tr);
+        });
+    }
+
+    /* --- Beitragsmodelle --- */
+    const feeModelModalBackdrop = document.getElementById("feeModelModalBackdrop");
+    const feeModelForm = document.getElementById("feeModelForm");
+    const feeModelMonthlyInput = document.getElementById("feeModelMonthly");
+    const feeModelYearlyInput = document.getElementById("feeModelYearly");
+    const feeModelPartnerTariffInput = document.getElementById("feeModelPartnerTariff");
+
+    feeModelMonthlyInput.addEventListener("input", () => {
+        if (isSyncingFeeAmounts) return;
+        isSyncingFeeAmounts = true;
+        if (feeModelMonthlyInput.value === "") feeModelYearlyInput.value = "";
+        else {
+            const m = Number(feeModelMonthlyInput.value);
+            if (!Number.isNaN(m)) feeModelYearlyInput.value = roundTwo(m * 12).toFixed(2);
+        }
+        isSyncingFeeAmounts = false;
+    });
+
+    feeModelYearlyInput.addEventListener("input", () => {
+        if (isSyncingFeeAmounts) return;
+        isSyncingFeeAmounts = true;
+        if (feeModelYearlyInput.value === "") feeModelMonthlyInput.value = "";
+        else {
+            const y = Number(feeModelYearlyInput.value);
+            if (!Number.isNaN(y)) feeModelMonthlyInput.value = roundTwo(y / 12).toFixed(2);
+        }
+        isSyncingFeeAmounts = false;
+    });
+
+    function openFeeModelModal() {
+        feeModelForm.reset();
+        feeModelPartnerTariffInput.checked = false;
+        setFeedback("feeModelFormFeedback", "");
+        feeModelModalBackdrop.classList.remove("hidden");
+        document.getElementById("feeModelName").focus();
+    }
+
+    function closeFeeModelModal() {
+        feeModelModalBackdrop.classList.add("hidden");
+        feeModelForm.reset();
+        feeModelPartnerTariffInput.checked = false;
+        setFeedback("feeModelFormFeedback", "");
+    }
+
+    document.getElementById("openFeeModelModalBtn").addEventListener("click", openFeeModelModal);
+    document.getElementById("closeFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
+    document.getElementById("cancelFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
+    feeModelModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === feeModelModalBackdrop) closeFeeModelModal();
+    });
+
+    feeModelForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("feeModelName").value.trim();
+        let monthlyAmount = feeModelMonthlyInput.value !== "" ? Number(feeModelMonthlyInput.value) : NaN;
+        let yearlyAmount = feeModelYearlyInput.value !== "" ? Number(feeModelYearlyInput.value) : NaN;
+        const partnerTariff = Boolean(feeModelPartnerTariffInput.checked);
+
+        if (!name || (Number.isNaN(monthlyAmount) && Number.isNaN(yearlyAmount))) {
+            setFeedback("feeModelFormFeedback", "Bitte Bezeichnung sowie Monats- oder Jahresbeitrag angeben.", true);
+            return;
+        }
+        if (Number.isNaN(yearlyAmount)) yearlyAmount = roundTwo(monthlyAmount * 12);
+        if (Number.isNaN(monthlyAmount)) monthlyAmount = roundTwo(yearlyAmount / 12);
+
+        appState.feeModels.push({
+            id: `fee_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name,
+            monthlyAmount: roundTwo(monthlyAmount),
+            yearlyAmount: roundTwo(yearlyAmount),
+            partnerTariff,
+            createdAt: Date.now()
+        });
+        appState.feeModels.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "de"));
+        saveState();
+        renderFeeModels();
+        closeFeeModelModal();
+        setFeedback("feeModelsFeedback", `Beitragsmodell „${name}“ gespeichert.`);
+    });
+
+    function renderFeeModels() {
+        const tbody = document.getElementById("feeModelsTableBody");
+        tbody.innerHTML = "";
+        if (!appState.feeModels.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 4;
+            td.style.color = "var(--text-muted)";
+            td.textContent = "Noch keine Beitragsmodelle angelegt.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        appState.feeModels.forEach(model => {
+            const { monthlyAmount, yearlyAmount } = getFeeModelAmounts(model);
+            const tr = document.createElement("tr");
+
+            const tdModel = document.createElement("td");
+            const partnerBadge = model.partnerTariff ? '<span class="partner-badge">Partnertarif</span>' : "";
+            tdModel.innerHTML = `<span class="fee-model-title">${escapeHtml(model.name)}</span>${partnerBadge}`;
+
+            const tdMonthly = document.createElement("td");
+            tdMonthly.className = "num fee-model-amount";
+            tdMonthly.textContent = formatEur(monthlyAmount);
+
+            const tdYearly = document.createElement("td");
+            tdYearly.className = "num fee-model-amount";
+            tdYearly.textContent = formatEur(yearlyAmount);
+
+            const tdAction = document.createElement("td");
+            tdAction.className = "center";
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Beitragsmodell löschen";
+            delBtn.onclick = () => {
+                if (!confirm(`Beitragsmodell „${model.name}“ wirklich löschen?`)) return;
+                appState.feeModels = appState.feeModels.filter(f => f.id !== model.id);
+                saveState();
+                renderFeeModels();
+                renderMembers();
+                setFeedback("feeModelsFeedback", "Beitragsmodell gelöscht.");
+            };
+            tdAction.appendChild(delBtn);
+
+            tr.append(tdModel, tdMonthly, tdYearly, tdAction);
+            tbody.appendChild(tr);
+        });
+    }
+
+    /* --- Kassenbuch --- */
+    const cashbookModalBackdrop = document.getElementById("cashbookModalBackdrop");
+    const cashbookForm = document.getElementById("cashbookForm");
+    const cbDocInput = document.getElementById("cbDocInput");
+    const cbDocInfo = document.getElementById("cbDocInfo");
+    const cbFilterFromInput = document.getElementById("cbFilterFrom");
+    const cbFilterToInput = document.getElementById("cbFilterTo");
+    const cbResetFilterBtn = document.getElementById("cbResetFilterBtn");
+    const cbFilterStatus = document.getElementById("cbFilterStatus");
+
+    cbFilterFromInput.addEventListener("change", () => { cbFilterFrom = cbFilterFromInput.value || ""; renderCashbook(); });
+    cbFilterToInput.addEventListener("change", () => { cbFilterTo = cbFilterToInput.value || ""; renderCashbook(); });
+    cbResetFilterBtn.addEventListener("click", () => {
+        cbFilterFromInput.value = "";
+        cbFilterToInput.value = "";
+        cbFilterFrom = "";
+        cbFilterTo = "";
+        renderCashbook();
+    });
+
+    function getFilteredCashbookEntries() {
+        const hasFrom = Boolean(cbFilterFrom);
+        const hasTo = Boolean(cbFilterTo);
+        const swapped = hasFrom && hasTo && cbFilterFrom > cbFilterTo;
+        const effFrom = swapped ? cbFilterTo : cbFilterFrom;
+        const effTo = swapped ? cbFilterFrom : cbFilterTo;
+
+        return appState.cashbook.filter(entry => {
+            const d = String(entry?.invoiceDate || "");
+            if (effFrom && (!d || d < effFrom)) return false;
+            if (effTo && (!d || d > effTo)) return false;
+            return true;
+        });
+    }
+
+    function openCashbookModal() {
+        pendingDocPayload = null;
+        cashbookForm.reset();
+        document.getElementById("cbDate").value = new Date().toISOString().slice(0, 10);
+        cbDocInfo.textContent = "Kein Dokument ausgewählt.";
+        setFeedback("cbFormFeedback", "");
+        cashbookModalBackdrop.classList.remove("hidden");
+        document.getElementById("cbDescription").focus();
+    }
+
+    function closeCashbookModal() {
+        cashbookModalBackdrop.classList.add("hidden");
+        pendingDocPayload = null;
+        cashbookForm.reset();
+    }
+
+    document.getElementById("openCashbookModalBtn").addEventListener("click", openCashbookModal);
+    document.getElementById("closeCashbookModalBtn").addEventListener("click", closeCashbookModal);
+    document.getElementById("cancelCashbookModalBtn").addEventListener("click", closeCashbookModal);
+
+    cbDocInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+            pendingDocPayload = null;
+            cbDocInfo.textContent = "Kein Dokument ausgewählt.";
+            return;
+        }
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        const isImage = file.type.startsWith("image/");
+
+        if ((isPdf || isImage) && file.size <= MAX_INLINE_DOC_BYTES) {
+            const reader = new FileReader();
+            reader.onload = () => {
+                pendingDocPayload = {
+                    name: file.name,
+                    mimeType: file.type || (isPdf ? "application/pdf" : "application/octet-stream"),
+                    size: file.size,
+                    isPdf,
+                    isImage,
+                    dataUrl: reader.result
+                };
+                cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            pendingDocPayload = {
+                name: file.name,
+                mimeType: file.type || "application/octet-stream",
+                size: file.size,
+                isPdf,
+                isImage,
+                dataUrl: ""
+            };
+            cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB) – nur Metadaten gespeichert.`;
+        }
+    });
+
+    cashbookForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const description = document.getElementById("cbDescription").value.trim();
+        const invoiceDate = document.getElementById("cbDate").value;
+        const amount = Number(document.getElementById("cbAmount").value);
+
+        if (!description || !invoiceDate || Number.isNaN(amount)) {
+            setFeedback("cbFormFeedback", "Bitte Bezeichnung, Datum und Betrag vollständig ausfüllen.", true);
+            return;
+        }
+
+        appState.cashbook.push({
+            id: `cb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            description,
+            invoiceDate,
+            amount,
+            document: pendingDocPayload || null,
+            createdAt: new Date().toISOString()
+        });
+        saveState();
+        renderCashbook();
+        closeCashbookModal();
+        setFeedback("cashbookFeedback", `Buchung „${description}“ gespeichert.`);
+    });
+
+    function renderCashbook() {
+        const tbody = document.getElementById("cashbookTableBody");
+        const countEl = document.getElementById("cashbookCount");
+        const totalEl = document.getElementById("cashbookTotal");
+
+        const filtered = getFilteredCashbookEntries();
+        const sorted = [...filtered].sort((a, b) => String(b.invoiceDate || "").localeCompare(String(a.invoiceDate || "")));
+        const total = sorted.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+
+        countEl.textContent = String(sorted.length);
+        totalEl.textContent = formatEur(total);
+
+        if (!cbFilterFrom && !cbFilterTo) {
+            cbFilterStatus.textContent = `Alle ${appState.cashbook.length} Buchungen`;
+        } else {
+            cbFilterStatus.textContent = `${sorted.length} von ${appState.cashbook.length} Buchungen`;
+        }
+
+        tbody.innerHTML = "";
+        if (!sorted.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 5;
+            td.style.color = "var(--text-muted)";
+            td.textContent = appState.cashbook.length
+                ? "Keine Kassenbuchungen im gewählten Zeitraum."
+                : "Noch keine Kassenbuchungen vorhanden.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+            return;
+        }
+
+        sorted.forEach(entry => {
+            const tr = document.createElement("tr");
+            const tdDesc = document.createElement("td"); tdDesc.textContent = entry.description || "–";
+            const tdDate = document.createElement("td"); tdDate.textContent = formatDateDe(entry.invoiceDate);
+
+            const tdAmount = document.createElement("td");
+            tdAmount.className = "num";
+            const amt = Number(entry.amount) || 0;
+            tdAmount.textContent = formatEur(amt);
+            tdAmount.style.color = amt < 0 ? "#b91c1c" : "#15803d";
+            tdAmount.style.fontWeight = "600";
+
+            const tdDoc = document.createElement("td");
+            tdDoc.className = "center";
+            if (entry.document) {
+                const isPdf = entry.document.isPdf || String(entry.document.mimeType || "").includes("pdf");
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "doc-icon-btn" + (isPdf ? " pdf" : "");
+                btn.title = `Dokument öffnen: ${entry.document.name || "Beleg"}`;
+                btn.innerHTML = isPdf ? "📄 PDF" : "📎 Beleg";
+                btn.addEventListener("click", () => openDocumentViewer(entry));
+                tdDoc.appendChild(btn);
+            } else {
+                tdDoc.textContent = "–";
+                tdDoc.style.color = "var(--text-muted)";
+            }
+
+            const tdAction = document.createElement("td");
+            tdAction.className = "center";
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Buchung löschen";
+            delBtn.addEventListener("click", () => {
+                if (!confirm(`Buchung „${entry.description || "Eintrag"}“ wirklich löschen?`)) return;
+                appState.cashbook = appState.cashbook.filter(e => e.id !== entry.id);
+                saveState();
+                renderCashbook();
+                setFeedback("cashbookFeedback", "Buchung gelöscht.");
+            });
+            tdAction.appendChild(delBtn);
+
+            tr.append(tdDesc, tdDate, tdAmount, tdDoc, tdAction);
+            tbody.appendChild(tr);
+        });
+    }
+
+    /* --- Dokumentenvorschau --- */
+    const docPreviewModal = document.getElementById("docPreviewModal");
+    const docPreviewTitle = document.getElementById("docPreviewTitle");
+    const docPreviewBody = document.getElementById("docPreviewBody");
+    const previewDownloadBtn = document.getElementById("previewDownloadBtn");
+
+    function clearPreviewBlobUrl() {
+        if (activePreviewBlobUrl) {
+            URL.revokeObjectURL(activePreviewBlobUrl);
+            activePreviewBlobUrl = null;
+        }
+    }
+
+    function closeDocPreview() {
+        previewToken++;
+        docPreviewModal.classList.remove("open");
+        docPreviewBody.innerHTML = "";
+        docPreviewBody.classList.remove("pdf-mode");
+        previewDownloadBtn.classList.add("hidden");
+        previewDownloadBtn.removeAttribute("href");
+        previewDownloadBtn.removeAttribute("download");
+        clearPreviewBlobUrl();
+    }
+
+    document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
+    docPreviewModal.addEventListener("click", (e) => {
+        if (e.target === docPreviewModal) closeDocPreview();
+    });
+
+    function openPdfBlobPreviewModal(title, blob, filename) {
+        closeDocPreview();
+        const token = ++previewToken;
+        clearPreviewBlobUrl();
+        activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title;
+        docPreviewBody.classList.add("pdf-mode");
+        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl;
+        previewDownloadBtn.download = filename;
+        previewDownloadBtn.classList.remove("hidden");
+        docPreviewModal.classList.add("open");
+
+        (async () => {
+            try {
+                const pdfDoc = await window.pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+                if (token !== previewToken) return;
+                docPreviewBody.innerHTML = "";
+                for (let p = 1; p <= pdfDoc.numPages; p++) {
+                    const page = await pdfDoc.getPage(p);
+                    if (token !== previewToken) return;
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    const canvas = document.createElement("canvas");
+                    canvas.className = "preview-pdf-page";
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                    const wrap = document.createElement("div");
+                    wrap.className = "preview-pdf-page-wrap";
+                    wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`;
+                    wrap.appendChild(canvas);
+                    docPreviewBody.appendChild(wrap);
+                }
+            } catch {
+                docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
+            }
+        })();
+    }
+
+    function openDocumentViewer(entry) {
+        const doc = entry?.document;
+        if (!doc) return;
+        const title = doc.name || `Beleg – ${entry.description || "Buchung"}`;
+        const isPdf = doc.isPdf || String(doc.mimeType || "").includes("pdf") || String(doc.name || "").toLowerCase().endsWith(".pdf");
+        const isImage = doc.isImage || String(doc.mimeType || "").startsWith("image/");
+
+        if (!doc.dataUrl) {
+            closeDocPreview();
+            docPreviewTitle.textContent = title;
+            const sizeKb = doc.size ? `${(doc.size / 1024).toFixed(1)} KB` : "unbekannt";
+            docPreviewBody.innerHTML = `<div style="padding:1rem;"><p style="margin:0 0 0.4rem;"><strong>${escapeHtml(title)}</strong> (${sizeKb})</p><p style="margin:0; color:var(--text-muted);">Für diesen Eintrag ist keine eingebettete Vorschau hinterlegt.</p></div>`;
+            docPreviewModal.classList.add("open");
+            return;
+        }
+
+        if (isImage) {
+            closeDocPreview();
+            docPreviewTitle.textContent = title;
+            docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = doc.dataUrl;
+            previewDownloadBtn.download = doc.name || "beleg";
+            previewDownloadBtn.classList.remove("hidden");
+            docPreviewModal.classList.add("open");
+        } else if (isPdf) {
+            fetch(doc.dataUrl)
+                .then(r => r.blob())
+                .then(b => openPdfBlobPreviewModal(title, b, doc.name || "dokument.pdf"))
+                .catch(() => {
+                    closeDocPreview();
+                    docPreviewTitle.textContent = title;
+                    docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
+                    docPreviewModal.classList.add("open");
+                });
+        } else {
+            const a = document.createElement("a");
+            a.href = doc.dataUrl;
+            a.download = doc.name || "download";
+            a.click();
+        }
+    }
+
+    /* --- Initialisierung --- */
+    switchTab("berechtigungen");
+</script>
+</body>
+</html>
