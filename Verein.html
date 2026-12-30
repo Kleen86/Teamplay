@@ -426,6 +426,7 @@
     const USER_SESSION_KEY = "teamplay_user_session";
     const STORAGE_KEY = "verein_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
+    const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
     const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
     const DEFAULT_DEPARTMENT_ID = "allgemein";
     const DEFAULT_DEPARTMENT_NAME = "Allgemein";
@@ -513,6 +514,37 @@
             if (window.parent && window.parent !== window && typeof window.parent.syncDepartmentsFromFirebase === "function") {
                 window.parent.syncDepartmentsFromFirebase();
             }
+        } catch (_) {}
+    }
+
+    function notifyParentLogoChanged(logoUrl) {
+        try {
+            if (window.parent && window.parent !== window) {
+                if (typeof window.parent.setClubLogo === "function") {
+                    window.parent.setClubLogo(logoUrl);
+                } else if (typeof window.parent.syncDepartmentsFromFirebase === "function") {
+                    window.parent.syncDepartmentsFromFirebase();
+                }
+            }
+        } catch (_) {}
+    }
+
+    function saveClubLogoCache(clubId, logoUrl) {
+        try {
+            const raw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+            const map = raw ? JSON.parse(raw) : {};
+            const target = map && typeof map === "object" ? map : {};
+            const session = loadUserSession();
+            const clubNameKey = String(session?.clubName || "").trim().toLowerCase();
+            if (clubId) {
+                if (logoUrl) target[clubId] = logoUrl;
+                else delete target[clubId];
+            }
+            if (clubNameKey) {
+                if (logoUrl) target[clubNameKey] = logoUrl;
+                else delete target[clubNameKey];
+            }
+            localStorage.setItem(CLUB_LOGO_CACHE_STORAGE_KEY, JSON.stringify(target));
         } catch (_) {}
     }
 
@@ -635,6 +667,23 @@
         const parts = String(isoDate).split("-");
         if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
         return isoDate;
+    }
+
+    async function syncClubLogoFromFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            const logoUrl = await fbGet(`/clubs/${clubId}/logoUrl`);
+            if (typeof logoUrl === "string" && logoUrl.trim()) {
+                appState.logo = logoUrl.trim();
+                saveState();
+                saveClubLogoCache(clubId, appState.logo);
+                applyLogo(appState.logo);
+                notifyParentLogoChanged(appState.logo);
+            }
+        } catch (err) {
+            console.warn("Vereinslogo aus Firebase laden fehlgeschlagen:", err);
+        }
     }
 
     async function syncDepartmentsFromClubFirebase() {
@@ -785,7 +834,7 @@
         const reader = new FileReader();
         reader.onload = () => {
             const img = new Image();
-            img.onload = () => {
+            img.onload = async () => {
                 const canvas = document.createElement("canvas");
                 canvas.width = 160; canvas.height = 160;
                 const ctx = canvas.getContext("2d");
@@ -796,7 +845,21 @@
                 appState.logo = dataUrl;
                 applyLogo(dataUrl);
                 saveState();
-                setFeedback("logoFeedback", "Vereinslogo lokal gespeichert.");
+
+                const clubId = getActiveClubId();
+                saveClubLogoCache(clubId, dataUrl);
+                notifyParentLogoChanged(dataUrl);
+
+                if (clubId) {
+                    try {
+                        await fbPatch(`/clubs/${clubId}`, { logoUrl: dataUrl });
+                        setFeedback("logoFeedback", "Vereinslogo gespeichert (inkl. Firebase).");
+                    } catch (err) {
+                        setFeedback("logoFeedback", `Lokal gespeichert, Firebase-Fehler: ${err.message}`, true);
+                    }
+                } else {
+                    setFeedback("logoFeedback", "Vereinslogo lokal gespeichert (kein Vereins-Login aktiv).");
+                }
             };
             img.src = reader.result;
         };
@@ -804,11 +867,25 @@
         e.target.value = "";
     });
 
-    document.getElementById("removeLogoBtn").addEventListener("click", () => {
+    document.getElementById("removeLogoBtn").addEventListener("click", async () => {
         appState.logo = "";
         applyLogo("");
         saveState();
-        setFeedback("logoFeedback", "Vereinslogo entfernt.");
+
+        const clubId = getActiveClubId();
+        saveClubLogoCache(clubId, "");
+        notifyParentLogoChanged("");
+
+        if (clubId) {
+            try {
+                await fbPatch(`/clubs/${clubId}`, { logoUrl: "" });
+                setFeedback("logoFeedback", "Vereinslogo entfernt (inkl. Firebase).");
+            } catch (err) {
+                setFeedback("logoFeedback", `Lokal entfernt, Firebase-Fehler: ${err.message}`, true);
+            }
+        } else {
+            setFeedback("logoFeedback", "Vereinslogo entfernt.");
+        }
     });
 
     /* --- 2. Sparten (Firebase: /clubs/{clubId}/departments/{deptId}) --- */
@@ -1514,6 +1591,7 @@
     renderDepartmentsManager();
     renderClubDocs();
     switchMgmtTab("verwaltung");
+    syncClubLogoFromFirebase();
     syncDepartmentsFromClubFirebase();
 </script>
 </body>
