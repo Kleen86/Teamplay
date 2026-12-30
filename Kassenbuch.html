@@ -6,50 +6,8 @@
     <title>Kassenbuch</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
-    <style>
-        :root {
-            --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-            --text-muted: #64748b;
-        }
-
-        /* --- Sidebar Menü (nur Kassenbuch) --- */
-        .menu-group {
-            display: flex;
-            flex-direction: column;
-            margin-bottom: 0.35rem;
-        }
-
-        .menu-main-btn {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-            padding: 0.62rem 0.85rem;
-            border: none;
-            border-radius: 8px;
-            background: var(--crest-dark, #08437d);
-            color: #f8fafc;
-            font-size: 0.9rem;
-            font-weight: 700;
-            text-align: left;
-            cursor: pointer;
-            transition: background 0.15s ease;
-        }
-
-        .menu-main-btn:hover {
-            background: #0a549c;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-    </style>
 </head>
-<body data-theme="blue">
+<body data-theme="blue" class="theme-blue">
 
 <header>
     <div class="header-left">
@@ -168,24 +126,24 @@
         <form id="cashbookForm" class="modal-body">
             <div class="field-group">
                 <label for="cbDescription">Bezeichnung der Buchung</label>
-                <input type="text" id="cbDescription" placeholder="z. B. Rechnung Sportgeräte" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                <input type="text" id="cbDescription" placeholder="z. B. Rechnung Sportgeräte" required>
             </div>
 
             <div class="form-grid-2">
                 <div class="field-group">
                     <label for="cbDate">Datum der Rechnung</label>
-                    <input type="date" id="cbDate" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <input type="date" id="cbDate" required>
                 </div>
                 <div class="field-group">
                     <label for="cbAmount">Rechnungsbetrag (€)</label>
-                    <input type="number" id="cbAmount" step="0.01" placeholder="z. B. -129.90 oder 250.00" required style="padding:0.5rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <input type="number" id="cbAmount" step="0.01" placeholder="z. B. -129.90 oder 250.00" required>
                 </div>
             </div>
 
             <div class="doc-drop-box">
-                <label for="cbDocInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Dokumentenablage (PDF / Bild)</label>
+                <label for="cbDocInput">Dokumentenablage (PDF / Bild)</label>
                 <input type="file" id="cbDocInput" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx">
-                <div id="cbDocInfo" style="font-size:0.8rem; color:var(--text-muted);">Kein Dokument ausgewählt.</div>
+                <div id="cbDocInfo" class="export-hint">Kein Dokument ausgewählt.</div>
             </div>
 
             <div class="profile-feedback" id="cbFormFeedback"></div>
@@ -218,9 +176,7 @@
     const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
 
     function createInitialState() {
-        return {
-            cashbook: []
-        };
+        return { cashbook: [] };
     }
 
     function loadState() {
@@ -252,7 +208,6 @@
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
-    /* --- Hilfsfunktionen --- */
     function setFeedback(elId, message, isError = false) {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -288,7 +243,6 @@
         document.querySelector(".header-subtitle-row")?.classList.add("hidden");
     }
 
-    /* --- Sidebar --- */
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
 
@@ -310,7 +264,6 @@
         window.location.href = "index.html";
     });
 
-    /* --- Kassenbuch --- */
     const cashbookModalBackdrop = document.getElementById("cashbookModalBackdrop");
     const cashbookForm = document.getElementById("cashbookForm");
     const cbDocInput = document.getElementById("cbDocInput");
@@ -471,7 +424,7 @@
             tdAmount.className = "num";
             const amt = Number(entry.amount) || 0;
             tdAmount.textContent = formatEur(amt);
-            tdAmount.style.color = amt < 0 ? "#b91c1c" : "#15803d";
+            tdAmount.style.color = amt < 0 ? "var(--danger-hover)" : "var(--success-bg)";
             tdAmount.style.fontWeight = "600";
 
             const tdDoc = document.createElement("td");
@@ -511,7 +464,6 @@
         });
     }
 
-    /* --- Dokumentenvorschau --- */
     const docPreviewModal = document.getElementById("docPreviewModal");
     const docPreviewTitle = document.getElementById("docPreviewTitle");
     const docPreviewBody = document.getElementById("docPreviewBody");
@@ -574,7 +526,7 @@
                     docPreviewBody.appendChild(wrap);
                 }
             } catch {
-                docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
+                docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--danger-hover); font-weight:700;">Vorschau nicht verfügbar.</div>';
             }
         })();
     }
@@ -610,7 +562,7 @@
                 .catch(() => {
                     closeDocPreview();
                     docPreviewTitle.textContent = title;
-                    docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
+                    docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--danger-hover); font-weight:700;">Vorschau nicht verfügbar.</div>';
                     docPreviewModal.classList.add("open");
                 });
         } else {
@@ -621,7 +573,6 @@
         }
     }
 
-    /* --- Initialisierung --- */
     syncHeaderTabLabel();
     renderCashbook();
 </script>
