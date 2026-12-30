@@ -13,6 +13,7 @@
                 const session = rawSession ? JSON.parse(rawSession) : null;
                 const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
                 const keys = [
+                    "clubTheme_global",
                     clubId ? `teamplay_club_theme_${clubId}` : "",
                     "teamplay_club_theme_default",
                     "teamplay_active_theme"
@@ -21,7 +22,7 @@
                     const v = localStorage.getItem(k);
                     if (v && VALID.has(v)) { theme = v; break; }
                 }
-                if (theme === "blue") {
+                if (!localStorage.getItem("clubTheme_global") && theme === "blue") {
                     const vRaw = localStorage.getItem("verein_local_v1");
                     if (vRaw) {
                         const vt = JSON.parse(vRaw)?.theme;
@@ -441,6 +442,23 @@
         return `teamplay_club_theme_${clubId || "default"}`;
     }
 
+    function readResolvedClubTheme(clubId = "") {
+        try {
+            const globalVal = localStorage.getItem("clubTheme_global");
+            if (globalVal && VALID_THEMES.has(globalVal)) return globalVal;
+            const keys = [
+                clubId ? getThemeCacheKey(clubId) : "",
+                getThemeCacheKey("default"),
+                "teamplay_active_theme"
+            ].filter(Boolean);
+            for (const k of keys) {
+                const v = localStorage.getItem(k);
+                if (v && VALID_THEMES.has(v)) return v;
+            }
+        } catch (_) {}
+        return "blue";
+    }
+
     function applyThemeClassToDoc(doc, themeKey) {
         if (!doc?.body || !doc?.documentElement) return;
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
@@ -455,16 +473,19 @@
 
     function applyClubTheme(themeKey, activeClubId, targetDoc = document) {
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const resolvedClubId = activeClubId || getActiveClubId();
         applyThemeClassToDoc(targetDoc, safe);
         try {
+            localStorage.setItem("clubTheme_global", safe);
             localStorage.setItem("teamplay_active_theme", safe);
-            if (activeClubId) localStorage.setItem(getThemeCacheKey(activeClubId), safe);
+            if (resolvedClubId) localStorage.setItem(getThemeCacheKey(resolvedClubId), safe);
+            localStorage.setItem(getThemeCacheKey("default"), safe);
         } catch (_) {}
 
         try {
             if (window.parent && window.parent !== window) {
                 if (typeof window.parent.applyClubTheme === "function") {
-                    window.parent.applyClubTheme(safe, activeClubId, window.parent.document);
+                    window.parent.applyClubTheme(safe, resolvedClubId, window.parent.document);
                 } else {
                     applyThemeClassToDoc(window.parent.document, safe);
                 }
@@ -497,11 +518,20 @@
     window.addEventListener("storage", (e) => {
         const clubId = getActiveClubId();
         const targetKey = getThemeCacheKey(clubId);
-        if (e.key === targetKey || e.key === "teamplay_active_theme" || e.key === "teamplay_club_theme_default") {
-            if (e.newValue && VALID_THEMES.has(e.newValue) && appState.theme !== e.newValue) {
-                appState.theme = e.newValue;
+        if (
+            e.key === "clubTheme_global" ||
+            e.key === targetKey ||
+            e.key === "teamplay_club_theme_default" ||
+            e.key === "teamplay_active_theme" ||
+            (e.key && e.key.startsWith("teamplay_club_theme_"))
+        ) {
+            const nextTheme = (e.newValue && VALID_THEMES.has(e.newValue))
+                ? e.newValue
+                : readResolvedClubTheme(clubId);
+            if (VALID_THEMES.has(nextTheme) && appState.theme !== nextTheme) {
+                appState.theme = nextTheme;
                 saveState();
-                applyClubTheme(e.newValue, clubId);
+                applyClubTheme(nextTheme, clubId);
                 syncThemePickerUI();
             }
         }
@@ -572,11 +602,7 @@
 
     function createInitialState() {
         const clubId = getActiveClubId();
-        let cachedTheme = "blue";
-        try {
-            const k = localStorage.getItem(getThemeCacheKey(clubId)) || localStorage.getItem("teamplay_active_theme");
-            if (k && VALID_THEMES.has(k)) cachedTheme = k;
-        } catch (_) {}
+        const cachedTheme = readResolvedClubTheme(clubId);
         return {
             clubId, clubName: getActiveClubName(), logoDataUrl: "", theme: cachedTheme,
             departments: sanitizeDepartmentList([]), halls: ["Sporthalle Mitte"],
@@ -598,7 +624,10 @@
                     if (base.clubId && cMap[base.clubId]) logoDataUrl = cMap[base.clubId];
                 } catch {}
             }
-            const theme = VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme;
+            const hasExplicitGlobal = VALID_THEMES.has(localStorage.getItem("clubTheme_global") || "");
+            const theme = hasExplicitGlobal
+                ? base.theme
+                : (VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme);
             return {
                 ...base, ...parsed, logoDataUrl, theme,
                 departments: sanitizeDepartmentList(parsed.departments),
@@ -1226,7 +1255,8 @@
             else if (club.settings?.logoDataUrl) appState.logoDataUrl = club.settings.logoDataUrl;
 
             const remoteTheme = club.theme || club.settings?.theme;
-            if (remoteTheme && VALID_THEMES.has(remoteTheme)) {
+            const hasExplicitGlobal = VALID_THEMES.has(localStorage.getItem("clubTheme_global") || "");
+            if (remoteTheme && VALID_THEMES.has(remoteTheme) && !hasExplicitGlobal) {
                 appState.theme = remoteTheme;
                 applyClubTheme(remoteTheme, clubId);
             }
