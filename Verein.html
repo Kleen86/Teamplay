@@ -530,12 +530,14 @@
         };
     }
 
+    function isDefaultDepartment(dept) {
+        if (!dept) return false;
+        const id = String(dept.id || "").trim().toLowerCase();
+        return id === DEFAULT_DEPARTMENT_ID || Boolean(dept.isDefault);
+    }
+
     function sortDepartmentsWithDefaultFirst(list) {
         const arr = Array.isArray(list) ? list.slice() : [];
-        const hasDefault = arr.some(d => d && (d.id === DEFAULT_DEPARTMENT_ID || d.isDefault));
-        if (!hasDefault) {
-            arr.unshift({ id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: 0, isDefault: true });
-        }
         const normalized = arr.map((d, idx) => {
             const id = String(d?.id || `dept_${idx}`).trim();
             const isDefault = id === DEFAULT_DEPARTMENT_ID || Boolean(d?.isDefault);
@@ -547,11 +549,25 @@
                 isDefault
             };
         });
+
+        const hasDefault = normalized.some(d => d.isDefault);
+        if (!hasDefault) {
+            normalized.unshift({
+                id: DEFAULT_DEPARTMENT_ID,
+                name: DEFAULT_DEPARTMENT_NAME,
+                icon: DEFAULT_DEPARTMENT_ICON,
+                order: 0,
+                isDefault: true
+            });
+        }
+
         normalized.sort((a, b) => {
             if (a.isDefault && !b.isDefault) return -1;
             if (!a.isDefault && b.isDefault) return 1;
-            return a.order - b.order;
+            if (a.order !== b.order) return a.order - b.order;
+            return a.name.localeCompare(b.name, "de");
         });
+
         return normalized.map((d, idx) => ({ ...d, order: idx }));
     }
 
@@ -594,6 +610,8 @@
     let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
     let editingIconDeptId = null;
     let draggedDeptId = null;
+    let isSortingDepartments = false;
+    let lastLocalOrderSaveAt = 0;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
@@ -620,6 +638,9 @@
     }
 
     async function syncDepartmentsFromClubFirebase() {
+        if (isSortingDepartments) return;
+        if (Date.now() - lastLocalOrderSaveAt < 1200) return;
+
         const clubId = getActiveClubId();
         if (!clubId) return;
         try {
@@ -628,12 +649,13 @@
             if (rawDepts && typeof rawDepts === "object") {
                 Object.entries(rawDepts).forEach(([deptId, obj], idx) => {
                     if (!obj || typeof obj !== "object") return;
+                    const isDefault = deptId === DEFAULT_DEPARTMENT_ID || Boolean(obj.isDefault);
                     list.push({
                         id: String(obj.id || deptId).trim(),
-                        name: String(obj.name || deptId).trim(),
+                        name: String(obj.name || (isDefault ? DEFAULT_DEPARTMENT_NAME : deptId)).trim(),
                         icon: String(obj.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON,
-                        order: Number.isFinite(Number(obj.order)) ? Number(obj.order) : idx,
-                        isDefault: deptId === DEFAULT_DEPARTMENT_ID || Boolean(obj.isDefault)
+                        order: isDefault ? 0 : (Number.isFinite(Number(obj.order)) ? Number(obj.order) : idx + 1),
+                        isDefault
                     });
                 });
             }
@@ -823,44 +845,61 @@
         }
     });
 
-    async function moveDepartmentById(deptId, delta) {
-        const fromIdx = appState.departments.findIndex(d => d.id === deptId);
-        if (fromIdx === -1) return;
-        const toIdx = fromIdx + delta;
-        if (toIdx < 1 || toIdx >= appState.departments.length) return;
-        if (appState.departments[fromIdx]?.isDefault || appState.departments[toIdx]?.isDefault) return;
-        const copy = appState.departments.slice();
-        const [moved] = copy.splice(fromIdx, 1);
-        copy.splice(toIdx, 0, moved);
-        appState.departments = sortDepartmentsWithDefaultFirst(copy);
-        saveState();
-        renderDepartmentsManager();
-        syncScheduleDepartmentOptions();
+    async function applyDepartmentOrderChange(updaterFn, successMsg) {
+        if (isSortingDepartments) return;
+        isSortingDepartments = true;
         try {
-            await persistDepartmentOrderToFirebase();
-            notifyParentDepartmentsChanged();
-        } catch (err) {
-            setFeedback("deptFeedback", `Sortierung in Firebase fehlgeschlagen: ${err.message}`, true);
+            const ordered = sortDepartmentsWithDefaultFirst(appState.departments);
+            const nextList = updaterFn(ordered.slice());
+            if (!nextList) return;
+
+            appState.departments = nextList.map((d, idx) => ({
+                ...d,
+                order: isDefaultDepartment(d) ? 0 : idx
+            }));
+            lastLocalOrderSaveAt = Date.now();
+            saveState();
+            renderDepartmentsManager();
+            syncScheduleDepartmentOptions();
+
+            try {
+                await persistDepartmentOrderToFirebase();
+                notifyParentDepartmentsChanged();
+                setFeedback("deptFeedback", successMsg);
+            } catch (err) {
+                setFeedback("deptFeedback", `Sortierung in Firebase fehlgeschlagen: ${err.message}`, true);
+            }
+        } finally {
+            isSortingDepartments = false;
         }
     }
 
+    async function moveDepartmentById(deptId, delta) {
+        const list = sortDepartmentsWithDefaultFirst(appState.departments);
+        const fromIdx = list.findIndex(d => d.id === deptId);
+        if (fromIdx === -1) return;
+        const toIdx = fromIdx + delta;
+        if (toIdx < 1 || toIdx >= list.length) return;
+        if (isDefaultDepartment(list[fromIdx]) || isDefaultDepartment(list[toIdx])) return;
+
+        await applyDepartmentOrderChange((copy) => {
+            const [moved] = copy.splice(fromIdx, 1);
+            copy.splice(toIdx, 0, moved);
+            return copy;
+        }, "Spartenreihenfolge gespeichert.");
+    }
+
     async function moveDepartmentBetweenIds(sourceId, targetId) {
-        const fromIdx = appState.departments.findIndex(d => d.id === sourceId);
-        const toIdx = appState.departments.findIndex(d => d.id === targetId);
-        if (fromIdx < 1 || toIdx < 1) return;
-        const copy = appState.departments.slice();
-        const [moved] = copy.splice(fromIdx, 1);
-        copy.splice(toIdx, 0, moved);
-        appState.departments = sortDepartmentsWithDefaultFirst(copy);
-        saveState();
-        renderDepartmentsManager();
-        syncScheduleDepartmentOptions();
-        try {
-            await persistDepartmentOrderToFirebase();
-            notifyParentDepartmentsChanged();
-        } catch (err) {
-            setFeedback("deptFeedback", `Sortierung in Firebase fehlgeschlagen: ${err.message}`, true);
-        }
+        const list = sortDepartmentsWithDefaultFirst(appState.departments);
+        const fromIdx = list.findIndex(d => d.id === sourceId);
+        const toIdx = list.findIndex(d => d.id === targetId);
+        if (fromIdx < 1 || toIdx < 1 || fromIdx === toIdx) return;
+
+        await applyDepartmentOrderChange((copy) => {
+            const [moved] = copy.splice(fromIdx, 1);
+            copy.splice(toIdx, 0, moved);
+            return copy;
+        }, "Spartenreihenfolge gespeichert.");
     }
 
     function renderDepartmentsManager() {
@@ -871,7 +910,7 @@
         appState.departments.forEach((dept, idx) => {
             const li = document.createElement("li");
             li.className = "team-item";
-            const isDefault = dept.id === DEFAULT_DEPARTMENT_ID || Boolean(dept.isDefault);
+            const isDefault = isDefaultDepartment(dept);
             li.draggable = !isDefault;
 
             const nameSpan = document.createElement("span");
@@ -948,16 +987,22 @@
             upBtn.className = "btn team-move-btn";
             upBtn.textContent = "▲";
             upBtn.title = "Nach oben";
-            upBtn.disabled = isDefault || idx <= 1;
-            upBtn.onclick = () => moveDepartmentById(dept.id, -1);
+            upBtn.disabled = isDefault || idx <= 1 || isSortingDepartments;
+            upBtn.onclick = (e) => {
+                e.stopPropagation();
+                moveDepartmentById(dept.id, -1);
+            };
 
             const downBtn = document.createElement("button");
             downBtn.type = "button";
             downBtn.className = "btn team-move-btn";
             downBtn.textContent = "▼";
             downBtn.title = "Nach unten";
-            downBtn.disabled = isDefault || idx >= appState.departments.length - 1;
-            downBtn.onclick = () => moveDepartmentById(dept.id, 1);
+            downBtn.disabled = isDefault || idx >= appState.departments.length - 1 || isSortingDepartments;
+            downBtn.onclick = (e) => {
+                e.stopPropagation();
+                moveDepartmentById(dept.id, 1);
+            };
 
             actions.append(iconBtn, renameBtn, upBtn, downBtn);
 
@@ -978,6 +1023,7 @@
                     if (clubId) {
                         try {
                             await fbDelete(`/clubs/${clubId}/departments/${dept.id}`);
+                            await persistDepartmentOrderToFirebase();
                             notifyParentDepartmentsChanged();
                         } catch (err) {
                             setFeedback("deptFeedback", `Löschen in Firebase fehlgeschlagen: ${err.message}`, true);
@@ -994,7 +1040,9 @@
                     if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dept.id); }
                 });
                 li.addEventListener("dragend", () => { draggedDeptId = null; li.classList.remove("dragging"); });
-                li.addEventListener("dragover", (e) => e.preventDefault());
+                li.addEventListener("dragover", (e) => {
+                    if (!isDefault) e.preventDefault();
+                });
                 li.addEventListener("drop", (e) => {
                     e.preventDefault();
                     const sourceId = draggedDeptId || e.dataTransfer?.getData("text/plain");
@@ -1041,6 +1089,7 @@
         }
 
         appState.departments.push(deptRecord);
+        appState.departments = sortDepartmentsWithDefaultFirst(appState.departments);
         saveState();
         input.value = "";
         selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
