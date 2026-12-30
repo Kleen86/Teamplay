@@ -236,8 +236,8 @@
 
     <div class="sidebar-section-label">Verein</div>
     <div class="club-nav-list" id="sidebarClubList">
-        <div class="menu-group" data-menu-group="verein-gesamt">
-            <button type="button" class="menu-main-btn" data-menu-toggle aria-expanded="true">
+        <div class="menu-group is-collapsed" data-menu-group="verein-gesamt">
+            <button type="button" class="menu-main-btn" data-menu-toggle aria-expanded="false">
                 <span data-club-label>Gesamtverein</span>
                 <span class="menu-chevron">▾</span>
             </button>
@@ -734,13 +734,8 @@
         }
         if (sectionLabel && sectionLabel.classList.contains("sidebar-section-label")) sectionLabel.classList.remove("hidden");
 
-        const previousCollapsed = new Set(
-            Array.from(container.querySelectorAll(".menu-group.is-collapsed")).map(el => el.dataset.menuGroup)
-        );
-
         container.innerHTML = cfg.deptNav.map(group => {
             const groupKey = `sparte-${group.deptSlug || slugKey(group.label)}`;
-            const isCollapsed = previousCollapsed.has(groupKey);
             const itemsHtml = group.children.map(child => `
                 <li>
                     <button type="button"
@@ -757,8 +752,8 @@
             `).join("");
 
             return `
-                <div class="menu-group ${isCollapsed ? "is-collapsed" : ""}" data-menu-group="${escapeAttr(groupKey)}">
-                    <button type="button" class="menu-main-btn" data-menu-toggle aria-expanded="${String(!isCollapsed)}">
+                <div class="menu-group is-collapsed" data-menu-group="${escapeAttr(groupKey)}">
+                    <button type="button" class="menu-main-btn" data-menu-toggle aria-expanded="false">
                         <span>${escapeHtml(group.icon ? `${group.icon} ${group.label}` : group.label)}</span>
                         <span class="menu-chevron">▾</span>
                     </button>
@@ -1312,11 +1307,9 @@
             const visibleSubs = Array.from(group.querySelectorAll(".submenu-btn")).filter(btn => !btn.closest("li")?.classList.contains("hidden"));
             group.classList.toggle("hidden", !canShowClubMain);
             group.classList.toggle("no-submenu", visibleSubs.length === 0);
-            if (visibleSubs.length === 0) {
-                group.classList.add("is-collapsed");
-                const toggleBtn = group.querySelector("[data-menu-toggle]");
-                if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
-            }
+            group.classList.add("is-collapsed");
+            const toggleBtn = group.querySelector("[data-menu-toggle]");
+            if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
         });
 
         const activeBtn = document.querySelector(".submenu-btn.is-active");
