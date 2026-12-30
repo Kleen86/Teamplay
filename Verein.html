@@ -7,89 +7,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        :root {
-            --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-            --page-bg: #eef4fa;
-            --btn-hover: #0a549c;
-            --text-muted: #64748b;
-        }
-
-        body[data-theme="blue"], body.theme-blue {
-            --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-            --page-bg: #eef4fa;
-            --btn-hover: #0a549c;
-        }
-        body[data-theme="green"], body.theme-green {
-            --crest-dark: #14532d;
-            --crest-primary: #15803d;
-            --crest-soft: #edf7f0;
-            --crest-border: #b7dfc4;
-            --page-bg: #edf7f0;
-            --btn-hover: #166534;
-        }
-        body[data-theme="red"], body.theme-red {
-            --crest-dark: #7f1d1d;
-            --crest-primary: #b91c1c;
-            --crest-soft: #fdf0f0;
-            --crest-border: #ecc3c3;
-            --page-bg: #fdf0f0;
-            --btn-hover: #991b1b;
-        }
-        body[data-theme="amber"], body.theme-amber {
-            --crest-dark: #78350f;
-            --crest-primary: #b45309;
-            --crest-soft: #fef6ea;
-            --crest-border: #edd5b1;
-            --page-bg: #fef6ea;
-            --btn-hover: #92400e;
-        }
-        body[data-theme="slate"], body.theme-slate {
-            --crest-dark: #1e293b;
-            --crest-primary: #334155;
-            --crest-soft: #f1f5f9;
-            --crest-border: #cbd5e1;
-            --page-bg: #f1f5f9;
-            --btn-hover: #0f172a;
-        }
-
-        body,
-        .mgmt-scroll-body {
-            background: var(--page-bg) !important;
-        }
-
-        header,
-        .menu-main-btn,
-        .btn-primary {
-            background-color: var(--crest-dark) !important;
-            border-color: var(--crest-dark) !important;
-            color: #ffffff !important;
-        }
-
-        .menu-main-btn:hover,
-        .btn-primary:hover {
-            background-color: var(--btn-hover) !important;
-            border-color: var(--btn-hover) !important;
-        }
-
-        .mgmt-tab-btn.active,
-        .theme-btn.active {
-            border-color: var(--crest-primary) !important;
-            box-shadow: 0 0 0 2px color-mix(in srgb, var(--crest-primary) 22%, transparent);
-        }
-
-        .panel-card,
-        .schedule-item,
-        .modal-card,
-        .modal {
-            border-color: var(--crest-border);
-        }
-
         .menu-group { display: flex; flex-direction: column; margin-bottom: 0.35rem; }
         .menu-main-btn {
             width: 100%; display: flex; align-items: center; justify-content: space-between;
@@ -97,6 +14,7 @@
             background: var(--crest-dark, #08437d); color: #f8fafc; font-size: 0.9rem;
             font-weight: 700; text-align: left; cursor: pointer; transition: background 0.15s ease;
         }
+        .menu-main-btn:hover { background: var(--crest-primary, #0a549c); }
         .hidden { display: none !important; }
 
         #scheduleTargetMode { width: auto; min-width: 105px; max-width: 155px; }
@@ -153,7 +71,7 @@
         }
     </style>
 </head>
-<body data-theme="blue">
+<body data-theme="blue" class="theme-blue">
 
 <header>
     <div class="header-left">
@@ -219,7 +137,7 @@
 
             <div class="panel-card" style="margin-top:0.85rem;">
                 <h2>Vereinsfarbe</h2>
-                <p class="admin-note">Farbschema für Header, Hintergründe und Buttons aller Seiten.</p>
+                <p class="admin-note">Farbschema für den gesamten Verein.</p>
                 <div class="theme-picker" id="clubThemePicker" style="margin-top:0.65rem;">
                     <button type="button" class="theme-btn" data-theme="blue"><span class="theme-swatch" style="background:#1d4ed8;"></span>Blau</button>
                     <button type="button" class="theme-btn" data-theme="green"><span class="theme-swatch" style="background:#15803d;"></span>Grün</button>
@@ -419,7 +337,6 @@
     const STORAGE_KEY = "verein_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
     const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
-    const CLUB_THEME_CACHE_STORAGE_KEY = "gesamtverein_club_theme_cache_v1";
     const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
     const DEFAULT_DEPARTMENT_ID = "allgemein";
     const DEFAULT_DEPARTMENT_NAME = "Allgemein";
@@ -433,14 +350,45 @@
     ];
 
     const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
-    const THEME_CLASSES = { blue: "theme-blue", green: "theme-green", red: "theme-red", amber: "theme-amber", slate: "theme-slate" };
-    const THEME_PALETTES = {
-        blue:  { dark: "#08437d", primary: "#1d4ed8", soft: "#eef4fa", border: "#c6d8ec", pageBg: "#eef4fa", hover: "#0a549c" },
-        green: { dark: "#14532d", primary: "#15803d", soft: "#edf7f0", border: "#b7dfc4", pageBg: "#edf7f0", hover: "#166534" },
-        red:   { dark: "#7f1d1d", primary: "#b91c1c", soft: "#fdf0f0", border: "#ecc3c3", pageBg: "#fdf0f0", hover: "#991b1b" },
-        amber: { dark: "#78350f", primary: "#b45309", soft: "#fef6ea", border: "#edd5b1", pageBg: "#fef6ea", hover: "#92400e" },
-        slate: { dark: "#1e293b", primary: "#334155", soft: "#f1f5f9", border: "#cbd5e1", pageBg: "#f1f5f9", hover: "#0f172a" }
-    };
+    const VALID_THEMES = new Set(["blue", "green", "red", "amber", "slate"]);
+
+    function getThemeCacheKey(clubId) {
+        return `teamplay_club_theme_${clubId || "default"}`;
+    }
+
+    function applyThemeClassToDoc(doc, themeKey) {
+        if (!doc?.body || !doc?.documentElement) return;
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const allClasses = Array.from(VALID_THEMES).map(t => `theme-${t}`);
+        doc.documentElement.dataset.theme = safe;
+        doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...allClasses);
+        doc.body.classList.remove(...allClasses);
+        doc.documentElement.classList.add(`theme-${safe}`);
+        doc.body.classList.add(`theme-${safe}`);
+    }
+
+    function applyClubTheme(themeKey, activeClubId, targetDoc = document) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        applyThemeClassToDoc(targetDoc, safe);
+        try {
+            if (activeClubId) localStorage.setItem(getThemeCacheKey(activeClubId), safe);
+        } catch (_) {}
+
+        try {
+            if (window.parent && window.parent !== window) {
+                if (typeof window.parent.applyClubTheme === "function") {
+                    window.parent.applyClubTheme(safe, activeClubId, window.parent.document);
+                } else {
+                    applyThemeClassToDoc(window.parent.document, safe);
+                }
+                const frames = window.parent.document?.querySelectorAll?.("iframe") || [];
+                frames.forEach(frame => {
+                    try { applyThemeClassToDoc(frame.contentDocument, safe); } catch (_) {}
+                });
+            }
+        } catch (_) {}
+    }
 
     function loadUserSession() {
         try {
@@ -508,49 +456,6 @@
         } catch (_) {}
     }
 
-    function saveClubThemeCache(clubId, themeKey) {
-        try {
-            const raw = localStorage.getItem(CLUB_THEME_CACHE_STORAGE_KEY);
-            const map = raw ? JSON.parse(raw) : {};
-            const target = map && typeof map === "object" ? map : {};
-            const session = loadUserSession();
-            const clubNameKey = String(session?.clubName || "").trim().toLowerCase();
-            if (clubId) target[clubId] = themeKey;
-            if (clubNameKey) target[clubNameKey] = themeKey;
-            localStorage.setItem(CLUB_THEME_CACHE_STORAGE_KEY, JSON.stringify(target));
-        } catch (_) {}
-    }
-
-    function applyThemeToDocument(doc, themeKey) {
-        if (!doc?.body || !doc?.documentElement) return;
-        const safe = THEME_CLASSES[themeKey] ? themeKey : "blue";
-        const pal = THEME_PALETTES[safe];
-        doc.body.dataset.theme = safe;
-        Object.values(THEME_CLASSES).forEach(cls => doc.body.classList.remove(cls));
-        doc.body.classList.add(THEME_CLASSES[safe]);
-        const rootStyle = doc.documentElement.style;
-        rootStyle.setProperty("--crest-dark", pal.dark);
-        rootStyle.setProperty("--crest-primary", pal.primary);
-        rootStyle.setProperty("--crest-soft", pal.soft);
-        rootStyle.setProperty("--crest-border", pal.border);
-        rootStyle.setProperty("--page-bg", pal.pageBg);
-        rootStyle.setProperty("--btn-hover", pal.hover);
-    }
-
-    function notifyParentThemeChanged(themeKey) {
-        try {
-            if (window.parent && window.parent !== window) {
-                if (typeof window.parent.setClubTheme === "function") window.parent.setClubTheme(themeKey);
-                else if (typeof window.parent.applyClubTheme === "function") window.parent.applyClubTheme(themeKey);
-                applyThemeToDocument(window.parent.document, themeKey);
-                const frames = window.parent.document?.querySelectorAll?.("iframe") || [];
-                frames.forEach(frame => {
-                    try { applyThemeToDocument(frame.contentDocument, themeKey); } catch (_) {}
-                });
-            }
-        } catch (_) {}
-    }
-
     function createInitialState() {
         return {
             theme: "blue", logo: "",
@@ -599,7 +504,7 @@
             const base = createInitialState();
             return {
                 ...base, ...parsed,
-                theme: THEME_CLASSES[parsed.theme] ? parsed.theme : base.theme, logo: parsed.logo || "",
+                theme: VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme, logo: parsed.logo || "",
                 departments: sortDepartmentsWithDefaultFirst(parsed.departments),
                 teams: Array.isArray(parsed.teams) ? parsed.teams : base.teams,
                 halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
@@ -667,7 +572,7 @@
         const clubId = getActiveClubId();
         if (!clubId) return;
         try {
-            const logoUrl = await fbGet(`/clubs/${clubId}/logoUrl`);
+            const logoUrl = (await fbGet(`/clubs/${clubId}/logo`)) || (await fbGet(`/clubs/${clubId}/logoUrl`));
             if (typeof logoUrl === "string" && logoUrl.trim()) {
                 appState.logo = logoUrl.trim();
                 saveState();
@@ -683,12 +588,10 @@
         if (!clubId) return;
         try {
             const themeKey = await fbGet(`/clubs/${clubId}/theme`);
-            if (typeof themeKey === "string" && THEME_CLASSES[themeKey]) {
+            if (typeof themeKey === "string" && VALID_THEMES.has(themeKey)) {
                 appState.theme = themeKey;
                 saveState();
-                saveClubThemeCache(clubId, themeKey);
-                applyTheme(themeKey);
-                notifyParentThemeChanged(themeKey);
+                applyTheme(themeKey, clubId);
             }
         } catch (err) { console.warn("Vereinsfarbe aus Firebase laden fehlgeschlagen:", err); }
     }
@@ -763,32 +666,30 @@
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => btn.addEventListener("click", () => switchMgmtTab(btn.dataset.mgmtTab)));
 
     /* --- 1. Verwaltung --- */
-    function applyTheme(themeKey) {
-        const safe = THEME_CLASSES[themeKey] ? themeKey : "blue";
+    function applyTheme(themeKey, activeClubId = getActiveClubId()) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         appState.theme = safe;
-        applyThemeToDocument(document, safe);
+        applyClubTheme(safe, activeClubId, document);
         document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.theme === safe));
     }
 
     document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
         btn.addEventListener("click", async () => {
-            const themeKey = btn.dataset.theme;
-            applyTheme(themeKey);
-            saveState();
-
+            const chosenTheme = btn.dataset.theme;
+            if (!chosenTheme) return;
             const clubId = getActiveClubId();
-            saveClubThemeCache(clubId, themeKey);
-            notifyParentThemeChanged(themeKey);
+            applyTheme(chosenTheme, clubId);
+            saveState();
 
             if (clubId) {
                 try {
-                    await fbPatch(`/clubs/${clubId}`, { theme: themeKey });
-                    setFeedback("themeFeedback", "Vereinsfarbe für alle Seiten gespeichert (inkl. Firebase).");
+                    await fbPatch(`/clubs/${clubId}`, { theme: chosenTheme });
+                    setFeedback("themeFeedback", "Vereinsfarbe gespeichert.");
                 } catch (err) {
                     setFeedback("themeFeedback", `Lokal geändert, Firebase-Fehler: ${err.message}`, true);
                 }
             } else {
-                setFeedback("themeFeedback", "Vereinsfarbe lokal geändert (kein Vereins-Login aktiv).");
+                setFeedback("themeFeedback", "Vereinsfarbe lokal geändert.");
             }
         });
     });
@@ -824,7 +725,7 @@
                 const clubId = getActiveClubId();
                 saveClubLogoCache(clubId, dataUrl); notifyParentLogoChanged(dataUrl);
                 if (clubId) {
-                    try { await fbPatch(`/clubs/${clubId}`, { logoUrl: dataUrl }); setFeedback("logoFeedback", "Vereinslogo gespeichert (inkl. Firebase)."); }
+                    try { await fbPatch(`/clubs/${clubId}`, { logo: dataUrl, logoUrl: dataUrl }); setFeedback("logoFeedback", "Vereinslogo gespeichert."); }
                     catch (err) { setFeedback("logoFeedback", `Lokal gespeichert, Firebase-Fehler: ${err.message}`, true); }
                 } else { setFeedback("logoFeedback", "Vereinslogo lokal gespeichert (kein Vereins-Login aktiv)."); }
             };
@@ -839,7 +740,7 @@
         const clubId = getActiveClubId();
         saveClubLogoCache(clubId, ""); notifyParentLogoChanged("");
         if (clubId) {
-            try { await fbPatch(`/clubs/${clubId}`, { logoUrl: "" }); setFeedback("logoFeedback", "Vereinslogo entfernt (inkl. Firebase)."); }
+            try { await fbPatch(`/clubs/${clubId}`, { logo: "", logoUrl: "" }); setFeedback("logoFeedback", "Vereinslogo entfernt."); }
             catch (err) { setFeedback("logoFeedback", `Lokal entfernt, Firebase-Fehler: ${err.message}`, true); }
         } else { setFeedback("logoFeedback", "Vereinslogo entfernt."); }
     });
@@ -1279,7 +1180,14 @@
     const userLabelEl = document.getElementById("sidebarUserEmail");
     if (session?.email && userLabelEl) userLabelEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
 
-    applyTheme(appState.theme); applyLogo(appState.logo); syncScheduleDepartmentOptions(); syncScheduleTargetOptions();
+    const initialClubId = getActiveClubId();
+    let cachedTheme = appState.theme;
+    try {
+        const stored = initialClubId ? localStorage.getItem(getThemeCacheKey(initialClubId)) : null;
+        if (stored && VALID_THEMES.has(stored)) cachedTheme = stored;
+    } catch (_) {}
+
+    applyTheme(cachedTheme, initialClubId); applyLogo(appState.logo); syncScheduleDepartmentOptions(); syncScheduleTargetOptions();
     renderHalls(); renderTrainingSchedules(); renderDepartmentsManager(); renderClubDocs();
     switchMgmtTab("verwaltung"); syncClubLogoFromFirebase(); syncClubThemeFromFirebase(); syncDepartmentsFromClubFirebase();
 </script>
