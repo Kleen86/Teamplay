@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gesamtverein – Teamplay</title>
+    <script>
+        (function () {
+            try {
+                const valid = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+                const saved = localStorage.getItem("clubTheme_global") || localStorage.getItem("teamplay_club_theme_default") || "blue";
+                const safe = valid.has(saved) ? saved : "blue";
+                document.documentElement.dataset.theme = safe;
+                document.documentElement.classList.add("theme-" + safe);
+            } catch (_) {}
+        })();
+    </script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body data-theme="blue" class="theme-blue">
@@ -123,7 +134,7 @@
     const MEMBERS_LOCAL_STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
     const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
-    const VALID_THEMES = new Set(["blue", "green", "red", "amber", "slate"]);
+    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
 
     const SUBMENU_PAGES = {
         verein: { url: "Verein.html", title: "Verein" },
@@ -239,6 +250,8 @@
 
     function readCachedClubTheme(clubId = "") {
         try {
+            const globalVal = localStorage.getItem("clubTheme_global");
+            if (globalVal && VALID_THEMES.has(globalVal)) return globalVal;
             const key = getThemeCacheKey(clubId || getActiveClubId());
             const val = localStorage.getItem(key);
             if (val && VALID_THEMES.has(val)) return val;
@@ -255,6 +268,7 @@
         if (targetDoc !== document) applyThemeClassToDoc(document, safe);
 
         try {
+            localStorage.setItem("clubTheme_global", safe);
             if (resolvedClubId) localStorage.setItem(getThemeCacheKey(resolvedClubId), safe);
             localStorage.setItem(getThemeCacheKey("default"), safe);
         } catch {}
@@ -1526,12 +1540,20 @@
 
     window.addEventListener("storage", (e) => {
         if (
+            e.key === "clubTheme_global" ||
+            (e.key && e.key.startsWith("teamplay_club_theme_"))
+        ) {
+            if (e.newValue && VALID_THEMES.has(e.newValue)) {
+                applyClubTheme(e.newValue, getActiveClubId(), document);
+            }
+            return;
+        }
+        if (
             e.key === DEPTS_CACHE_STORAGE_KEY ||
             e.key === MEMBERS_LOCAL_STORAGE_KEY ||
             e.key === USER_SESSION_KEY ||
             e.key === STORAGE_KEY ||
-            e.key === CLUB_LOGO_CACHE_STORAGE_KEY ||
-            (e.key && e.key.startsWith("teamplay_club_theme_"))
+            e.key === CLUB_LOGO_CACHE_STORAGE_KEY
         ) {
             permState = loadPermState();
             deptRosterRoleCache.clear();
