@@ -222,7 +222,7 @@
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
 
-        <!-- REITER 1: Mitglieder (inkl. Offene Freigaben & Sperrliste) -->
+        <!-- REITER 1: Mitglieder & Offene Freigaben -->
         <section id="tabPanelBerechtigungen">
             <div class="page-stack">
                 <div class="panel-card" id="membersCard">
@@ -263,7 +263,7 @@
                 <div class="panel-card" id="pendingRequestsCard">
                     <h2>Offene Freigaben</h2>
                     <p class="admin-note">
-                        Registrierungen über <code>index.html</code> für diesen Verein und diese Sparte (<code>requestedDepartmentId</code>). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
+                        Registrierungen über <code>index.html</code> für diesen Verein und diese Sparte (<code>requestedDepartmentId</code>). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Ablehnen</strong> wird die Anfrage entfernt.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -276,26 +276,6 @@
                                 </tr>
                             </thead>
                             <tbody id="pendingRequestsTableBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="panel-card" id="bannedUsersCard">
-                    <h2>Sperrliste</h2>
-                    <p class="admin-note">
-                        Gesperrte Nutzer dieses Vereins haben keinen Zugriff und können sich nicht einloggen. Hier können sie <strong>Freigegeben</strong> (zurück in die Mitgliederliste) oder <strong>Löschen</strong> werden.
-                    </p>
-                    <div class="profile-feedback" id="bannedFeedback"></div>
-                    <div class="table-wrap">
-                        <table class="members-table">
-                            <thead>
-                                <tr>
-                                    <th>Gesperrter Nutzer (E-Mail / UID)</th>
-                                    <th>Gesperrt am</th>
-                                    <th>Aktion</th>
-                                </tr>
-                            </thead>
-                            <tbody id="bannedTableBody"></tbody>
                         </table>
                     </div>
                 </div>
@@ -577,10 +557,6 @@
         }
     }
 
-    function canBanMembers() {
-        return getMatrixPermission("mitglieder_sperren");
-    }
-
     function canApproveRegistrations() {
         return getMatrixPermission("beitrittsfreigaben");
     }
@@ -615,7 +591,6 @@
             departments: loadDynamicDepartments(),
             members: {},
             pendingRequests: {},
-            bannedUsers: {},
             feeModels: []
         };
     }
@@ -629,7 +604,6 @@
                 departments: loadDynamicDepartments(),
                 members: parsed.members || {},
                 pendingRequests: parsed.pendingRequests || {},
-                bannedUsers: parsed.bannedUsers || {},
                 feeModels: Array.isArray(parsed.feeModels) ? parsed.feeModels : []
             };
         } catch {
@@ -767,11 +741,11 @@
             const entries = Object.entries(usersMap);
             const nextMembers = {};
             const nextPending = {};
-            const nextBanned = {};
 
             entries.forEach(([uid, u]) => {
                 if (!u || typeof u !== "object") return;
                 if (u.clubId && String(u.clubId).trim() !== String(clubId).trim()) return;
+                if (u.banned === true || u.role === "none") return;
 
                 const deptIds = Array.isArray(u.departmentIds)
                     ? u.departmentIds.map(String)
@@ -816,12 +790,7 @@
                     createdAt: u.createdAt || ""
                 };
 
-                if (u.banned === true || u.role === "none") {
-                    nextBanned[uid] = {
-                        ...record,
-                        bannedAt: u.bannedAt || new Date().toISOString()
-                    };
-                } else if (u.approved === true) {
+                if (u.approved === true) {
                     if (belongsToDept) nextMembers[uid] = record;
                 } else {
                     if (requestedDeptId === departmentId) {
@@ -832,7 +801,6 @@
 
             appState.members = nextMembers;
             appState.pendingRequests = nextPending;
-            appState.bannedUsers = nextBanned;
             saveState();
         } catch (err) {
             console.warn("Firebase-Sync fehlgeschlagen, nutze lokalen Stand:", err);
@@ -921,7 +889,6 @@
         await syncClubUsersFromFirebase();
         renderMembers();
         renderPendingRequests();
-        renderBannedUsers();
     }
 
     document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
@@ -1296,12 +1263,12 @@
             const tdActions = document.createElement("td");
             const actionsWrap = document.createElement("div");
             actionsWrap.className = "member-actions-cell";
-            const banBtn = document.createElement("button");
-            banBtn.type = "button";
-            banBtn.className = "btn btn-danger member-delete-btn";
-            banBtn.textContent = "Sperren";
-            banBtn.addEventListener("click", () => banMember(uid));
-            actionsWrap.appendChild(banBtn);
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "btn btn-danger member-delete-btn";
+            removeBtn.textContent = "Entfernen";
+            removeBtn.addEventListener("click", () => removeMemberFromDepartment(uid));
+            actionsWrap.appendChild(removeBtn);
             tdActions.appendChild(actionsWrap);
 
             tr.append(tdEdit, tdLastName, tdFirstName, tdEmail, tdBirthDate, tdPhone, tdAddress, tdPostalCode, tdCity, tdJoinDate, tdFeeModel, tdRolesDepts, tdActions);
@@ -1309,47 +1276,33 @@
         });
     }
 
-    async function banMember(uid) {
-        if (!canBanMembers()) {
-            setFeedback("membersFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
-            return;
-        }
+    async function removeMemberFromDepartment(uid) {
         const m = appState.members[uid];
         if (!m) return;
+        const departmentId = getActiveDepartmentId();
         const label = getMemberDisplayLabel(uid, m);
-        if (!confirm(`Mitglied ${label} sperren? Alle Zugriffsrechte werden entzogen und der Datensatz auf die Sperrliste verschoben.`)) return;
+        if (!confirm(`Mitglied ${label} aus der Sparte „${getActiveDepartmentName(departmentId)}“ entfernen?`)) return;
 
-        const bannedAt = new Date().toISOString();
-        const bannedRecord = {
-            ...m,
-            role: "none",
-            approved: false,
-            banned: true,
-            departmentIds: [],
-            departmentRoles: {},
-            bannedAt
-        };
+        const nextDepartmentIds = (Array.isArray(m.departmentIds) ? m.departmentIds : [])
+            .map(String)
+            .filter(id => id !== departmentId);
+        const nextDepartmentRoles = { ...(m.departmentRoles || {}) };
+        delete nextDepartmentRoles[departmentId];
 
-        appState.bannedUsers[uid] = bannedRecord;
         delete appState.members[uid];
         saveState();
 
         try {
             await persistUserToFirebase(uid, {
-                role: "none",
-                approved: false,
-                banned: true,
-                departmentIds: [],
-                departmentRoles: {},
-                bannedAt
+                departmentIds: nextDepartmentIds,
+                departmentRoles: nextDepartmentRoles
             });
         } catch (err) {
-            console.warn("Firebase-Sperre fehlgeschlagen:", err);
+            console.warn("Firebase-Aktualisierung fehlgeschlagen:", err);
         }
 
         renderMembers();
-        renderBannedUsers();
-        setFeedback("membersFeedback", `${label} wurde gesperrt und auf die Sperrliste verschoben.`);
+        setFeedback("membersFeedback", `${label} wurde aus der Sparte entfernt.`);
     }
 
     /* --- Render: Offene Freigaben --- */
@@ -1435,132 +1388,17 @@
                 setFeedback("pendingFeedback", `${entry.email || uid} wurde freigegeben und hat nun das Recht Mitglied.`);
             };
 
-            const banPendingBtn = document.createElement("button");
-            banPendingBtn.type = "button";
-            banPendingBtn.className = "btn btn-danger member-delete-btn";
-            banPendingBtn.textContent = "Sperren";
-            banPendingBtn.onclick = async () => {
-                if (!canBanMembers()) {
-                    setFeedback("pendingFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
+            const rejectBtn = document.createElement("button");
+            rejectBtn.type = "button";
+            rejectBtn.className = "btn btn-danger member-delete-btn";
+            rejectBtn.textContent = "Ablehnen";
+            rejectBtn.onclick = async () => {
+                if (!canApproveRegistrations()) {
+                    setFeedback("pendingFeedback", "Kein Recht: Du benötigst das Recht „Beitrittsfreigaben“ aus der Rollen & Rechte Matrix.", true);
                     return;
                 }
-                const bannedAt = new Date().toISOString();
-                appState.bannedUsers[uid] = {
-                    ...entry,
-                    role: "none",
-                    approved: false,
-                    banned: true,
-                    bannedAt
-                };
+                if (!confirm(`Anfrage von ${entry.email || uid} ablehnen und löschen?`)) return;
                 delete appState.pendingRequests[uid];
-                saveState();
-
-                try {
-                    await persistUserToFirebase(uid, {
-                        role: "none",
-                        approved: false,
-                        banned: true,
-                        departmentIds: [],
-                        departmentRoles: {},
-                        bannedAt
-                    });
-                } catch (err) {
-                    console.warn("Firebase-Sperre fehlgeschlagen:", err);
-                }
-
-                renderPendingRequests();
-                renderBannedUsers();
-                setFeedback("pendingFeedback", `${entry.email || uid} wurde auf die Sperrliste verschoben.`);
-            };
-
-            wrap.append(approveBtn, banPendingBtn);
-            tdActions.appendChild(wrap);
-            tr.append(tdUser, tdStatus, tdActions);
-            tbody.appendChild(tr);
-        });
-    }
-
-    /* --- Render: Sperrliste --- */
-    function renderBannedUsers() {
-        const tbody = document.getElementById("bannedTableBody");
-        tbody.innerHTML = "";
-        const entries = Object.entries(appState.bannedUsers || {});
-        if (!entries.length) {
-            const tr = document.createElement("tr");
-            const td = document.createElement("td");
-            td.colSpan = 3;
-            td.style.color = "var(--text-muted)";
-            td.textContent = "Keine gesperrten Nutzer für diesen Verein.";
-            tr.appendChild(td);
-            tbody.appendChild(tr);
-            return;
-        }
-
-        entries.forEach(([uid, entry]) => {
-            const tr = document.createElement("tr");
-            const tdUser = document.createElement("td");
-            tdUser.textContent = getMemberDisplayLabel(uid, entry);
-
-            const tdDate = document.createElement("td");
-            tdDate.textContent = entry.bannedAt ? new Date(entry.bannedAt).toLocaleDateString("de-DE") : "–";
-
-            const tdActions = document.createElement("td");
-            const wrap = document.createElement("div");
-            wrap.className = "member-actions-cell";
-
-            const restoreBtn = document.createElement("button");
-            restoreBtn.type = "button";
-            restoreBtn.className = "btn btn-success member-delete-btn";
-            restoreBtn.textContent = "Freigeben";
-            restoreBtn.onclick = async () => {
-                if (!canBanMembers()) {
-                    setFeedback("bannedFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
-                    return;
-                }
-                const { bannedAt, ...rest } = entry;
-                const departmentId = getActiveDepartmentId();
-                const restored = {
-                    ...rest,
-                    uid,
-                    role: "Mitglied",
-                    approved: true,
-                    banned: false,
-                    departmentIds: [departmentId],
-                    departmentRoles: { [departmentId]: "Mitglied" }
-                };
-                appState.members[uid] = restored;
-                delete appState.bannedUsers[uid];
-                saveState();
-
-                try {
-                    await persistUserToFirebase(uid, {
-                        role: "Mitglied",
-                        approved: true,
-                        banned: false,
-                        bannedAt: null,
-                        departmentIds: restored.departmentIds,
-                        departmentRoles: restored.departmentRoles
-                    });
-                } catch (err) {
-                    console.warn("Firebase-Entsperren fehlgeschlagen:", err);
-                }
-
-                renderBannedUsers();
-                renderMembers();
-                setFeedback("bannedFeedback", `${entry.email || uid} wurde wieder in die Mitgliederliste aufgenommen.`);
-            };
-
-            const deleteBtn = document.createElement("button");
-            deleteBtn.type = "button";
-            deleteBtn.className = "btn btn-danger member-delete-btn";
-            deleteBtn.textContent = "Löschen";
-            deleteBtn.onclick = async () => {
-                if (!canBanMembers()) {
-                    setFeedback("bannedFeedback", "Kein Recht: Du benötigst das Recht „Mitglieder sperren“ aus der Rollen & Rechte Matrix.", true);
-                    return;
-                }
-                if (!confirm(`Gesperrten Nutzer ${entry.email || uid} endgültig löschen?`)) return;
-                delete appState.bannedUsers[uid];
                 saveState();
 
                 try {
@@ -1569,13 +1407,13 @@
                     console.warn("Firebase-Löschen fehlgeschlagen:", err);
                 }
 
-                renderBannedUsers();
-                setFeedback("bannedFeedback", "Datensatz wurde endgültig gelöscht.");
+                renderPendingRequests();
+                setFeedback("pendingFeedback", `${entry.email || uid} wurde abgelehnt.`);
             };
 
-            wrap.append(restoreBtn, deleteBtn);
+            wrap.append(approveBtn, rejectBtn);
             tdActions.appendChild(wrap);
-            tr.append(tdUser, tdDate, tdActions);
+            tr.append(tdUser, tdStatus, tdActions);
             tbody.appendChild(tr);
         });
     }
