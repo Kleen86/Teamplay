@@ -263,7 +263,7 @@
                 <div class="panel-card" id="pendingRequestsCard">
                     <h2>Offene Freigaben</h2>
                     <p class="admin-note">
-                        Registrierungen über <code>index.html</code> für diesen Verein (sofern der Verein bereits mindestens ein Mitglied hat). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
+                        Registrierungen über <code>index.html</code> für diesen Verein und diese Sparte (<code>requestedDepartmentId</code>). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -520,7 +520,6 @@
         );
     }
 
-    // FIX: Liest exakt die Namen aus, die deine Hauptseite setzt (__activeDepartmentContext, activeDeptId, ?dept=)
     function getActiveDepartmentId() {
         if (window.__activeDepartmentContext?.deptId) {
             return String(window.__activeDepartmentContext.deptId).trim();
@@ -748,18 +747,31 @@
         const departmentId = getActiveDepartmentId();
 
         try {
-            const clubUsers = await dbGet(`/clubs/${clubId}/users`);
-            const usersMap = (clubUsers && typeof clubUsers === "object") ? clubUsers : {};
-            const entries = Object.entries(usersMap);
+            const [clubUsers, globalUsers] = await Promise.all([
+                dbGet(`/clubs/${clubId}/users`).catch(() => null),
+                dbGet("/users").catch(() => null)
+            ]);
 
+            const usersMap = {};
+            if (globalUsers && typeof globalUsers === "object") {
+                Object.entries(globalUsers).forEach(([uid, u]) => {
+                    if (u && typeof u === "object") usersMap[uid] = { ...u };
+                });
+            }
+            if (clubUsers && typeof clubUsers === "object") {
+                Object.entries(clubUsers).forEach(([uid, u]) => {
+                    if (u && typeof u === "object") usersMap[uid] = { ...(usersMap[uid] || {}), ...u };
+                });
+            }
+
+            const entries = Object.entries(usersMap);
             const nextMembers = {};
             const nextPending = {};
             const nextBanned = {};
 
-            const hasAtLeastOneApprovedMember = entries.some(([, u]) => u && u.approved === true && u.banned !== true);
-
             entries.forEach(([uid, u]) => {
                 if (!u || typeof u !== "object") return;
+                if (u.clubId && String(u.clubId).trim() !== String(clubId).trim()) return;
 
                 const deptIds = Array.isArray(u.departmentIds)
                     ? u.departmentIds.map(String)
@@ -768,6 +780,7 @@
                         : []);
 
                 const deptRoles = (u.departmentRoles && typeof u.departmentRoles === "object") ? u.departmentRoles : {};
+                const requestedDeptId = String(u.requestedDepartmentId || "").trim();
 
                 const isExplicitlyInDept =
                     deptIds.includes(departmentId) ||
@@ -793,6 +806,8 @@
                     role: normalizeRole(deptRoles[departmentId] || u.role || "Mitglied"),
                     departmentIds: deptIds,
                     departmentRoles: deptRoles,
+                    requestedDepartmentId: requestedDeptId,
+                    requestedDepartmentName: u.requestedDepartmentName || "",
                     partnerBillingRole: u.partnerBillingRole || null,
                     partnerPrimaryUid: u.partnerPrimaryUid || null,
                     partnerPrimaryName: u.partnerPrimaryName || null,
@@ -808,8 +823,10 @@
                     };
                 } else if (u.approved === true) {
                     if (belongsToDept) nextMembers[uid] = record;
-                } else if (hasAtLeastOneApprovedMember || u.isFirstUser !== true) {
-                    nextPending[uid] = record;
+                } else {
+                    if (requestedDeptId === departmentId) {
+                        nextPending[uid] = record;
+                    }
                 }
             });
 
@@ -827,16 +844,16 @@
         if (!clubId) return;
         const key = payload?.email ? emailToKey(payload.email) : uid;
         if (isDelete) {
-            await dbDelete(`/clubs/${clubId}/users/${uid}`);
+            try { await dbDelete(`/clubs/${clubId}/users/${uid}`); } catch {}
+            try { await dbDelete(`/users/${uid}`); } catch {}
             if (key !== uid) {
                 try { await dbDelete(`/clubs/${clubId}/users/${key}`); } catch {}
+                try { await dbDelete(`/users/${key}`); } catch {}
             }
             return;
         }
-        await dbPatch(`/clubs/${clubId}/users/${uid}`, payload);
-        try {
-            await dbPatch(`/users/${uid}`, payload);
-        } catch {}
+        try { await dbPatch(`/clubs/${clubId}/users/${uid}`, payload); } catch {}
+        try { await dbPatch(`/users/${uid}`, payload); } catch {}
     }
 
     /* --- Sidebar & Tab-Navigation --- */
@@ -1341,11 +1358,12 @@
         tbody.innerHTML = "";
         const entries = Object.entries(appState.pendingRequests || {});
         if (!entries.length) {
+            const deptName = getActiveDepartmentName(getActiveDepartmentId());
             const tr = document.createElement("tr");
             const td = document.createElement("td");
             td.colSpan = 3;
             td.style.color = "var(--text-muted)";
-            td.textContent = "Keine offenen Freigaben für diesen Verein.";
+            td.textContent = `Keine offenen Freigaben für diese Sparte (${deptName}).`;
             tr.appendChild(td);
             tbody.appendChild(tr);
             return;
@@ -1376,15 +1394,21 @@
                     return;
                 }
                 const approvedAt = new Date().toISOString();
-                const departmentId = getActiveDepartmentId();
+                const departmentId = String(entry.requestedDepartmentId || getActiveDepartmentId()).trim();
+                const existingDeptIds = Array.isArray(entry.departmentIds) ? entry.departmentIds.map(String) : [];
+                const nextDeptIds = existingDeptIds.includes(departmentId) ? existingDeptIds : [...existingDeptIds, departmentId];
+                const nextDeptRoles = { ...(entry.departmentRoles || {}), [departmentId]: "Mitglied" };
+
                 const memberRecord = {
                     ...entry,
                     uid,
                     role: "Mitglied",
                     approved: true,
                     banned: false,
-                    departmentIds: entry.departmentIds || [departmentId],
-                    departmentRoles: { ...(entry.departmentRoles || {}), [departmentId]: "Mitglied" },
+                    departmentIds: nextDeptIds,
+                    departmentRoles: nextDeptRoles,
+                    requestedDepartmentId: null,
+                    requestedDepartmentName: null,
                     approvedAt
                 };
                 appState.members[uid] = memberRecord;
@@ -1396,8 +1420,10 @@
                         role: "Mitglied",
                         approved: true,
                         banned: false,
-                        departmentIds: memberRecord.departmentIds,
-                        departmentRoles: memberRecord.departmentRoles,
+                        departmentIds: nextDeptIds,
+                        departmentRoles: nextDeptRoles,
+                        requestedDepartmentId: null,
+                        requestedDepartmentName: null,
                         approvedAt
                     });
                 } catch (err) {
