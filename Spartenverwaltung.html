@@ -274,10 +274,11 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const DEFAULT_CATEGORY_NAME = "Allgemein";
+    const USER_SESSION_KEY = "teamplay_user_session";
 
     const urlParams = new URLSearchParams(window.location.search);
     let clubId = (urlParams.get("club") || sessionStorage.getItem("activeClubId") || "").trim();
-    let activeDeptId = (urlParams.get("dept") || sessionStorage.getItem("activeDeptId") || "").trim();
+    let activeDeptId = (urlParams.get("dept") || window.__activeDepartmentContext?.deptId || sessionStorage.getItem("activeDeptId") || "").trim();
 
     if (clubId) sessionStorage.setItem("activeClubId", clubId);
     if (activeDeptId) sessionStorage.setItem("activeDeptId", activeDeptId);
@@ -312,6 +313,83 @@
         }[c]));
     }
 
+    function slugify(value) {
+        return String(value || "")
+            .toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_|_$/g, "");
+    }
+
+    function readHeaderClubName() {
+        const headerTitleEl = document.getElementById("headerTitle");
+        const raw = (headerTitleEl?.textContent || "").trim();
+        if (!raw || raw === "Spartenverwaltung" || raw === "Gesamtverein") return "";
+        return raw.split("·")[0].trim();
+    }
+
+    function readSessionData() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async function resolveClubIdFromHeader() {
+        const session = readSessionData();
+        const headerClubName = readHeaderClubName() || String(session?.clubName || "").trim();
+
+        if (!clubId && session?.clubId) {
+            clubId = String(session.clubId).trim();
+        }
+
+        if (headerClubName) {
+            state.clubMeta.name = headerClubName;
+            try {
+                const clubsSnap = await get(ref(db, "clubs"));
+                const clubs = clubsSnap.val() || {};
+                const target = headerClubName.toLowerCase();
+                const found = Object.entries(clubs).find(([, c]) =>
+                    String(c?.name || c?.clubName || "").trim().toLowerCase() === target
+                );
+                if (found) {
+                    clubId = found[0];
+                    sessionStorage.setItem("activeClubId", clubId);
+                }
+            } catch (e) {
+                console.warn("Club-Auflösung über Header fehlgeschlagen:", e);
+            }
+        }
+        return clubId;
+    }
+
+    function resolveActiveDeptKey(departmentsMap = state.departments) {
+        const ctx = window.__activeDepartmentContext || {};
+        const candidates = [
+            ctx.deptId,
+            activeDeptId,
+            sessionStorage.getItem("activeDeptId"),
+            ctx.deptSlug,
+            ctx.deptName
+        ].filter(Boolean).map((v) => String(v).trim());
+
+        const keys = Object.keys(departmentsMap || {});
+        for (const cand of candidates) {
+            if (keys.includes(cand)) return cand;
+            const candSlug = slugify(cand);
+            const match = keys.find((k) => {
+                const d = departmentsMap[k] || {};
+                return slugify(k) === candSlug
+                    || slugify(d.id) === candSlug
+                    || slugify(d.name) === candSlug;
+            });
+            if (match) return match;
+        }
+        return candidates[0] || "";
+    }
+
     function setFeedback(elId, message, isError = false) {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -343,8 +421,26 @@
         return String(role || "Leser");
     }
 
+    function getDeptRoleMapEntry(roleMap, deptKey, deptMeta) {
+        if (!roleMap || typeof roleMap !== "object") return undefined;
+        const candidateKeys = [
+            deptKey,
+            deptMeta?.id,
+            slugify(deptKey),
+            slugify(deptMeta?.name)
+        ].filter(Boolean);
+
+        for (const k of candidateKeys) {
+            if (Object.prototype.hasOwnProperty.call(roleMap, k)) {
+                return roleMap[k];
+            }
+        }
+        return undefined;
+    }
+
     function extractRoleForDept(uid, deptKey, clubMember, clubUser, deptMemberEntry, deptRoleEntry) {
         if (!deptKey) return null;
+        const deptMeta = state.departments?.[deptKey] || {};
 
         if (deptRoleEntry !== undefined && deptRoleEntry !== null) {
             const raw = typeof deptRoleEntry === "string" ? deptRoleEntry : deptRoleEntry.role;
@@ -352,23 +448,38 @@
             if (norm) return norm;
         }
 
-        if (deptMemberEntry && typeof deptMemberEntry === "object" && deptMemberEntry.role) {
-            const norm = normalizeRole(deptMemberEntry.role);
+        if (deptMemberEntry && typeof deptMemberEntry === "object") {
+            const norm = normalizeRole(deptMemberEntry.role || (deptMemberEntry.active ? "reader" : null));
             if (norm) return norm;
         }
 
         const cmRoles = clubMember?.departmentRoles || clubMember?.rolesByDepartment;
-        if (cmRoles && typeof cmRoles === "object" && Object.prototype.hasOwnProperty.call(cmRoles, deptKey)) {
-            const raw = typeof cmRoles[deptKey] === "string" ? cmRoles[deptKey] : cmRoles[deptKey]?.role;
+        const cmEntry = getDeptRoleMapEntry(cmRoles, deptKey, deptMeta);
+        if (cmEntry !== undefined && cmEntry !== null) {
+            const raw = typeof cmEntry === "string" ? cmEntry : cmEntry.role;
             const norm = normalizeRole(raw);
             if (norm) return norm;
         }
 
         const cuRoles = clubUser?.departmentRoles || clubUser?.rolesByDepartment;
-        if (cuRoles && typeof cuRoles === "object" && Object.prototype.hasOwnProperty.call(cuRoles, deptKey)) {
-            const raw = typeof cuRoles[deptKey] === "string" ? cuRoles[deptKey] : cuRoles[deptKey]?.role;
+        const cuEntry = getDeptRoleMapEntry(cuRoles, deptKey, deptMeta);
+        if (cuEntry !== undefined && cuEntry !== null) {
+            const raw = typeof cuEntry === "string" ? cuEntry : cuEntry.role;
             const norm = normalizeRole(raw);
             if (norm) return norm;
+        }
+
+        const cmDepts = clubMember?.departments;
+        if (Array.isArray(cmDepts)) {
+            const match = cmDepts.find((d) =>
+                d === deptKey || slugify(d) === slugify(deptKey) || slugify(d) === slugify(deptMeta?.name)
+            );
+            if (match) return "reader";
+        } else if (cmDepts && typeof cmDepts === "object") {
+            const dEntry = getDeptRoleMapEntry(cmDepts, deptKey, deptMeta);
+            if (dEntry) {
+                return normalizeRole(typeof dEntry === "string" ? dEntry : dEntry.role) || "reader";
+            }
         }
 
         return null;
@@ -401,7 +512,7 @@
     function getDeptMeta(deptKey = activeDeptId) {
         const d = state.departments?.[deptKey] || {};
         return {
-            name: d.name || deptKey || "Sparte",
+            name: d.name || window.__activeDepartmentContext?.deptName || deptKey || "Sparte",
             icon: d.icon || "🏅"
         };
     }
@@ -414,14 +525,16 @@
     function getDepartmentMemberEntries() {
         if (!activeDeptId) return [];
 
-        const clubMemberUids = new Set([
+        const allUids = new Set([
             ...Object.keys(state.clubMembers || {}),
-            ...Object.keys(state.clubUsers || {})
+            ...Object.keys(state.clubUsers || {}),
+            ...Object.keys(state.deptMembers || {}),
+            ...Object.keys(state.deptMemberRoles || {})
         ]);
 
         const entries = [];
 
-        clubMemberUids.forEach((uid) => {
+        allUids.forEach((uid) => {
             if (state.bannedUsers && state.bannedUsers[uid]) return;
 
             const clubMember = state.clubMembers?.[uid] || {};
@@ -445,8 +558,8 @@
 
             const team = String(
                 deptMemberEntry.team
-                ?? clubMember.departmentTeams?.[activeDeptId]
-                ?? clubUser.departmentTeams?.[activeDeptId]
+                ?? getDeptRoleMapEntry(clubMember.departmentTeams, activeDeptId, state.departments?.[activeDeptId])
+                ?? getDeptRoleMapEntry(clubUser.departmentTeams, activeDeptId, state.departments?.[activeDeptId])
                 ?? ""
             ).trim();
 
@@ -497,18 +610,20 @@
     }
 
     function renderHeaderBranding() {
-        const clubName = (state.clubMeta?.name || "Verein").trim() || "Verein";
+        const clubName = (readHeaderClubName() || state.clubMeta?.name || "Verein").trim() || "Verein";
         const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte gewählt";
         const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
         const tabLabel = (activeTabBtn?.textContent || "Spartenmitglieder").trim();
 
-        document.title = `Spartenverwaltung – ${clubName} · ${deptLabel}`;
-        document.getElementById("headerTitle").textContent = `${clubName} · ${deptLabel}`;
+        if (!window.__hauptseiteEmbedMode) {
+            document.title = `Spartenverwaltung – ${clubName} · ${deptLabel}`;
+            document.getElementById("headerTitle").textContent = `${clubName} · ${deptLabel}`;
 
-        const subRow = document.querySelector(".header-subtitle-row");
-        const subEl = document.getElementById("headerSubtitle");
-        if (subEl) subEl.textContent = tabLabel;
-        if (subRow) subRow.classList.toggle("hidden", !tabLabel);
+            const subRow = document.querySelector(".header-subtitle-row");
+            const subEl = document.getElementById("headerSubtitle");
+            if (subEl) subEl.textContent = tabLabel;
+            if (subRow) subRow.classList.toggle("hidden", !tabLabel);
+        }
 
         document.getElementById("roleBadge").textContent = formatRoleLabel(state.currentUserDeptRole || "reader");
 
@@ -578,9 +693,10 @@
         if (!tbody) return;
         tbody.innerHTML = "";
 
+        const clubName = (readHeaderClubName() || state.clubMeta.name || clubId || "Verein").trim();
         const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte";
         document.getElementById("membersHeading").textContent = `Mitglieder, Rollen und Mannschaftszugehörigkeit (${deptLabel})`;
-        document.getElementById("membersScopeNote").innerHTML = `Zeigt Vereinsmitglieder aus dem Reiter „Mitglieder“ des Vereins <strong>${escapeHtml(state.clubMeta.name || clubId)}</strong>, die für die Sparte <strong>${escapeHtml(deptLabel)}</strong> mit einer Rolle eingetragen sind.`;
+        document.getElementById("membersScopeNote").innerHTML = `Zeigt Vereinsmitglieder aus dem Reiter „Mitglieder“ des Vereins <strong>${escapeHtml(clubName)}</strong>, die für die Sparte <strong>${escapeHtml(deptLabel)}</strong> mit einer Rolle eingetragen sind.`;
 
         if (!clubId || !activeDeptId) {
             tbody.innerHTML = `<tr><td colspan="4">Bitte im Hauptmenü eine Sparte auswählen.</td></tr>`;
@@ -904,10 +1020,12 @@
         activeDeptId = deptKey;
         sessionStorage.setItem("activeDeptId", activeDeptId);
 
-        const nextUrl = new URL(window.location.href);
-        nextUrl.searchParams.set("dept", activeDeptId);
-        if (clubId) nextUrl.searchParams.set("club", clubId);
-        window.history.replaceState({}, "", nextUrl.toString());
+        if (!window.__hauptseiteEmbedMode) {
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set("dept", activeDeptId);
+            if (clubId) nextUrl.searchParams.set("club", clubId);
+            window.history.replaceState({}, "", nextUrl.toString());
+        }
 
         renderSidebarDepartments();
         attachDepartmentListeners(activeDeptId);
@@ -936,8 +1054,9 @@
 
         watch(`clubs/${clubId}`, (val) => {
             if (!val) return;
+            const headerName = readHeaderClubName();
             state.clubMeta = {
-                name: val.name || val.clubName || "Verein",
+                name: headerName || val.name || val.clubName || "Verein",
                 logoUrl: val.logoUrl || val.logo || ""
             };
             renderHeaderBranding();
@@ -946,6 +1065,11 @@
 
         watch(`clubs/${clubId}/departments`, (val) => {
             state.departments = val && typeof val === "object" ? val : {};
+            const resolvedKey = resolveActiveDeptKey(state.departments);
+            if (resolvedKey && resolvedKey !== activeDeptId) {
+                selectDepartment(resolvedKey);
+                return;
+            }
             const deptKeys = Object.keys(state.departments);
             if (!activeDeptId && deptKeys.length > 0) {
                 selectDepartment(deptKeys[0]);
@@ -987,11 +1111,13 @@
 
     onAuthStateChanged(auth, async (user) => {
         if (!user) {
-            window.location.href = "index.html";
+            if (!window.__hauptseiteEmbedMode) window.location.href = "index.html";
             return;
         }
         state.currentUser = user;
         document.getElementById("sidebarUserEmail").textContent = user.email || user.uid;
+
+        await resolveClubIdFromHeader();
 
         if (!clubId) {
             try {
