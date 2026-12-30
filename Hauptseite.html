@@ -242,7 +242,7 @@
         }
     </style>
 </head>
-<body data-theme="blue">
+<body data-theme="blue" class="theme-blue">
 
 <header>
     <div class="header-left">
@@ -359,6 +359,7 @@
     const MEMBERS_LOCAL_STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
     const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
+    const VALID_THEMES = new Set(["blue", "green", "red", "amber", "slate"]);
 
     const SUBMENU_PAGES = {
         verein: { url: "Verein.html", title: "Verein" },
@@ -416,6 +417,7 @@
     let currentFirebaseUserRecord = null;
     let clubRoleName = "Admin";
     let currentClubLogoUrl = "";
+    let currentClubTheme = "blue";
     const deptRosterRoleCache = new Map();
 
     function slugKey(label) {
@@ -453,6 +455,65 @@
     function getActiveClubId() {
         const session = loadUserSession();
         return session?.clubId || currentFirebaseUserRecord?.clubId || "";
+    }
+
+    function getThemeCacheKey(clubId) {
+        return `teamplay_club_theme_${clubId || "default"}`;
+    }
+
+    function applyThemeClassToDoc(doc, themeKey) {
+        if (!doc?.documentElement || !doc?.body) return;
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const classes = Array.from(VALID_THEMES).map(t => `theme-${t}`);
+        doc.documentElement.dataset.theme = safe;
+        doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...classes);
+        doc.body.classList.remove(...classes);
+        doc.documentElement.classList.add(`theme-${safe}`);
+        doc.body.classList.add(`theme-${safe}`);
+    }
+
+    function readCachedClubTheme(clubId = "") {
+        try {
+            const key = getThemeCacheKey(clubId || getActiveClubId());
+            const val = localStorage.getItem(key);
+            if (val && VALID_THEMES.has(val)) return val;
+        } catch {}
+        return "blue";
+    }
+
+    function applyClubTheme(themeKey, clubId = "", targetDoc = document) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const resolvedClubId = clubId || getActiveClubId();
+        currentClubTheme = safe;
+
+        applyThemeClassToDoc(targetDoc, safe);
+        if (targetDoc !== document) applyThemeClassToDoc(document, safe);
+
+        try {
+            if (resolvedClubId) localStorage.setItem(getThemeCacheKey(resolvedClubId), safe);
+            localStorage.setItem(getThemeCacheKey("default"), safe);
+        } catch {}
+
+        document.querySelectorAll("iframe").forEach(frame => {
+            try { applyThemeClassToDoc(frame.contentDocument, safe); } catch {}
+        });
+    }
+
+    window.applyClubTheme = applyClubTheme;
+
+    async function syncClubThemeFromFirebase(clubId = "") {
+        const resolvedClubId = clubId || await resolveClubIdForDepartments();
+        const cached = readCachedClubTheme(resolvedClubId);
+        applyClubTheme(cached, resolvedClubId, document);
+        if (!resolvedClubId) return;
+
+        try {
+            const themeVal = await fetchFirebaseJson(`/clubs/${resolvedClubId}/theme`);
+            if (typeof themeVal === "string" && VALID_THEMES.has(themeVal)) {
+                applyClubTheme(themeVal, resolvedClubId, document);
+            }
+        } catch {}
     }
 
     function isValidLogoSrc(src) {
@@ -976,6 +1037,7 @@
 
         isUpdatingHeader = true;
         document.body.classList.toggle("dept-mgmt-only-tab", isDeptMgmtOnlyTabHeader);
+        applyThemeClassToDoc(document, currentClubTheme);
 
         if (isDeptMgmtOnlyTabHeader) {
             if (titleEl) titleEl.style.display = "none";
@@ -1094,8 +1156,10 @@
             emailEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
         }
 
-        const cachedLogo = readCachedClubLogo(session?.clubId || "");
+        const clubId = session?.clubId || "";
+        const cachedLogo = readCachedClubLogo(clubId);
         if (cachedLogo) applyHeaderLogo(cachedLogo);
+        applyClubTheme(readCachedClubTheme(clubId), clubId, document);
 
         const rawRole = overrideRole || currentFirebaseUserRecord?.role || session?.role || session?.clubRole || "Mitglied";
         const mappedRole = resolveMatrixRoleName(rawRole);
@@ -1594,6 +1658,7 @@
     async function syncDepartmentsFromFirebase() {
         await syncUserRoleFromFirebase();
         const clubId = await resolveClubIdForDepartments();
+        await syncClubThemeFromFirebase(clubId);
         await syncClubLogoFromFirebase(clubId);
         const remoteDepts = await fetchDepartmentsFromFirebase(clubId);
         const allDepts = remoteDepts || readDepartmentsFromLocalCache();
@@ -1696,7 +1761,14 @@
     });
 
     window.addEventListener("storage", (e) => {
-        if (e.key === DEPTS_CACHE_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY || e.key === USER_SESSION_KEY || e.key === STORAGE_KEY || e.key === CLUB_LOGO_CACHE_STORAGE_KEY) {
+        if (
+            e.key === DEPTS_CACHE_STORAGE_KEY ||
+            e.key === MEMBERS_LOCAL_STORAGE_KEY ||
+            e.key === USER_SESSION_KEY ||
+            e.key === STORAGE_KEY ||
+            e.key === CLUB_LOGO_CACHE_STORAGE_KEY ||
+            (e.key && e.key.startsWith("teamplay_club_theme_"))
+        ) {
             permState = loadPermState();
             deptRosterRoleCache.clear();
             syncMatrixWithMenu();
@@ -1706,9 +1778,11 @@
         }
     });
 
+    const initialClubId = getActiveClubId();
     syncMatrixWithMenu();
+    applyClubTheme(readCachedClubTheme(initialClubId), initialClubId, document);
     applyUserSessionFromLogin();
-    applyHeaderLogo(readCachedClubLogo(getActiveClubId()));
+    applyHeaderLogo(readCachedClubLogo(initialClubId));
     renderPermissionsMatrix();
     enforcePermissions();
     syncHostHeaderNow();
