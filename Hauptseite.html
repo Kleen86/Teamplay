@@ -113,6 +113,12 @@
             display: none !important;
         }
 
+        /* Header-Steuerung: In der Spartenverwaltung nur den Reiter anzeigen */
+        body.dept-mgmt-only-tab .header-subtitle-row,
+        body.dept-mgmt-only-tab #headerTitle {
+            display: none !important;
+        }
+
         /* --- Mitglieder Sparte (fest in Hauptseite unter Spartenverwaltung) --- */
         .role-readonly-pill {
             display: inline-flex;
@@ -317,6 +323,7 @@
             <div class="header-subtitle-row">
                 <div class="header-subtitle" id="headerSubtitle">Neuer Bereich</div>
             </div>
+            <div class="header-tab-only" id="headerDeptTabOnly">Mitglieder Sparte</div>
         </div>
     </div>
     <div class="header-right header-right--subrow">
@@ -484,7 +491,6 @@
     const MEMBERS_LOCAL_STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
 
-    // Zentrale Konfiguration für ALLE Untermenü-Seiten (inkl. Spartenverwaltung)
     const SUBMENU_PAGES = {
         verein: { url: "Verein.html", title: "Verein" },
         mitglieder: { url: "Mitglieder.html", title: "Mitglieder" },
@@ -549,6 +555,7 @@
     let currentSubtitleText = "Neuer Bereich";
     let isUpdatingHeader = false;
     let activeMenuSelection = null;
+    let isDeptMgmtOnlyTabHeader = false;
 
     function slugKey(label) {
         return String(label || "")
@@ -616,6 +623,97 @@
         el.textContent = msg;
     }
 
+    /* --- Freigeschaltete Sparten aus "Rollen & Sparten" ermitteln --- */
+    function hasDeptRoleValue(val) {
+        if (val === false || val === null || val === undefined) return false;
+        if (val === true) return true;
+        if (typeof val === "string") {
+            const s = val.trim().toLowerCase();
+            return s !== "" && s !== "none" && s !== "keine" && s !== "false" && s !== "locked";
+        }
+        if (typeof val === "object") {
+            if (val.enabled === false || val.allowed === false || val.active === false) return false;
+            if (val.role !== undefined) return hasDeptRoleValue(val.role);
+            return Object.keys(val).length > 0;
+        }
+        return false;
+    }
+
+    function getAssignedDepartmentKeysFromSession() {
+        const session = loadUserSession() || {};
+        const assigned = new Set();
+
+        const collectFromMap = (mapObj) => {
+            if (!mapObj || typeof mapObj !== "object") return;
+            Object.entries(mapObj).forEach(([deptKey, val]) => {
+                if (!deptKey) return;
+                if (hasDeptRoleValue(val)) {
+                    assigned.add(String(deptKey).trim().toLowerCase());
+                    assigned.add(slugKey(deptKey));
+                }
+            });
+        };
+
+        const collectFromList = (arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach(item => {
+                if (!item) return;
+                if (typeof item === "string") {
+                    assigned.add(item.trim().toLowerCase());
+                    assigned.add(slugKey(item));
+                } else if (typeof item === "object") {
+                    const k = item.deptId || item.id || item.key || item.slug || item.name || "";
+                    if (k && hasDeptRoleValue(item.role ?? true)) {
+                        assigned.add(String(k).trim().toLowerCase());
+                        assigned.add(slugKey(k));
+                    }
+                }
+            });
+        };
+
+        collectFromMap(session.departmentRoles);
+        collectFromMap(session.rolesByDepartment);
+        collectFromMap(session.departmentPermissions);
+        collectFromMap(session.departments);
+        collectFromList(session.allowedDepartments);
+        collectFromList(session.assignedDepartments);
+
+        return assigned;
+    }
+
+    function isGlobalClubAdminSession() {
+        const session = loadUserSession() || {};
+        const r = String(session.role || session.clubRole || "").trim().toLowerCase();
+        return r === "admin" || r === "boardadmin" || r === "club_admin" || r === "verein_admin";
+    }
+
+    function filterDepartmentsByUserAccess(departments) {
+        const session = loadUserSession();
+        if (!session) return [];
+
+        const assignedKeys = getAssignedDepartmentKeysFromSession();
+        const hasExplicitDeptAssignments = assignedKeys.size > 0;
+
+        // Wenn in "Rollen & Sparten" Sparten-Zuordnungen gepflegt sind, strikt nach diesen filtern
+        if (hasExplicitDeptAssignments) {
+            return departments.filter(dept => {
+                const candidates = [
+                    String(dept.id || "").trim().toLowerCase(),
+                    String(dept.slug || "").trim().toLowerCase(),
+                    String(dept.name || "").trim().toLowerCase(),
+                    slugKey(dept.name)
+                ].filter(Boolean);
+                return candidates.some(c => assignedKeys.has(c));
+            });
+        }
+
+        // Globaler Vereins-Admin ohne expliziten Sparten-Lock sieht alle Sparten; sonst keine
+        if (isGlobalClubAdminSession()) {
+            return departments;
+        }
+        return [];
+    }
+
     function normalizeDepartments(rawList) {
         const result = [];
         const seenIds = new Set();
@@ -670,9 +768,6 @@
             });
         }
 
-        if (!result.length) {
-            pushDept("allgemein", "Allgemein", "🏅");
-        }
         return result;
     }
 
@@ -698,7 +793,7 @@
             }
         } catch {}
 
-        return normalizeDepartments([{ id: "allgemein", name: "Allgemein", icon: "🏅" }]);
+        return [];
     }
 
     function saveDepartmentsCache(departments) {
@@ -789,6 +884,32 @@
         return null;
     }
 
+    async function syncSessionDepartmentRolesFromFirebase() {
+        const session = loadUserSession();
+        const clubId = session?.clubId || "";
+        const uid = session?.uid || "";
+        if (!clubId || !uid) return;
+
+        try {
+            const [memberObj, userObj] = await Promise.all([
+                fetchFirebaseJson(`/clubs/${clubId}/members/${uid}`).catch(() => null),
+                fetchFirebaseJson(`/clubs/${clubId}/users/${uid}`).catch(() => null)
+            ]);
+            const mergedRoles = {
+                ...(userObj?.departmentRoles || {}),
+                ...(userObj?.rolesByDepartment || {}),
+                ...(memberObj?.departmentRoles || {}),
+                ...(memberObj?.rolesByDepartment || {})
+            };
+            if (Object.keys(mergedRoles).length > 0) {
+                session.departmentRoles = mergedRoles;
+                try {
+                    localStorage.setItem(USER_SESSION_KEY, JSON.stringify(session));
+                } catch {}
+            }
+        } catch {}
+    }
+
     function buildDeptNavFromDepartments(departments) {
         return departments.map(dept => {
             const deptPrefix = `sparte__${dept.slug}`;
@@ -815,6 +936,18 @@
     function renderDepartmentSidebarMenus() {
         const container = document.getElementById("sidebarDepartmentsContainer");
         if (!container) return;
+
+        const sectionLabel = container.previousElementSibling;
+        if (!cfg.deptNav.length) {
+            container.innerHTML = "";
+            if (sectionLabel && sectionLabel.classList.contains("sidebar-section-label")) {
+                sectionLabel.classList.add("hidden");
+            }
+            return;
+        }
+        if (sectionLabel && sectionLabel.classList.contains("sidebar-section-label")) {
+            sectionLabel.classList.remove("hidden");
+        }
 
         const previousCollapsed = new Set(
             Array.from(container.querySelectorAll(".menu-group.is-collapsed"))
@@ -871,21 +1004,48 @@
         }
     }
 
+    function setDeptMgmtHeaderMode(enabled, tabLabel = "Mitglieder Sparte") {
+        isDeptMgmtOnlyTabHeader = Boolean(enabled);
+        document.body.classList.toggle("dept-mgmt-only-tab", isDeptMgmtOnlyTabHeader);
+        const tabOnlyEl = document.getElementById("headerDeptTabOnly");
+        if (tabOnlyEl) {
+            tabOnlyEl.textContent = (tabLabel || "Mitglieder Sparte").trim();
+            tabOnlyEl.style.display = isDeptMgmtOnlyTabHeader ? "inline-flex" : "none";
+        }
+    }
+
     function syncHostHeaderNow() {
         const titleEl = document.getElementById("headerTitle");
         const subEl = document.getElementById("headerSubtitle");
         const subRow = document.querySelector(".header-subtitle-row");
+        const tabOnlyEl = document.getElementById("headerDeptTabOnly");
 
         isUpdatingHeader = true;
-        if (titleEl && titleEl.textContent !== currentClubTitle) {
-            titleEl.textContent = currentClubTitle;
-        }
-        if (subRow) {
-            subRow.classList.remove("hidden");
-            subRow.style.display = "";
-        }
-        if (subEl && subEl.textContent !== currentSubtitleText) {
-            subEl.textContent = currentSubtitleText;
+        document.body.classList.toggle("dept-mgmt-only-tab", isDeptMgmtOnlyTabHeader);
+
+        if (isDeptMgmtOnlyTabHeader) {
+            if (titleEl) titleEl.style.display = "none";
+            if (subRow) {
+                subRow.classList.add("hidden");
+                subRow.style.display = "none";
+            }
+            if (tabOnlyEl) {
+                tabOnlyEl.textContent = (currentSubtitleText || "Mitglieder Sparte").trim();
+                tabOnlyEl.style.display = "inline-flex";
+            }
+        } else {
+            if (titleEl) {
+                titleEl.style.display = "";
+                if (titleEl.textContent !== currentClubTitle) titleEl.textContent = currentClubTitle;
+            }
+            if (subRow) {
+                subRow.classList.remove("hidden");
+                subRow.style.display = "";
+            }
+            if (subEl && subEl.textContent !== currentSubtitleText) {
+                subEl.textContent = currentSubtitleText;
+            }
+            if (tabOnlyEl) tabOnlyEl.style.display = "none";
         }
         queueMicrotask(() => { isUpdatingHeader = false; });
     }
@@ -1136,7 +1296,6 @@
             }
         }
 
-        // Offene Beitrittsanfragen
         const pendingBody = document.getElementById("deptPendingTableBody");
         const pendingEntries = Object.entries(deptMembersState.joinRequests || {}).filter(([, r]) => r && r.status === "pending");
         if (!pendingEntries.length) {
@@ -1201,7 +1360,6 @@
             });
         }
 
-        // Sperrliste
         const bannedBody = document.getElementById("deptBannedTableBody");
         const bannedEntries = Object.entries(deptMembersState.bannedUsers || {});
         if (!bannedEntries.length) {
@@ -1562,7 +1720,9 @@
         wrap.classList.remove("hidden");
 
         const activeTabObj = tabs.find(t => t.id === currentActive) || tabs[0];
-        setHeaderTabSubtitle(activeTabObj?.label || SUBMENU_PAGES[permKey]?.title || "");
+        if (!isDeptMgmtOnlyTabHeader) {
+            setHeaderTabSubtitle(activeTabObj?.label || SUBMENU_PAGES[permKey]?.title || "");
+        }
 
         bar.querySelectorAll("[data-embed-tab]").forEach(btn => {
             btn.addEventListener("click", async () => {
@@ -1602,7 +1762,9 @@
 
             const tabObj = state.tabs.find(t => t.id === targetId);
             const baseLabel = explicitLabel || tabObj?.label || SUBMENU_PAGES[pageKey]?.title || "";
-            const subtitle = deptContext?.deptName ? `${deptContext.deptName} · ${baseLabel}` : baseLabel;
+            const subtitle = isDeptMgmtOnlyTabHeader
+                ? baseLabel
+                : (deptContext?.deptName ? `${deptContext.deptName} · ${baseLabel}` : baseLabel);
             if (subtitle) setHeaderTabSubtitle(subtitle);
 
             const hook = window.__embeddedPageHooks?.[cacheKey] || window.__embeddedPageHooks?.[pageKey];
@@ -1802,6 +1964,7 @@
             activeEmbeddedCacheKey = null;
             activeMenuSelection = null;
             activeBtn.classList.remove("is-active");
+            setDeptMgmtHeaderMode(false);
             hideAllSections();
             defSec.classList.remove("hidden");
             tabsBarWrap?.classList.add("hidden");
@@ -1812,6 +1975,7 @@
         } else if (activeBaseKey === "rollen_rechte") {
             activeEmbeddedCacheKey = null;
             activateStyleForKey("rollen_rechte", "");
+            setDeptMgmtHeaderMode(false);
             hideAllSections();
             permSec.classList.remove("hidden");
             tabsBarWrap?.classList.add("hidden");
@@ -1826,13 +1990,19 @@
             const deptContext = deptId ? { deptId, deptSlug, deptName } : null;
 
             if (deptContext && activeBaseKey === "spartenverwaltung") {
+                setDeptMgmtHeaderMode(true, "Mitglieder Sparte");
+                setHeaderTabSubtitle("Mitglieder Sparte");
                 deptMembersSec.classList.remove("hidden");
+                tabsBarWrap?.classList.add("hidden");
                 loadDeptMembersData(deptContext);
+            } else {
+                setDeptMgmtHeaderMode(false);
+                embSec.classList.remove("hidden");
+                loadSubmenuPage(activeBaseKey, section, deptContext);
             }
-            embSec.classList.remove("hidden");
-            loadSubmenuPage(activeBaseKey, section, deptContext);
         } else {
             activeEmbeddedCacheKey = null;
+            setDeptMgmtHeaderMode(false);
             tabsBarWrap?.classList.add("hidden");
             syncHostHeaderNow();
         }
@@ -1854,15 +2024,23 @@
         };
         const deptName = btn.dataset.deptName || "";
         const section = btn.dataset.section || "";
-        setHeaderTabSubtitle(deptName ? `${deptName} · ${section}` : section);
+        if (baseKey === "spartenverwaltung") {
+            setDeptMgmtHeaderMode(true, "Mitglieder Sparte");
+            setHeaderTabSubtitle("Mitglieder Sparte");
+        } else {
+            setDeptMgmtHeaderMode(false);
+            setHeaderTabSubtitle(deptName ? `${deptName} · ${section}` : section);
+        }
         enforcePermissions();
         toggleSidebar(false);
     }
 
     async function syncDepartmentsFromFirebase() {
+        await syncSessionDepartmentRolesFromFirebase();
         const remoteDepts = await fetchDepartmentsFromFirebase();
-        const departments = remoteDepts || readDepartmentsFromLocalCache();
-        cfg.deptNav = buildDeptNavFromDepartments(departments);
+        const allDepts = remoteDepts || readDepartmentsFromLocalCache();
+        const allowedDepts = filterDepartmentsByUserAccess(allDepts);
+        cfg.deptNav = buildDeptNavFromDepartments(allowedDepts);
         renderDepartmentSidebarMenus();
         syncMatrixWithMenu();
         renderPermissionsMatrix();
@@ -1967,18 +2145,20 @@
     });
 
     window.addEventListener("storage", (e) => {
-        if (e.key === DEPTS_CACHE_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY) {
-            const departments = readDepartmentsFromLocalCache();
-            cfg.deptNav = buildDeptNavFromDepartments(departments);
+        if (e.key === DEPTS_CACHE_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY || e.key === USER_SESSION_KEY) {
+            const allowedDepts = filterDepartmentsByUserAccess(readDepartmentsFromLocalCache());
+            cfg.deptNav = buildDeptNavFromDepartments(allowedDepts);
             renderDepartmentSidebarMenus();
             syncMatrixWithMenu();
+            applyUserSessionFromLogin();
             renderPermissionsMatrix();
             enforcePermissions();
         }
     });
 
-    // Initiale Darstellung aus Cache, danach Live-Abgleich mit Firebase
-    cfg.deptNav = buildDeptNavFromDepartments(readDepartmentsFromLocalCache());
+    // Initiale Darstellung aus Cache (gefiltert), danach Live-Abgleich mit Firebase
+    const initialDepts = filterDepartmentsByUserAccess(readDepartmentsFromLocalCache());
+    cfg.deptNav = buildDeptNavFromDepartments(initialDepts);
     renderDepartmentSidebarMenus();
     syncMatrixWithMenu();
     applyUserSessionFromLogin();
