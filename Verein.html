@@ -1,12 +1,95 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="blue">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verein</title>
+    <script>
+        (function () {
+            const VALID = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+            let theme = "blue";
+            try {
+                const rawSession = localStorage.getItem("teamplay_user_session") || sessionStorage.getItem("teamplay_user_session");
+                const session = rawSession ? JSON.parse(rawSession) : null;
+                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
+                const keys = [
+                    clubId ? `teamplay_club_theme_${clubId}` : "",
+                    "teamplay_club_theme_default",
+                    "teamplay_active_theme"
+                ].filter(Boolean);
+                for (const k of keys) {
+                    const v = localStorage.getItem(k);
+                    if (v && VALID.has(v)) { theme = v; break; }
+                }
+                if (theme === "blue") {
+                    const vRaw = localStorage.getItem("verein_local_v1");
+                    if (vRaw) {
+                        const vt = JSON.parse(vRaw)?.theme;
+                        if (vt && VALID.has(vt)) theme = vt;
+                    }
+                }
+            } catch (_) {}
+            const all = Array.from(VALID).map(t => `theme-${t}`);
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.classList.remove(...all);
+            document.documentElement.classList.add(`theme-${theme}`);
+            window.__initialClubTheme = theme;
+        })();
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        :root {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+            --text-muted: #64748b;
+        }
+
+        html[data-theme="blue"], body[data-theme="blue"], .theme-blue {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+        }
+        html[data-theme="yellow"], body[data-theme="yellow"], .theme-yellow {
+            --crest-dark: #854d0e;
+            --crest-primary: #ca8a04;
+            --crest-soft: #fefce8;
+            --crest-border: #fde047;
+        }
+        html[data-theme="green"], body[data-theme="green"], .theme-green {
+            --crest-dark: #14532d;
+            --crest-primary: #15803d;
+            --crest-soft: #f0fdf4;
+            --crest-border: #86efac;
+        }
+        html[data-theme="red"], body[data-theme="red"], .theme-red {
+            --crest-dark: #7f1d1d;
+            --crest-primary: #b91c1c;
+            --crest-soft: #fef2f2;
+            --crest-border: #fca5a5;
+        }
+        html[data-theme="brown"], body[data-theme="brown"], .theme-brown {
+            --crest-dark: #451a03;
+            --crest-primary: #78350f;
+            --crest-soft: #fffbeb;
+            --crest-border: #fcd34d;
+        }
+        html[data-theme="purple"], body[data-theme="purple"], .theme-purple {
+            --crest-dark: #4c1d95;
+            --crest-primary: #7e22ce;
+            --crest-soft: #faf5ff;
+            --crest-border: #d8b4fe;
+        }
+        html[data-theme="magenta"], body[data-theme="magenta"], .theme-magenta {
+            --crest-dark: #831843;
+            --crest-primary: #be185d;
+            --crest-soft: #fdf2f8;
+            --crest-border: #f9a8d4;
+        }
+
         .menu-group { display: flex; flex-direction: column; margin-bottom: 0.35rem; }
         .menu-main-btn {
             width: 100%; display: flex; align-items: center; justify-content: space-between;
@@ -140,10 +223,12 @@
                 <p class="admin-note">Farbschema für den gesamten Verein.</p>
                 <div class="theme-picker" id="clubThemePicker" style="margin-top:0.65rem;">
                     <button type="button" class="theme-btn" data-theme="blue"><span class="theme-swatch" style="background:#1d4ed8;"></span>Blau</button>
+                    <button type="button" class="theme-btn" data-theme="yellow"><span class="theme-swatch" style="background:#ca8a04;"></span>Gelb</button>
                     <button type="button" class="theme-btn" data-theme="green"><span class="theme-swatch" style="background:#15803d;"></span>Grün</button>
                     <button type="button" class="theme-btn" data-theme="red"><span class="theme-swatch" style="background:#b91c1c;"></span>Rot</button>
-                    <button type="button" class="theme-btn" data-theme="amber"><span class="theme-swatch" style="background:#b45309;"></span>Amber</button>
-                    <button type="button" class="theme-btn" data-theme="slate"><span class="theme-swatch" style="background:#334155;"></span>Slate</button>
+                    <button type="button" class="theme-btn" data-theme="brown"><span class="theme-swatch" style="background:#78350f;"></span>Braun</button>
+                    <button type="button" class="theme-btn" data-theme="purple"><span class="theme-swatch" style="background:#7e22ce;"></span>Lila</button>
+                    <button type="button" class="theme-btn" data-theme="magenta"><span class="theme-swatch" style="background:#be185d;"></span>Magenta</button>
                 </div>
                 <div class="profile-feedback" id="themeFeedback"></div>
             </div>
@@ -350,7 +435,7 @@
     ];
 
     const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
-    const VALID_THEMES = new Set(["blue", "green", "red", "amber", "slate"]);
+    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
 
     function getThemeCacheKey(clubId) {
         return `teamplay_club_theme_${clubId || "default"}`;
@@ -372,6 +457,7 @@
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         applyThemeClassToDoc(targetDoc, safe);
         try {
+            localStorage.setItem("teamplay_active_theme", safe);
             if (activeClubId) localStorage.setItem(getThemeCacheKey(activeClubId), safe);
         } catch (_) {}
 
@@ -390,6 +476,8 @@
         } catch (_) {}
     }
 
+    window.applyClubTheme = applyClubTheme;
+
     function loadUserSession() {
         try {
             const raw = localStorage.getItem(USER_SESSION_KEY)
@@ -406,637 +494,554 @@
         return String(session?.clubId || "").trim();
     }
 
-    async function fbGet(path) {
-        const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
-        return res.json();
-    }
-    async function fbPut(path, payload) {
-        const res = await fetch(`${DB_URL}${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-        if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`);
-        return res.json();
-    }
-    async function fbPatch(path, payload) {
-        const res = await fetch(`${DB_URL}${path}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-        if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`);
-        return res.json();
-    }
-    async function fbDelete(path) {
-        const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" });
-        if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`);
-    }
-
-    function notifyParentDepartmentsChanged() {
-        try {
-            if (window.parent && window.parent !== window && typeof window.parent.syncDepartmentsFromFirebase === "function") {
-                window.parent.syncDepartmentsFromFirebase();
+    window.addEventListener("storage", (e) => {
+        const clubId = getActiveClubId();
+        const targetKey = getThemeCacheKey(clubId);
+        if (e.key === targetKey || e.key === "teamplay_active_theme" || e.key === "teamplay_club_theme_default") {
+            if (e.newValue && VALID_THEMES.has(e.newValue) && appState.theme !== e.newValue) {
+                appState.theme = e.newValue;
+                saveState();
+                applyClubTheme(e.newValue, clubId);
+                syncThemePickerUI();
             }
-        } catch (_) {}
+        }
+    });
+
+    function getActiveClubName() {
+        const session = loadUserSession();
+        const headerTitle = (document.getElementById("headerTitle")?.textContent || "").trim();
+        if (session?.clubName) return String(session.clubName).trim();
+        if (headerTitle && headerTitle !== "Verein" && headerTitle !== "Gesamtverein") return headerTitle;
+        return "Gesamtverein";
     }
 
-    function notifyParentLogoChanged(logoUrl) {
-        try {
-            if (window.parent && window.parent !== window) {
-                if (typeof window.parent.setClubLogo === "function") window.parent.setClubLogo(logoUrl);
-                else if (typeof window.parent.syncDepartmentsFromFirebase === "function") window.parent.syncDepartmentsFromFirebase();
-            }
-        } catch (_) {}
+    function slugifyDeptId(name) {
+        const base = String(name || "").trim().toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        return base || `sparte_${Date.now()}`;
     }
 
-    function saveClubLogoCache(clubId, logoUrl) {
-        try {
-            const raw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
-            const map = raw ? JSON.parse(raw) : {};
-            const target = map && typeof map === "object" ? map : {};
-            const session = loadUserSession();
-            const clubNameKey = String(session?.clubName || "").trim().toLowerCase();
-            if (clubId) { if (logoUrl) target[clubId] = logoUrl; else delete target[clubId]; }
-            if (clubNameKey) { if (logoUrl) target[clubNameKey] = logoUrl; else delete target[clubNameKey]; }
-            localStorage.setItem(CLUB_LOGO_CACHE_STORAGE_KEY, JSON.stringify(target));
-        } catch (_) {}
+    function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, c => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+    }
+
+    function formatDateISO(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatDateDE(iso) {
+        if (!iso) return "";
+        const [y, m, d] = String(iso).split("-");
+        return `${d}.${m}.${y}`;
+    }
+
+    function setFeedback(elId, msg, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle("error", isError);
+        el.textContent = msg;
+    }
+
+    function sanitizeDepartmentList(list) {
+        const map = new Map();
+        (Array.isArray(list) ? list : []).forEach((item, idx) => {
+            if (!item) return;
+            const id = String(item.id || slugifyDeptId(item.name)).trim();
+            if (!id) return;
+            const isDefault = id === DEFAULT_DEPARTMENT_ID;
+            const name = isDefault ? DEFAULT_DEPARTMENT_NAME : String(item.name || id).trim();
+            const icon = String(item.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON;
+            const order = isDefault ? -1 : (Number.isFinite(Number(item.order)) ? Number(item.order) : idx);
+            map.set(id, { id, name, icon, order, isDefault });
+        });
+        if (!map.has(DEFAULT_DEPARTMENT_ID)) {
+            map.set(DEFAULT_DEPARTMENT_ID, {
+                id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME,
+                icon: DEFAULT_DEPARTMENT_ICON, order: -1, isDefault: true
+            });
+        }
+        return Array.from(map.values()).sort((a, b) => {
+            if (a.isDefault && !b.isDefault) return -1;
+            if (!a.isDefault && b.isDefault) return 1;
+            return a.order - b.order;
+        });
     }
 
     function createInitialState() {
+        const clubId = getActiveClubId();
+        let cachedTheme = "blue";
+        try {
+            const k = localStorage.getItem(getThemeCacheKey(clubId)) || localStorage.getItem("teamplay_active_theme");
+            if (k && VALID_THEMES.has(k)) cachedTheme = k;
+        } catch (_) {}
         return {
-            theme: "blue", logo: "",
-            departments: [{ id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: 0, isDefault: true }],
-            teams: ["1. Herren", "2. Herren", "1. Jugend"], halls: ["Sporthalle Mitte"],
-            trainingSchedules: [], documents: []
+            clubId, clubName: getActiveClubName(), logoDataUrl: "", theme: cachedTheme,
+            departments: sanitizeDepartmentList([]), halls: ["Sporthalle Mitte"],
+            trainingSchedules: [], clubDocuments: []
         };
     }
 
-    function isDefaultDepartment(dept) {
-        if (!dept) return false;
-        const id = String(dept.id || "").trim().toLowerCase();
-        return id === DEFAULT_DEPARTMENT_ID || Boolean(dept.isDefault);
-    }
-
-    function sortDepartmentsWithDefaultFirst(list) {
-        const arr = Array.isArray(list) ? list.slice() : [];
-        const normalized = arr.map((d, idx) => {
-            const id = String(d?.id || `dept_${idx}`).trim();
-            const isDefault = id === DEFAULT_DEPARTMENT_ID || Boolean(d?.isDefault);
-            return {
-                id,
-                name: String(d?.name || (isDefault ? DEFAULT_DEPARTMENT_NAME : id)).trim(),
-                icon: String(d?.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON,
-                order: Number.isFinite(Number(d?.order)) ? Number(d.order) : idx,
-                isDefault
-            };
-        });
-        if (!normalized.some(d => d.isDefault)) {
-            normalized.unshift({ id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: 0, isDefault: true });
-        }
-        normalized.sort((a, b) => {
-            if (a.isDefault && !b.isDefault) return -1;
-            if (!a.isDefault && b.isDefault) return 1;
-            if (a.order !== b.order) return a.order - b.order;
-            return a.name.localeCompare(b.name, "de");
-        });
-        return normalized.map((d, idx) => ({ ...d, order: idx }));
-    }
-
     function loadState() {
+        const base = createInitialState();
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return createInitialState();
+            if (!raw) return base;
             const parsed = JSON.parse(raw);
-            const base = createInitialState();
+            let logoDataUrl = parsed.logoDataUrl || "";
+            if (!logoDataUrl) {
+                try {
+                    const cRaw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+                    const cMap = cRaw ? JSON.parse(cRaw) : {};
+                    if (base.clubId && cMap[base.clubId]) logoDataUrl = cMap[base.clubId];
+                } catch {}
+            }
+            const theme = VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme;
             return {
-                ...base, ...parsed,
-                theme: VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme, logo: parsed.logo || "",
-                departments: sortDepartmentsWithDefaultFirst(parsed.departments),
-                teams: Array.isArray(parsed.teams) ? parsed.teams : base.teams,
+                ...base, ...parsed, logoDataUrl, theme,
+                departments: sanitizeDepartmentList(parsed.departments),
                 halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
                 trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules : [],
-                documents: Array.isArray(parsed.documents) ? parsed.documents : []
+                clubDocuments: Array.isArray(parsed.clubDocuments) ? parsed.clubDocuments : []
             };
-        } catch { return createInitialState(); }
+        } catch { return base; }
     }
 
     function saveState() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-            localStorage.setItem(DEPTS_CACHE_STORAGE_KEY, JSON.stringify({ updatedAt: Date.now(), departments: appState.departments }));
+            const deptPayload = sanitizeDepartmentList(appState.departments);
+            localStorage.setItem(DEPTS_CACHE_STORAGE_KEY, JSON.stringify(deptPayload));
+            const clubId = getActiveClubId();
+            if (clubId) {
+                const cRaw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+                const cMap = cRaw ? JSON.parse(cRaw) : {};
+                if (appState.logoDataUrl) cMap[clubId] = appState.logoDataUrl;
+                else delete cMap[clubId];
+                localStorage.setItem(CLUB_LOGO_CACHE_STORAGE_KEY, JSON.stringify(cMap));
+            }
         } catch (err) { console.warn("LocalStorage speichern fehlgeschlagen:", err); }
     }
 
+    async function dbGet(path) {
+        const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
+        return res.json();
+    }
+    async function dbPatch(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`);
+        return res.json();
+    }
+    async function dbPut(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`);
+        return res.json();
+    }
+    async function dbDelete(path) {
+        const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`);
+    }
+
     let appState = loadState();
-    let activeMgmtTab = "verwaltung";
-    let selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
-    let editingIconDeptId = null;
+    let activeTab = "verwaltung";
+    let newDeptIcon = DEFAULT_DEPARTMENT_ICON;
+    let editingDeptId = null;
     let draggedDeptId = null;
-    let isSortingDepartments = false;
-    let lastLocalOrderSaveAt = 0;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
-    function setFeedback(elId, message, isError = false) {
-        const el = document.getElementById(elId);
-        if (!el) return;
-        el.classList.toggle("error", isError);
-        el.textContent = message;
-    }
-
-    function escapeHtml(str) {
-        return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-
-    function formatDateDe(isoDate) {
-        if (!isoDate) return "–";
-        const parts = String(isoDate).split("-");
-        return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : isoDate;
-    }
-
-    function normalizeMimeType(fileName, mimeType) {
-        const cleanMime = String(mimeType || "").trim().toLowerCase();
-        const cleanName = String(fileName || "").trim().toLowerCase();
-        if (cleanName.endsWith(".pdf") && (!cleanMime || cleanMime === "application/octet-stream")) return "application/pdf";
-        return cleanMime || "application/octet-stream";
-    }
-
-    function dataUrlToUint8Array(dataUrl) {
-        const raw = String(dataUrl || "").trim();
-        const commaIdx = raw.indexOf(",");
-        if (commaIdx === -1) throw new Error("Ungültige Data-URL.");
-        const meta = raw.slice(0, commaIdx);
-        const payload = raw.slice(commaIdx + 1).replace(/\s+/g, "");
-        if (!meta.includes(";base64")) return new TextEncoder().encode(decodeURIComponent(payload));
-        const binary = atob(payload);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        return bytes;
-    }
-
-    async function syncClubLogoFromFirebase() {
-        const clubId = getActiveClubId();
-        if (!clubId) return;
-        try {
-            const logoUrl = (await fbGet(`/clubs/${clubId}/logo`)) || (await fbGet(`/clubs/${clubId}/logoUrl`));
-            if (typeof logoUrl === "string" && logoUrl.trim()) {
-                appState.logo = logoUrl.trim();
-                saveState();
-                saveClubLogoCache(clubId, appState.logo);
-                applyLogo(appState.logo);
-                notifyParentLogoChanged(appState.logo);
-            }
-        } catch (err) { console.warn("Vereinslogo aus Firebase laden fehlgeschlagen:", err); }
-    }
-
-    async function syncClubThemeFromFirebase() {
-        const clubId = getActiveClubId();
-        if (!clubId) return;
-        try {
-            const themeKey = await fbGet(`/clubs/${clubId}/theme`);
-            if (typeof themeKey === "string" && VALID_THEMES.has(themeKey)) {
-                appState.theme = themeKey;
-                saveState();
-                applyTheme(themeKey, clubId);
-            }
-        } catch (err) { console.warn("Vereinsfarbe aus Firebase laden fehlgeschlagen:", err); }
-    }
-
-    async function syncDepartmentsFromClubFirebase() {
-        if (isSortingDepartments || Date.now() - lastLocalOrderSaveAt < 1200) return;
-        const clubId = getActiveClubId();
-        if (!clubId) return;
-        try {
-            const rawDepts = await fbGet(`/clubs/${clubId}/departments`);
-            const list = [];
-            if (rawDepts && typeof rawDepts === "object") {
-                Object.entries(rawDepts).forEach(([deptId, obj], idx) => {
-                    if (!obj || typeof obj !== "object") return;
-                    const isDefault = deptId === DEFAULT_DEPARTMENT_ID || Boolean(obj.isDefault);
-                    list.push({
-                        id: String(obj.id || deptId).trim(),
-                        name: String(obj.name || (isDefault ? DEFAULT_DEPARTMENT_NAME : deptId)).trim(),
-                        icon: String(obj.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON,
-                        order: isDefault ? 0 : (Number.isFinite(Number(obj.order)) ? Number(obj.order) : idx + 1),
-                        isDefault
-                    });
-                });
-            }
-            appState.departments = sortDepartmentsWithDefaultFirst(list);
-            if (!rawDepts || !rawDepts[DEFAULT_DEPARTMENT_ID]) {
-                await fbPatch(`/clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`, {
-                    id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: 0, isDefault: true
-                });
-            }
-            saveState();
-            renderDepartmentsManager();
-            syncScheduleDepartmentOptions();
-        } catch (err) { console.warn("Sparten aus Firebase laden fehlgeschlagen:", err); }
-    }
-
-    async function persistDepartmentOrderToFirebase() {
-        const clubId = getActiveClubId();
-        if (!clubId) return;
-        await Promise.all(appState.departments.map((dept, idx) => fbPatch(`/clubs/${clubId}/departments/${dept.id}`, { order: idx })));
-    }
-
-    /* --- Sidebar & Navigation --- */
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
-    function toggleSidebar(open) { sidebar.classList.toggle("open", open); sidebarOverlay.style.display = open ? "block" : "none"; }
+    function toggleSidebar(open) {
+        sidebar.classList.toggle("open", open);
+        sidebarOverlay.style.display = open ? "block" : "none";
+    }
     document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
-    document.getElementById("sidebarVereinBtn")?.addEventListener("click", () => { switchMgmtTab(activeMgmtTab); toggleSidebar(false); });
-    document.getElementById("logoutBtn")?.addEventListener("click", () => { toggleSidebar(false); window.location.href = "index.html"; });
-
-    function switchMgmtTab(tabKey) {
-        const panelIds = {
-            verwaltung: "tabPanelVerwaltung", sparten: "tabPanelSparten", sportstaetten: "tabPanelSportstaetten",
-            trainingszeiten: "tabPanelTrainingszeiten", dokumente: "tabPanelDokumente"
-        };
-        const safeTab = panelIds[tabKey] ? tabKey : "verwaltung";
-        activeMgmtTab = safeTab;
-        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.mgmtTab === safeTab));
-        Object.entries(panelIds).forEach(([key, id]) => document.getElementById(id)?.classList.toggle("hidden", key !== safeTab));
-        const tabLabel = document.querySelector(`.mgmt-tab-btn[data-mgmt-tab="${safeTab}"]`)?.textContent || "Verwaltung";
-        document.title = `Verein – ${tabLabel}`;
-        document.getElementById("headerTitle").textContent = "Verein";
-        document.getElementById("headerSubtitle").textContent = tabLabel;
-        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
-        if (safeTab === "sparten") renderDepartmentsManager();
-        else if (safeTab === "sportstaetten") renderHalls();
-        else if (safeTab === "trainingszeiten") { syncScheduleDepartmentOptions(); syncScheduleTargetOptions(); renderHalls(); renderTrainingSchedules(); }
-        else if (safeTab === "dokumente") renderClubDocs();
-    }
-    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => btn.addEventListener("click", () => switchMgmtTab(btn.dataset.mgmtTab)));
-
-    /* --- 1. Verwaltung --- */
-    function applyTheme(themeKey, activeClubId = getActiveClubId()) {
-        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
-        appState.theme = safe;
-        applyClubTheme(safe, activeClubId, document);
-        document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.theme === safe));
-    }
-
-    document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-            const chosenTheme = btn.dataset.theme;
-            if (!chosenTheme) return;
-            const clubId = getActiveClubId();
-            applyTheme(chosenTheme, clubId);
-            saveState();
-
-            if (clubId) {
-                try {
-                    await fbPatch(`/clubs/${clubId}`, { theme: chosenTheme });
-                    setFeedback("themeFeedback", "Vereinsfarbe gespeichert.");
-                } catch (err) {
-                    setFeedback("themeFeedback", `Lokal geändert, Firebase-Fehler: ${err.message}`, true);
-                }
-            } else {
-                setFeedback("themeFeedback", "Vereinsfarbe lokal geändert.");
-            }
-        });
+    document.getElementById("sidebarVereinBtn")?.addEventListener("click", () => { switchTab(activeTab); toggleSidebar(false); });
+    document.getElementById("logoutBtn")?.addEventListener("click", () => {
+        toggleSidebar(false); localStorage.removeItem(USER_SESSION_KEY); sessionStorage.clear(); window.location.href = "index.html";
     });
 
-    function applyLogo(dataUrl) {
-        const hImg = document.getElementById("headerLogoImg");
-        const hFb = document.getElementById("headerLogoFallback");
-        const pImg = document.getElementById("previewLogoImg");
-        if (dataUrl) {
-            hImg.src = dataUrl; hImg.classList.add("visible"); hFb.style.display = "none";
-            pImg.src = dataUrl; pImg.classList.add("visible");
-        } else {
-            hImg.removeAttribute("src"); hImg.classList.remove("visible"); hFb.style.display = "flex";
-            pImg.removeAttribute("src"); pImg.classList.remove("visible");
-        }
+    const TAB_LABELS = {
+        verwaltung: "Verwaltung", sparten: "Sparten", sportstaetten: "Sportstätten",
+        trainingszeiten: "Trainingszeiten", dokumente: "Dokumente"
+    };
+
+    function syncHeaderTabLabel() {
+        const label = TAB_LABELS[activeTab] || "Verwaltung";
+        document.title = `Verein – ${label}`;
+        document.getElementById("headerTitle").textContent = getActiveClubName();
+        document.getElementById("headerSubtitle").textContent = label;
+        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
     }
 
-    document.getElementById("logoFileInput").addEventListener("change", (e) => {
+    function switchTab(tab) {
+        activeTab = TAB_LABELS[tab] ? tab : "verwaltung";
+        document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.mgmtTab === activeTab));
+        document.getElementById("tabPanelVerwaltung").classList.toggle("hidden", activeTab !== "verwaltung");
+        document.getElementById("tabPanelSparten").classList.toggle("hidden", activeTab !== "sparten");
+        document.getElementById("tabPanelSportstaetten").classList.toggle("hidden", activeTab !== "sportstaetten");
+        document.getElementById("tabPanelTrainingszeiten").classList.toggle("hidden", activeTab !== "trainingszeiten");
+        document.getElementById("tabPanelDokumente").classList.toggle("hidden", activeTab !== "dokumente");
+        syncHeaderTabLabel();
+
+        if (activeTab === "verwaltung") renderLogoAndTheme();
+        else if (activeTab === "sparten") renderDepartmentsManageList();
+        else if (activeTab === "sportstaetten") renderHalls();
+        else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderTrainingSchedules(); }
+        else if (activeTab === "dokumente") renderClubDocuments();
+    }
+
+    document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab)));
+
+    function syncThemePickerUI() {
+        const currentTheme = VALID_THEMES.has(appState.theme) ? appState.theme : "blue";
+        document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.theme === currentTheme);
+        });
+    }
+
+    function renderLogoAndTheme() {
+        const clubName = getActiveClubName();
+        const logoUrl = appState.logoDataUrl || "";
+        const headerImg = document.getElementById("headerLogoImg");
+        const headerFallback = document.getElementById("headerLogoFallback");
+        const previewImg = document.getElementById("previewLogoImg");
+        if (headerImg && headerFallback) {
+            if (logoUrl) { headerImg.src = logoUrl; headerImg.style.display = "block"; headerFallback.style.display = "none"; }
+            else { headerImg.removeAttribute("src"); headerImg.style.display = "none"; headerFallback.textContent = (clubName[0] || "V").toUpperCase(); headerFallback.style.display = "flex"; }
+        }
+        if (previewImg) {
+            if (logoUrl) { previewImg.src = logoUrl; previewImg.style.display = "block"; }
+            else { previewImg.removeAttribute("src"); previewImg.style.display = "none"; }
+        }
+        const currentTheme = VALID_THEMES.has(appState.theme) ? appState.theme : "blue";
+        applyClubTheme(currentTheme, getActiveClubId());
+        syncThemePickerUI();
+    }
+
+    document.getElementById("logoFileInput").addEventListener("change", async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (!file.type.startsWith("image/")) { setFeedback("logoFeedback", "Bitte eine Bilddatei auswählen.", true); return; }
+        if (file.size > 1.5 * 1024 * 1024) { setFeedback("logoFeedback", "Logo ist zu groß (max. 1,5 MB).", true); return; }
         const reader = new FileReader();
-        reader.onload = () => {
-            const img = new Image();
-            img.onload = async () => {
-                const canvas = document.createElement("canvas");
-                canvas.width = 160; canvas.height = 160;
-                const ctx = canvas.getContext("2d");
-                const scale = Math.max(160 / img.width, 160 / img.height);
-                const w = img.width * scale, h = img.height * scale;
-                ctx.drawImage(img, (160 - w) / 2, (160 - h) / 2, w, h);
-                const dataUrl = canvas.toDataURL("image/png", 0.9);
-                appState.logo = dataUrl; applyLogo(dataUrl); saveState();
-                const clubId = getActiveClubId();
-                saveClubLogoCache(clubId, dataUrl); notifyParentLogoChanged(dataUrl);
-                if (clubId) {
-                    try { await fbPatch(`/clubs/${clubId}`, { logo: dataUrl, logoUrl: dataUrl }); setFeedback("logoFeedback", "Vereinslogo gespeichert."); }
-                    catch (err) { setFeedback("logoFeedback", `Lokal gespeichert, Firebase-Fehler: ${err.message}`, true); }
-                } else { setFeedback("logoFeedback", "Vereinslogo lokal gespeichert (kein Vereins-Login aktiv)."); }
-            };
-            img.src = reader.result;
+        reader.onload = async () => {
+            appState.logoDataUrl = String(reader.result || "");
+            saveState(); renderLogoAndTheme();
+            const clubId = getActiveClubId();
+            if (clubId) {
+                try {
+                    await dbPatch(`/clubs/${clubId}`, { logoDataUrl: appState.logoDataUrl });
+                    await dbPatch(`/clubs/${clubId}/settings`, { logoDataUrl: appState.logoDataUrl });
+                } catch {}
+            }
+            setFeedback("logoFeedback", "Vereinslogo gespeichert.");
         };
         reader.readAsDataURL(file);
-        e.target.value = "";
     });
 
     document.getElementById("removeLogoBtn").addEventListener("click", async () => {
-        appState.logo = ""; applyLogo(""); saveState();
+        appState.logoDataUrl = "";
+        saveState(); renderLogoAndTheme();
         const clubId = getActiveClubId();
-        saveClubLogoCache(clubId, ""); notifyParentLogoChanged("");
         if (clubId) {
-            try { await fbPatch(`/clubs/${clubId}`, { logo: "", logoUrl: "" }); setFeedback("logoFeedback", "Vereinslogo entfernt."); }
-            catch (err) { setFeedback("logoFeedback", `Lokal entfernt, Firebase-Fehler: ${err.message}`, true); }
-        } else { setFeedback("logoFeedback", "Vereinslogo entfernt."); }
+            try {
+                await dbPatch(`/clubs/${clubId}`, { logoDataUrl: null });
+                await dbPatch(`/clubs/${clubId}/settings`, { logoDataUrl: null });
+            } catch {}
+        }
+        setFeedback("logoFeedback", "Vereinslogo entfernt.");
     });
 
-    /* --- 2. Sparten --- */
-    const newDeptIconBtn = document.getElementById("newDeptIconBtn");
-    const newDeptIconPopover = document.getElementById("newDeptIconPopover");
-    const editDeptIconPopover = document.getElementById("editDeptIconPopover");
+    document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            const theme = btn.dataset.theme;
+            if (!VALID_THEMES.has(theme)) return;
+            appState.theme = theme;
+            saveState();
+            applyClubTheme(theme, getActiveClubId());
+            syncThemePickerUI();
+            const clubId = getActiveClubId();
+            if (clubId) {
+                try {
+                    await dbPatch(`/clubs/${clubId}`, { theme });
+                    await dbPatch(`/clubs/${clubId}/settings`, { theme });
+                } catch {}
+            }
+            setFeedback("themeFeedback", `Vereinsfarbe auf „${btn.textContent.trim()}“ gesetzt.`);
+        });
+    });
 
     function buildIconPopover(popoverEl, currentIcon, onSelect) {
         popoverEl.innerHTML = "";
         SPORT_ICONS.forEach(({ icon, label }) => {
             const btn = document.createElement("button");
-            btn.type = "button"; btn.className = "icon-choice-btn" + (icon === currentIcon ? " selected" : "");
-            btn.textContent = icon; btn.title = label; btn.onclick = () => onSelect(icon);
+            btn.type = "button";
+            btn.className = "icon-choice-btn" + (icon === currentIcon ? " selected" : "");
+            btn.textContent = icon; btn.title = label;
+            btn.addEventListener("click", () => { onSelect(icon); popoverEl.classList.add("hidden"); });
             popoverEl.appendChild(btn);
         });
     }
 
+    const newDeptIconBtn = document.getElementById("newDeptIconBtn");
+    const newDeptIconPopover = document.getElementById("newDeptIconPopover");
+    const editDeptIconPopover = document.getElementById("editDeptIconPopover");
+
     newDeptIconBtn.addEventListener("click", () => {
-        editingIconDeptId = null; editDeptIconPopover.classList.add("hidden");
+        editDeptIconPopover.classList.add("hidden");
         const willOpen = newDeptIconPopover.classList.contains("hidden");
-        newDeptIconPopover.classList.toggle("hidden", !willOpen);
-        newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
         if (willOpen) {
-            buildIconPopover(newDeptIconPopover, selectedNewIcon, (icon) => {
-                selectedNewIcon = icon; newDeptIconBtn.textContent = icon;
-                newDeptIconPopover.classList.add("hidden"); newDeptIconBtn.setAttribute("aria-expanded", "false");
-            });
-        }
+            buildIconPopover(newDeptIconPopover, newDeptIcon, icon => { newDeptIcon = icon; newDeptIconBtn.textContent = icon; });
+            newDeptIconPopover.classList.remove("hidden");
+        } else newDeptIconPopover.classList.add("hidden");
+        newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
     });
 
-    async function applyDepartmentOrderChange(updaterFn, successMsg) {
-        if (isSortingDepartments) return;
-        isSortingDepartments = true; renderDepartmentsManager();
+    async function persistDepartmentsOrderAndFirebase(changedDept = null, deletedDeptId = null) {
+        appState.departments = sanitizeDepartmentList(appState.departments).map((d, i) => ({ ...d, order: d.isDefault ? -1 : i }));
+        saveState();
+        const clubId = getActiveClubId();
+        if (!clubId) return;
         try {
-            const ordered = sortDepartmentsWithDefaultFirst(appState.departments);
-            const nextList = updaterFn(ordered.slice());
-            if (!nextList) return;
-            appState.departments = nextList.map((d, idx) => ({ ...d, order: isDefaultDepartment(d) ? 0 : idx }));
-            lastLocalOrderSaveAt = Date.now(); saveState();
-            try { await persistDepartmentOrderToFirebase(); notifyParentDepartmentsChanged(); setFeedback("deptFeedback", successMsg); }
-            catch (err) { setFeedback("deptFeedback", `Sortierung in Firebase fehlgeschlagen: ${err.message}`, true); }
-        } finally { isSortingDepartments = false; renderDepartmentsManager(); syncScheduleDepartmentOptions(); }
+            if (deletedDeptId) await dbDelete(`/clubs/${clubId}/departments/${deletedDeptId}`);
+            if (changedDept) await dbPatch(`/clubs/${clubId}/departments/${changedDept.id}`, changedDept);
+            const mapPayload = {};
+            appState.departments.forEach(d => { mapPayload[d.id] = d; });
+            await dbPut(`/clubs/${clubId}/departments`, mapPayload);
+        } catch (err) { console.warn("Firebase Sparten-Sync fehlgeschlagen:", err); }
     }
 
-    async function moveDepartmentById(deptId, delta) {
-        const list = sortDepartmentsWithDefaultFirst(appState.departments);
-        const fromIdx = list.findIndex(d => d.id === deptId);
-        if (fromIdx === -1) return;
-        const toIdx = fromIdx + delta;
-        if (toIdx < 1 || toIdx >= list.length || isDefaultDepartment(list[fromIdx]) || isDefaultDepartment(list[toIdx])) return;
-        await applyDepartmentOrderChange((copy) => { const [moved] = copy.splice(fromIdx, 1); copy.splice(toIdx, 0, moved); return copy; }, "Spartenreihenfolge gespeichert.");
-    }
-
-    async function moveDepartmentBetweenIds(sourceId, targetId) {
-        const list = sortDepartmentsWithDefaultFirst(appState.departments);
-        const fromIdx = list.findIndex(d => d.id === sourceId);
-        const toIdx = list.findIndex(d => d.id === targetId);
-        if (fromIdx < 1 || toIdx < 1 || fromIdx === toIdx) return;
-        await applyDepartmentOrderChange((copy) => { const [moved] = copy.splice(fromIdx, 1); copy.splice(toIdx, 0, moved); return copy; }, "Spartenreihenfolge gespeichert.");
-    }
-
-    function renderDepartmentsManager() {
+    function renderDepartmentsManageList() {
         const listEl = document.getElementById("departmentsManageList");
         listEl.innerHTML = "";
-        appState.departments = sortDepartmentsWithDefaultFirst(appState.departments);
-        appState.departments.forEach((dept, idx) => {
-            const li = document.createElement("li"); li.className = "team-item";
-            const isDefault = isDefaultDepartment(dept); li.draggable = !isDefault;
-            const nameSpan = document.createElement("span"); nameSpan.className = "team-name";
-            nameSpan.textContent = `${idx + 1}. ${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`;
-            const actions = document.createElement("div"); actions.className = "team-actions";
+        const depts = sanitizeDepartmentList(appState.departments);
+        appState.departments = depts;
 
-            const iconBtn = document.createElement("button"); iconBtn.type = "button"; iconBtn.className = "btn team-move-btn";
-            iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON; iconBtn.title = "Sport-Icon ändern";
-            iconBtn.onclick = () => {
+        depts.forEach((dept, idx) => {
+            const li = document.createElement("li");
+            li.className = "team-item";
+            li.dataset.deptId = dept.id;
+            const isDefault = dept.id === DEFAULT_DEPARTMENT_ID;
+            if (!isDefault) {
+                li.draggable = true;
+                li.addEventListener("dragstart", () => { draggedDeptId = dept.id; li.classList.add("dragging"); });
+                li.addEventListener("dragend", () => { draggedDeptId = null; li.classList.remove("dragging"); });
+                li.addEventListener("dragover", e => e.preventDefault());
+                li.addEventListener("drop", async e => {
+                    e.preventDefault();
+                    if (!draggedDeptId || draggedDeptId === dept.id) return;
+                    const movable = appState.departments.filter(d => d.id !== DEFAULT_DEPARTMENT_ID);
+                    const fromIdx = movable.findIndex(d => d.id === draggedDeptId);
+                    const toIdx = movable.findIndex(d => d.id === dept.id);
+                    if (fromIdx < 0 || toIdx < 0) return;
+                    const [moved] = movable.splice(fromIdx, 1);
+                    movable.splice(toIdx, 0, moved);
+                    appState.departments = sanitizeDepartmentList([
+                        appState.departments.find(d => d.id === DEFAULT_DEPARTMENT_ID), ...movable
+                    ]);
+                    await persistDepartmentsOrderAndFirebase();
+                    renderDepartmentsManageList();
+                    setFeedback("deptFeedback", "Spartenreihenfolge gespeichert.");
+                });
+            }
+
+            const left = document.createElement("div");
+            left.style.display = "flex"; left.style.alignItems = "center"; left.style.gap = "0.5rem";
+            const iconBtn = document.createElement("button");
+            iconBtn.type = "button"; iconBtn.className = "icon-picker-btn";
+            iconBtn.style.width = "32px"; iconBtn.style.height = "32px"; iconBtn.style.fontSize = "1rem";
+            iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON;
+            iconBtn.title = "Sport-Icon ändern";
+            iconBtn.addEventListener("click", () => {
                 newDeptIconPopover.classList.add("hidden");
-                if (editingIconDeptId === dept.id && !editDeptIconPopover.classList.contains("hidden")) {
-                    editingIconDeptId = null; editDeptIconPopover.classList.add("hidden"); return;
-                }
-                editingIconDeptId = dept.id; editDeptIconPopover.classList.remove("hidden");
-                buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, async (chosen) => {
-                    dept.icon = chosen; saveState(); editingIconDeptId = null; editDeptIconPopover.classList.add("hidden");
-                    renderDepartmentsManager(); syncScheduleDepartmentOptions();
-                    const clubId = getActiveClubId();
-                    if (clubId) {
-                        try { await fbPatch(`/clubs/${clubId}/departments/${dept.id}`, { icon: chosen }); notifyParentDepartmentsChanged(); }
-                        catch (err) { setFeedback("deptFeedback", `Icon in Firebase nicht gespeichert: ${err.message}`, true); return; }
-                    }
+                editingDeptId = dept.id;
+                buildIconPopover(editDeptIconPopover, dept.icon, async chosenIcon => {
+                    dept.icon = chosenIcon;
+                    await persistDepartmentsOrderAndFirebase(dept);
+                    renderDepartmentsManageList();
                     setFeedback("deptFeedback", `Icon für „${dept.name}“ aktualisiert.`);
                 });
-            };
+                editDeptIconPopover.classList.remove("hidden");
+            });
 
-            const renameBtn = document.createElement("button"); renameBtn.type = "button"; renameBtn.className = "btn team-move-btn";
-            renameBtn.textContent = "✎"; renameBtn.title = "Sparte umbenennen";
-            renameBtn.onclick = async () => {
-                const nextName = prompt("Neuer Name für die Sparte:", dept.name);
-                if (nextName === null) return;
-                const trimmed = nextName.trim();
-                if (!trimmed || trimmed === dept.name) return;
-                dept.name = trimmed; saveState(); renderDepartmentsManager(); syncScheduleDepartmentOptions();
-                const clubId = getActiveClubId();
-                if (clubId) {
-                    try { await fbPatch(`/clubs/${clubId}/departments/${dept.id}`, { name: trimmed }); notifyParentDepartmentsChanged(); }
-                    catch (err) { setFeedback("deptFeedback", `Umbenennung in Firebase fehlgeschlagen: ${err.message}`, true); return; }
-                }
-                setFeedback("deptFeedback", `Sparte umbenannt in „${trimmed}“.`);
-            };
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "team-name"; nameSpan.textContent = dept.name;
+            left.append(iconBtn, nameSpan);
 
-            const upBtn = document.createElement("button"); upBtn.type = "button"; upBtn.className = "btn team-move-btn";
-            upBtn.textContent = "▲"; upBtn.disabled = isDefault || idx <= 1;
-            upBtn.onclick = (e) => { e.stopPropagation(); if (!isSortingDepartments) moveDepartmentById(dept.id, -1); };
-
-            const downBtn = document.createElement("button"); downBtn.type = "button"; downBtn.className = "btn team-move-btn";
-            downBtn.textContent = "▼"; downBtn.disabled = isDefault || idx >= appState.departments.length - 1;
-            downBtn.onclick = (e) => { e.stopPropagation(); if (!isSortingDepartments) moveDepartmentById(dept.id, 1); };
-
-            actions.append(iconBtn, renameBtn, upBtn, downBtn);
+            const actions = document.createElement("div");
+            actions.className = "team-actions";
             if (!isDefault) {
-                const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn";
-                delBtn.textContent = "✕"; delBtn.style.padding = "0.2rem 0.45rem";
-                delBtn.onclick = async () => {
+                const upBtn = document.createElement("button");
+                upBtn.type = "button"; upBtn.className = "btn team-move-btn"; upBtn.textContent = "↑";
+                upBtn.disabled = idx <= 1;
+                upBtn.addEventListener("click", async () => {
+                    const movable = appState.departments.filter(d => d.id !== DEFAULT_DEPARTMENT_ID);
+                    const mIdx = movable.findIndex(d => d.id === dept.id);
+                    if (mIdx <= 0) return;
+                    [movable[mIdx - 1], movable[mIdx]] = [movable[mIdx], movable[mIdx - 1]];
+                    appState.departments = sanitizeDepartmentList([appState.departments.find(d => d.id === DEFAULT_DEPARTMENT_ID), ...movable]);
+                    await persistDepartmentsOrderAndFirebase(); renderDepartmentsManageList();
+                });
+
+                const downBtn = document.createElement("button");
+                downBtn.type = "button"; downBtn.className = "btn team-move-btn"; downBtn.textContent = "↓";
+                downBtn.disabled = idx >= depts.length - 1;
+                downBtn.addEventListener("click", async () => {
+                    const movable = appState.departments.filter(d => d.id !== DEFAULT_DEPARTMENT_ID);
+                    const mIdx = movable.findIndex(d => d.id === dept.id);
+                    if (mIdx < 0 || mIdx >= movable.length - 1) return;
+                    [movable[mIdx], movable[mIdx + 1]] = [movable[mIdx + 1], movable[mIdx]];
+                    appState.departments = sanitizeDepartmentList([appState.departments.find(d => d.id === DEFAULT_DEPARTMENT_ID), ...movable]);
+                    await persistDepartmentsOrderAndFirebase(); renderDepartmentsManageList();
+                });
+
+                const renameBtn = document.createElement("button");
+                renameBtn.type = "button"; renameBtn.className = "btn"; renameBtn.style.padding = "0.25rem 0.55rem"; renameBtn.textContent = "Umbenennen";
+                renameBtn.addEventListener("click", async () => {
+                    const nextName = prompt("Neuer Spartenname:", dept.name);
+                    if (!nextName || !nextName.trim()) return;
+                    dept.name = nextName.trim();
+                    await persistDepartmentsOrderAndFirebase(dept); renderDepartmentsManageList();
+                    setFeedback("deptFeedback", `Sparte in „${dept.name}“ umbenannt.`);
+                });
+
+                const delBtn = document.createElement("button");
+                delBtn.type = "button"; delBtn.className = "btn team-move-btn"; delBtn.textContent = "✕";
+                delBtn.addEventListener("click", async () => {
                     if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
                     appState.departments = appState.departments.filter(d => d.id !== dept.id);
-                    saveState(); renderDepartmentsManager(); syncScheduleDepartmentOptions();
-                    const clubId = getActiveClubId();
-                    if (clubId) {
-                        try { await fbDelete(`/clubs/${clubId}/departments/${dept.id}`); await persistDepartmentOrderToFirebase(); notifyParentDepartmentsChanged(); }
-                        catch (err) { setFeedback("deptFeedback", `Löschen in Firebase fehlgeschlagen: ${err.message}`, true); return; }
-                    }
+                    await persistDepartmentsOrderAndFirebase(null, dept.id); renderDepartmentsManageList();
                     setFeedback("deptFeedback", `Sparte „${dept.name}“ gelöscht.`);
-                };
-                actions.appendChild(delBtn);
-
-                li.addEventListener("dragstart", (e) => { draggedDeptId = dept.id; li.classList.add("dragging"); e.dataTransfer?.setData("text/plain", dept.id); });
-                li.addEventListener("dragend", () => { draggedDeptId = null; li.classList.remove("dragging"); });
-                li.addEventListener("dragover", (e) => { if (!isDefault) e.preventDefault(); });
-                li.addEventListener("drop", (e) => { e.preventDefault(); const sourceId = draggedDeptId || e.dataTransfer?.getData("text/plain"); if (sourceId && sourceId !== dept.id) moveDepartmentBetweenIds(sourceId, dept.id); });
+                });
+                actions.append(upBtn, downBtn, renameBtn, delBtn);
+            } else {
+                const badge = document.createElement("span");
+                badge.className = "role-pill"; badge.textContent = "Standard";
+                actions.appendChild(badge);
             }
-            li.append(nameSpan, actions); listEl.appendChild(li);
+            li.append(left, actions);
+            listEl.appendChild(li);
         });
     }
 
-    document.getElementById("createDeptForm").addEventListener("submit", async (e) => {
+    document.getElementById("createDeptForm").addEventListener("submit", async e => {
         e.preventDefault();
-        const input = document.getElementById("newDeptNameInput"); const name = input.value.trim();
+        const input = document.getElementById("newDeptNameInput");
+        const name = input.value.trim();
         if (!name) return;
-        const slug = name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "sparte";
-        const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
-        const deptRecord = { id, name, icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON, order: appState.departments.length, isDefault: false, createdAt: new Date().toISOString() };
-        const clubId = getActiveClubId();
-        if (clubId) {
-            try { await fbPut(`/clubs/${clubId}/departments/${id}`, deptRecord); }
-            catch (err) { setFeedback("deptFeedback", `Firebase-Fehler beim Anlegen: ${err.message}`, true); return; }
-        }
-        appState.departments = sortDepartmentsWithDefaultFirst([...appState.departments, deptRecord]);
-        saveState(); input.value = ""; selectedNewIcon = DEFAULT_DEPARTMENT_ICON; newDeptIconBtn.textContent = DEFAULT_DEPARTMENT_ICON;
-        newDeptIconPopover.classList.add("hidden"); renderDepartmentsManager(); syncScheduleDepartmentOptions(); notifyParentDepartmentsChanged();
-        setFeedback("deptFeedback", clubId ? `Sparte „${name}“ angelegt.` : `Sparte „${name}“ lokal angelegt.`);
+        let id = slugifyDeptId(name);
+        if (id === DEFAULT_DEPARTMENT_ID) id = `sparte_${Date.now()}`;
+        const existing = appState.departments.find(d => d.id === id || d.name.toLowerCase() === name.toLowerCase());
+        if (existing) { setFeedback("deptFeedback", `Die Sparte „${existing.name}“ existiert bereits.`, true); return; }
+        const newDept = { id, name, icon: newDeptIcon || DEFAULT_DEPARTMENT_ICON, order: appState.departments.length, isDefault: false };
+        appState.departments.push(newDept);
+        await persistDepartmentsOrderAndFirebase(newDept);
+        input.value = ""; newDeptIcon = DEFAULT_DEPARTMENT_ICON; newDeptIconBtn.textContent = newDeptIcon;
+        newDeptIconPopover.classList.add("hidden");
+        renderDepartmentsManageList();
+        setFeedback("deptFeedback", `Sparte „${name}“ angelegt.`);
     });
 
-    /* --- 3. Sportstätten --- */
-    const scheduleDepartmentSelect = document.getElementById("scheduleDepartment");
-    const scheduleTargetMode = document.getElementById("scheduleTargetMode");
-    const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
-    const scheduleTargetCustom = document.getElementById("scheduleTargetCustom");
-
     function renderHalls() {
-        const list = document.getElementById("hallList"); const schedSelect = document.getElementById("scheduleHall");
-        const prevSched = schedSelect.value; list.innerHTML = ""; schedSelect.innerHTML = "";
-        const effectiveHalls = appState.halls.length ? appState.halls : ["Haupthalle"];
+        const list = document.getElementById("hallList");
+        list.innerHTML = "";
+        if (!appState.halls.length) {
+            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Sporthallen angelegt.</li>';
+            return;
+        }
         appState.halls.forEach((hall, idx) => {
             const li = document.createElement("li"); li.className = "team-item";
             const span = document.createElement("span"); span.className = "team-name"; span.textContent = hall;
-            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn team-move-btn"; delBtn.textContent = "✕";
-            delBtn.onclick = () => { appState.halls = appState.halls.filter((_, i) => i !== idx); saveState(); renderHalls(); setFeedback("hallFeedback", "Halle gelöscht."); };
-            li.append(span, delBtn); list.appendChild(li);
+            const del = document.createElement("button"); del.type = "button"; del.className = "btn team-move-btn"; del.textContent = "✕";
+            del.onclick = async () => {
+                appState.halls.splice(idx, 1); saveState(); renderHalls(); renderScheduleSelects();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbPut(`/clubs/${clubId}/halls`, appState.halls); } catch {} }
+            };
+            li.append(span, del); list.appendChild(li);
         });
-        effectiveHalls.forEach((hall) => { const opt = document.createElement("option"); opt.value = hall; opt.textContent = hall; schedSelect.appendChild(opt); });
-        schedSelect.value = effectiveHalls.includes(prevSched) ? prevSched : effectiveHalls[0];
     }
-    document.getElementById("addHallBtn").addEventListener("click", () => {
-        const input = document.getElementById("newHallInput"); const name = input.value.trim();
-        if (!name || appState.halls.includes(name)) return;
-        appState.halls.push(name); saveState(); input.value = ""; renderHalls(); setFeedback("hallFeedback", "Halle gespeichert.");
+
+    document.getElementById("addHallBtn").addEventListener("click", async () => {
+        const input = document.getElementById("newHallInput");
+        const hall = input.value.trim();
+        if (!hall) return;
+        if (!appState.halls.includes(hall)) appState.halls.push(hall);
+        input.value = ""; saveState(); renderHalls(); renderScheduleSelects();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPut(`/clubs/${clubId}/halls`, appState.halls); } catch {} }
+        setFeedback("hallFeedback", `Sporthalle „${hall}“ gespeichert.`);
     });
 
-    /* --- 4. Trainingszeiten --- */
-    function syncScheduleDepartmentOptions() {
-        const prev = scheduleDepartmentSelect.value; scheduleDepartmentSelect.innerHTML = "";
-        appState.departments.forEach((dept) => { const opt = document.createElement("option"); opt.value = dept.id; opt.textContent = `${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`; scheduleDepartmentSelect.appendChild(opt); });
-        if (prev && appState.departments.some(d => d.id === prev)) scheduleDepartmentSelect.value = prev;
-    }
-    scheduleTargetMode.addEventListener("change", () => { const isCustom = scheduleTargetMode.value === "__CUSTOM__"; scheduleCustomWrap.classList.toggle("hidden", !isCustom); if (isCustom) scheduleTargetCustom.focus(); });
-    function syncScheduleTargetOptions() {
-        const prev = scheduleTargetMode.value; scheduleTargetMode.innerHTML = '<option value="__ALL__">Alle</option>';
-        (appState.teams || []).forEach((team) => { const opt = document.createElement("option"); opt.value = team; opt.textContent = team; scheduleTargetMode.appendChild(opt); });
-        const optCustom = document.createElement("option"); optCustom.value = "__CUSTOM__"; optCustom.textContent = "Freitext…"; scheduleTargetMode.appendChild(optCustom);
-        scheduleTargetMode.value = ["__ALL__", "__CUSTOM__", ...(appState.teams || [])].includes(prev) ? prev : "__ALL__";
+    const scheduleTargetMode = document.getElementById("scheduleTargetMode");
+    const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
+    scheduleTargetMode.addEventListener("change", () => {
         scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__");
+    });
+
+    function renderScheduleSelects() {
+        const deptSel = document.getElementById("scheduleDepartment");
+        const hallSel = document.getElementById("scheduleHall");
+        const depts = sanitizeDepartmentList(appState.departments);
+        deptSel.innerHTML = "";
+        depts.forEach(d => { const o = document.createElement("option"); o.value = d.id; o.textContent = `${d.icon} ${d.name}`; deptSel.appendChild(o); });
+        hallSel.innerHTML = "";
+        if (!appState.halls.length) { const o = document.createElement("option"); o.value = ""; o.textContent = "Keine Halle angelegt"; hallSel.appendChild(o); }
+        else appState.halls.forEach(h => { const o = document.createElement("option"); o.value = h; o.textContent = h; hallSel.appendChild(o); });
     }
-    function getDepartmentLabel(deptId, fallbackName) {
-        const found = appState.departments.find(d => d.id === deptId);
-        return found ? `${found.icon || DEFAULT_DEPARTMENT_ICON} ${found.name}` : `${DEFAULT_DEPARTMENT_ICON} ${fallbackName || DEFAULT_DEPARTMENT_NAME}`;
-    }
+
     function renderTrainingSchedules() {
-        const list = document.getElementById("trainingScheduleList"); list.innerHTML = "";
-        appState.trainingSchedules.forEach((sch) => {
+        const list = document.getElementById("trainingScheduleList");
+        list.innerHTML = "";
+        if (!appState.trainingSchedules.length) {
+            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Regeltrainingszeiten hinterlegt.</li>';
+            return;
+        }
+        const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
+        appState.trainingSchedules.forEach(sch => {
+            const dept = deptMap.get(sch.departmentId) || { name: sch.departmentId || DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON };
             const li = document.createElement("li"); li.className = "schedule-item";
-            const info = document.createElement("span");
-            info.textContent = `[${getDepartmentLabel(sch.departmentId, sch.departmentName)}] ${weekdayNames[Number(sch.weekday)] || sch.weekday} · ${sch.startTime}–${sch.endTime} Uhr · ${sch.hall} · ${sch.targetGroup || "Alle"}`;
-            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn team-move-btn"; delBtn.textContent = "✕";
-            delBtn.onclick = () => { appState.trainingSchedules = appState.trainingSchedules.filter(item => item.id !== sch.id); saveState(); renderTrainingSchedules(); setFeedback("scheduleFeedback", "Trainingstag gelöscht."); };
-            li.append(info, delBtn); list.appendChild(li);
+            const info = document.createElement("div");
+            info.innerHTML = `<strong>${weekdayNames[Number(sch.weekday)] ?? sch.weekday}</strong> · ${sch.startTime}–${sch.endTime} Uhr · ${escapeHtml(sch.hall)} <span class="doc-scope-pill">${escapeHtml(dept.icon)} ${escapeHtml(dept.name)}</span> <span style="color:var(--text-muted);">Für: ${escapeHtml(sch.targetGroup || "Alle")}</span>`;
+            const del = document.createElement("button"); del.type = "button"; del.className = "btn team-move-btn"; del.textContent = "✕";
+            del.onclick = async () => {
+                appState.trainingSchedules = appState.trainingSchedules.filter(item => item.id !== sch.id);
+                saveState(); renderTrainingSchedules();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/trainingSchedules/${sch.id}`); } catch {} }
+            };
+            li.append(info, del); list.appendChild(li);
         });
     }
-    document.getElementById("trainingScheduleForm").addEventListener("submit", (e) => {
+
+    document.getElementById("trainingScheduleForm").addEventListener("submit", async e => {
         e.preventDefault();
-        const departmentId = scheduleDepartmentSelect.value || DEFAULT_DEPARTMENT_ID;
-        const departmentName = appState.departments.find(d => d.id === departmentId)?.name || DEFAULT_DEPARTMENT_NAME;
+        const departmentId = document.getElementById("scheduleDepartment").value || DEFAULT_DEPARTMENT_ID;
         const weekday = Number(document.getElementById("scheduleWeekday").value);
         const startTime = document.getElementById("scheduleStart").value;
         const endTime = document.getElementById("scheduleEnd").value;
-        const hall = document.getElementById("scheduleHall").value || (appState.halls[0] || "Haupthalle");
-        let targetGroup = "Alle";
-        if (scheduleTargetMode.value === "__CUSTOM__") { targetGroup = scheduleTargetCustom.value.trim(); if (!targetGroup) return; }
-        else if (scheduleTargetMode.value !== "__ALL__") targetGroup = scheduleTargetMode.value;
-        appState.trainingSchedules.push({ id: `${departmentId}_${weekday}_${Date.now()}`, departmentId, departmentName, weekday, startTime, endTime, hall, targetGroup });
-        saveState(); scheduleTargetCustom.value = ""; renderTrainingSchedules(); setFeedback("scheduleFeedback", "Trainingstag gespeichert.");
-    });
-
-    /* --- 5. Dokumente & Vorschau --- */
-    const clubDocModalBackdrop = document.getElementById("clubDocModalBackdrop");
-    const clubDocForm = document.getElementById("clubDocForm");
-    const clubDocFileInput = document.getElementById("clubDocFileInput");
-    const clubDocFileInfo = document.getElementById("clubDocFileInfo");
-
-    function renderClubDocDeptsCheckboxes() {
-        const wrap = document.getElementById("clubDocDeptsContainer"); wrap.innerHTML = "";
-        const allLabel = document.createElement("label"); allLabel.style.fontWeight = "700";
-        const allCb = document.createElement("input"); allCb.type = "checkbox"; allCb.id = "clubDocTargetAll"; allCb.checked = true;
-        allLabel.append(allCb, document.createTextNode("Alle Sparten (Gesamtverein)")); wrap.appendChild(allLabel);
-        const deptCheckboxes = [];
-        appState.departments.forEach((dept) => {
-            const label = document.createElement("label"); const cb = document.createElement("input");
-            cb.type = "checkbox"; cb.className = "club-doc-dept-cb"; cb.value = dept.id; cb.disabled = true;
-            label.append(cb, document.createTextNode(`${dept.icon || DEFAULT_DEPARTMENT_ICON} ${dept.name}`));
-            wrap.appendChild(label); deptCheckboxes.push(cb);
-        });
-        allCb.addEventListener("change", () => deptCheckboxes.forEach(cb => { cb.disabled = allCb.checked; if (allCb.checked) cb.checked = false; }));
-    }
-
-    function openClubDocModal() {
-        clubDocForm.reset();
-        document.getElementById("clubDocExpires").value = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-        clubDocFileInfo.textContent = "Keine Datei ausgewählt."; setFeedback("clubDocFormFeedback", "");
-        renderClubDocDeptsCheckboxes(); clubDocModalBackdrop.classList.remove("hidden"); document.getElementById("clubDocTitle").focus();
-    }
-    function closeClubDocModal() { clubDocModalBackdrop.classList.add("hidden"); clubDocForm.reset(); }
-    document.getElementById("openClubDocModalBtn").addEventListener("click", openClubDocModal);
-    document.getElementById("closeClubDocModalBtn").addEventListener("click", closeClubDocModal);
-    document.getElementById("cancelClubDocModalBtn").addEventListener("click", closeClubDocModal);
-    clubDocModalBackdrop.addEventListener("click", (e) => { if (e.target === clubDocModalBackdrop) closeClubDocModal(); });
-
-    clubDocFileInput.addEventListener("change", (e) => {
-        const file = e.target.files?.[0];
-        if (!file) { clubDocFileInfo.textContent = "Keine Datei ausgewählt."; return; }
-        clubDocFileInfo.textContent = file.size > MAX_INLINE_DOC_BYTES
-            ? `Datei zu groß (${(file.size / 1024 / 1024).toFixed(2)} MB – max. 2 MB).`
-            : `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-    });
-
-    clubDocForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const title = document.getElementById("clubDocTitle").value.trim();
-        const expiresAt = document.getElementById("clubDocExpires").value;
-        const file = clubDocFileInput.files?.[0];
-        if (!title || !expiresAt || !file) return;
-        if (file.size > MAX_INLINE_DOC_BYTES) { setFeedback("clubDocFormFeedback", "Datei ist größer als 2 MB.", true); return; }
-        const targetAll = Boolean(document.getElementById("clubDocTargetAll")?.checked);
-        const departmentIds = targetAll ? [] : Array.from(document.querySelectorAll(".club-doc-dept-cb:checked")).map(cb => cb.value);
-        if (!targetAll && !departmentIds.length) { setFeedback("clubDocFormFeedback", "Bitte mindestens eine Sparte oder „Alle Sparten“ auswählen.", true); return; }
-        const reader = new FileReader();
-        reader.onerror = () => setFeedback("clubDocFormFeedback", "Datei konnte nicht gelesen werden.", true);
-        reader.onload = () => {
-            let dataUrl = String(reader.result || "");
-            const mimeType = normalizeMimeType(file.name, file.type);
-            if (mimeType === "application/pdf" && dataUrl.startsWith("data:;base64,")) dataUrl = dataUrl.replace("data:;base64,", "data:application/pdf;base64,");
-            appState.documents.push({
-                id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                title, fileName: file.name, mimeType, size: file.size, expiresAt, targetAll, departmentIds, uploadedAt: Date.now(), dataUrl
-            });
-            saveState(); closeClubDocModal(); renderClubDocs(); setFeedback("clubDocsFeedback", `Dokument „${title}“ veröffentlicht.`);
-        };
-        reader.readAsDataURL(file);
+        const hall = document.getElementById("scheduleHall").value;
+        if (!hall) { setFeedback("scheduleFeedback", "Bitte zuerst eine Sporthalle anlegen.", true); return; }
+        const targetGroup = scheduleTargetMode.value === "__CUSTOM__"
+            ? (document.getElementById("scheduleTargetCustom").value.trim() || "Alle") : "Alle";
+        const entry = { id: `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, departmentId, weekday, startTime, endTime, hall, targetGroup };
+        appState.trainingSchedules.push(entry);
+        saveState(); renderTrainingSchedules();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPatch(`/clubs/${clubId}/trainingSchedules/${entry.id}`, entry); } catch {} }
+        document.getElementById("scheduleTargetCustom").value = "";
+        setFeedback("scheduleFeedback", "Trainingszeit gespeichert.");
     });
 
     const docPreviewModal = document.getElementById("docPreviewModal");
@@ -1048,148 +1053,202 @@
     function closeDocPreview() {
         previewToken++; docPreviewModal.classList.remove("open"); docPreviewBody.innerHTML = "";
         docPreviewBody.classList.remove("pdf-mode"); previewDownloadBtn.classList.add("hidden");
-        previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download"); clearPreviewBlobUrl();
+        previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download");
+        clearPreviewBlobUrl();
     }
     document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
-    docPreviewModal.addEventListener("click", (e) => { if (e.target === docPreviewModal) closeDocPreview(); });
+    docPreviewModal.addEventListener("click", e => { if (e.target === docPreviewModal) closeDocPreview(); });
 
-    async function renderPdfPagesToContainer(pdfBytes, token, container) {
-        const pdfjsLib = await ensurePdfJsLoaded();
-        if (token !== previewToken) return;
-
-        const loadDoc = (disableWorker) => pdfjsLib.getDocument({
-            data: pdfBytes.slice(),
-            disableWorker: Boolean(disableWorker)
-        }).promise;
-
-        let pdfDoc;
-        try { pdfDoc = await loadDoc(false); }
-        catch { pdfDoc = await loadDoc(true); }
-
-        if (token !== previewToken) return;
-        container.innerHTML = "";
-
-        const maxPages = Math.min(pdfDoc.numPages, 20);
-        for (let p = 1; p <= maxPages; p++) {
-            const page = await pdfDoc.getPage(p);
-            if (token !== previewToken) return;
-            const baseViewport = page.getViewport({ scale: 1 });
-            const targetWidth = Math.min(Math.max((container.clientWidth || 540) - 24, 320), 900);
-            const scale = Math.min(Math.max(targetWidth / baseViewport.width, 0.9), 2.0);
-            const viewport = page.getViewport({ scale });
-            const canvas = document.createElement("canvas");
-            canvas.className = "preview-pdf-page";
-            canvas.width = Math.floor(viewport.width); canvas.height = Math.floor(viewport.height);
-            await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-            const wrap = document.createElement("div"); wrap.className = "preview-pdf-page-wrap";
-            wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`;
-            wrap.appendChild(canvas); container.appendChild(wrap);
-        }
-    }
-
-    function openPdfDataUrlPreviewModal(headingTitle, dataUrl, downloadFilename) {
+    async function openPdfBlobPreviewModal(title, blob, filename) {
         closeDocPreview();
         const token = ++previewToken;
         clearPreviewBlobUrl();
-
-        let pdfBytes;
-        try {
-            pdfBytes = dataUrlToUint8Array(dataUrl);
-            const blob = new Blob([pdfBytes], { type: "application/pdf" });
-            activePreviewBlobUrl = URL.createObjectURL(blob);
-            previewDownloadBtn.href = activePreviewBlobUrl;
-        } catch {
-            previewDownloadBtn.href = dataUrl;
-        }
-
-        docPreviewTitle.textContent = headingTitle;
+        activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title;
         docPreviewBody.classList.add("pdf-mode");
-        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird geladen…</div>';
-        previewDownloadBtn.download = downloadFilename;
-        previewDownloadBtn.classList.remove("hidden");
-        docPreviewModal.classList.add("open");
-
-        (async () => {
-            try {
-                if (!pdfBytes || !pdfBytes.length) throw new Error("Leere PDF-Daten.");
-                await renderPdfPagesToContainer(pdfBytes, token, docPreviewBody);
-            } catch (err) {
+        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename;
+        previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+        try {
+            const pdfjsLib = await ensurePdfJsLoaded();
+            const pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+            if (token !== previewToken) return;
+            docPreviewBody.innerHTML = "";
+            for (let p = 1; p <= pdfDoc.numPages; p++) {
+                const page = await pdfDoc.getPage(p);
                 if (token !== previewToken) return;
-                const fallbackSrc = activePreviewBlobUrl || dataUrl;
-                docPreviewBody.innerHTML = `
-                    <div style="padding:0.75rem; color:#b91c1c; font-weight:700; font-size:0.88rem;">
-                        Vorschau nicht verfügbar (${escapeHtml(err?.message || "PDF.js nicht geladen")}).
-                    </div>
-                    <iframe src="${escapeHtml(fallbackSrc)}" style="width:100%; min-height:55vh; border:1px solid var(--crest-border); border-radius:6px;" title="${escapeHtml(headingTitle)}"></iframe>
-                `;
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement("canvas");
+                canvas.className = "preview-pdf-page"; canvas.width = viewport.width; canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                const wrap = document.createElement("div"); wrap.className = "preview-pdf-page-wrap";
+                wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`;
+                wrap.appendChild(canvas); docPreviewBody.appendChild(wrap);
             }
-        })();
+        } catch { docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>'; }
     }
 
-    function openDocumentViewer(doc) {
-        if (!doc || !doc.dataUrl) return;
-        const downloadFilename = doc.fileName || doc.title || "Dokument";
-        const headingTitle = doc.title || doc.fileName || "Dokument";
-        const mime = normalizeMimeType(downloadFilename, doc.mimeType);
-        const isPdf = mime.includes("pdf") || downloadFilename.toLowerCase().endsWith(".pdf");
-        const isImage = mime.startsWith("image/");
-
-        if (isImage) {
-            closeDocPreview(); docPreviewTitle.textContent = headingTitle;
-            docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(headingTitle)}">`;
-            previewDownloadBtn.href = doc.dataUrl; previewDownloadBtn.download = downloadFilename;
+    function openClubDocPreview(doc) {
+        if (!doc?.dataUrl) return;
+        const mime = doc.mimeType || ""; const title = doc.title || doc.fileName || "Dokument";
+        if (mime.startsWith("image/")) {
+            closeDocPreview(); docPreviewTitle.textContent = title;
+            docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = doc.dataUrl; previewDownloadBtn.download = doc.fileName || "download";
             previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
-        } else if (isPdf) {
-            openPdfDataUrlPreviewModal(headingTitle, doc.dataUrl, downloadFilename);
+        } else if (mime === "application/pdf") {
+            fetch(doc.dataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, doc.fileName || "dokument.pdf"));
         } else {
-            const a = document.createElement("a"); a.href = doc.dataUrl; a.download = downloadFilename; a.click();
+            const a = document.createElement("a"); a.href = doc.dataUrl; a.download = doc.fileName || "download"; a.click();
         }
     }
 
-    function renderClubDocs() {
-        const container = document.getElementById("clubDocsListContainer"); container.innerHTML = "";
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const before = appState.documents.length;
-        appState.documents = appState.documents.filter(d => !d?.expiresAt || d.expiresAt >= todayIso);
-        if (appState.documents.length !== before) saveState();
-        const valid = appState.documents.slice().sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
-        if (!valid.length) {
-            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Noch keine zentralen Dokumente vorhanden.</p>';
+    const clubDocModalBackdrop = document.getElementById("clubDocModalBackdrop");
+    const clubDocForm = document.getElementById("clubDocForm");
+    const clubDocFileInput = document.getElementById("clubDocFileInput");
+    const clubDocFileInfo = document.getElementById("clubDocFileInfo");
+
+    function renderClubDocDeptsCheckboxes() {
+        const container = document.getElementById("clubDocDeptsContainer");
+        container.innerHTML = "";
+        const depts = sanitizeDepartmentList(appState.departments);
+        const allLbl = document.createElement("label");
+        const allCb = document.createElement("input");
+        allCb.type = "checkbox"; allCb.id = "clubDocAllDepts"; allCb.checked = true;
+        allLbl.append(allCb, document.createTextNode("Alle Sparten"));
+        container.appendChild(allLbl);
+
+        const deptCbs = [];
+        depts.forEach(d => {
+            const lbl = document.createElement("label");
+            const cb = document.createElement("input");
+            cb.type = "checkbox"; cb.value = d.id; cb.checked = true;
+            cb.addEventListener("change", () => { allCb.checked = deptCbs.every(x => x.checked); });
+            deptCbs.push(cb); lbl.append(cb, document.createTextNode(`${d.icon} ${d.name}`));
+            container.appendChild(lbl);
+        });
+        allCb.addEventListener("change", () => deptCbs.forEach(cb => { cb.checked = allCb.checked; }));
+    }
+
+    document.getElementById("openClubDocModalBtn").addEventListener("click", () => {
+        clubDocForm.reset();
+        document.getElementById("clubDocExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
+        clubDocFileInfo.textContent = "Keine Datei ausgewählt.";
+        renderClubDocDeptsCheckboxes(); setFeedback("clubDocFormFeedback", "");
+        clubDocModalBackdrop.classList.remove("hidden");
+    });
+    document.getElementById("closeClubDocModalBtn").addEventListener("click", () => clubDocModalBackdrop.classList.add("hidden"));
+    document.getElementById("cancelClubDocModalBtn").addEventListener("click", () => clubDocModalBackdrop.classList.add("hidden"));
+    clubDocFileInput.addEventListener("change", () => {
+        const f = clubDocFileInput.files?.[0];
+        clubDocFileInfo.textContent = f ? `${f.name} (${Math.round(f.size / 1024)} KB)` : "Keine Datei ausgewählt.";
+    });
+
+    clubDocForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const file = clubDocFileInput.files?.[0];
+        if (!file) { setFeedback("clubDocFormFeedback", "Bitte eine Datei auswählen.", true); return; }
+        if (file.size > MAX_INLINE_DOC_BYTES) { setFeedback("clubDocFormFeedback", "Datei ist größer als 2 MB.", true); return; }
+        const allDepts = Boolean(document.getElementById("clubDocAllDepts")?.checked);
+        const selectedDeptIds = Array.from(document.querySelectorAll("#clubDocDeptsContainer input[type='checkbox'][value]"))
+            .filter(cb => cb.checked).map(cb => cb.value);
+        if (!allDepts && !selectedDeptIds.length) { setFeedback("clubDocFormFeedback", "Bitte mindestens eine Sparte wählen.", true); return; }
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const docEntry = {
+                id: `cdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title: document.getElementById("clubDocTitle").value.trim(),
+                fileName: file.name, mimeType: file.type || "application/octet-stream", size: file.size,
+                expiresAt: document.getElementById("clubDocExpires").value,
+                allDepartments: allDepts, departmentIds: allDepts ? [] : selectedDeptIds,
+                uploadedAt: Date.now(), dataUrl: String(reader.result || "")
+            };
+            appState.clubDocuments.push(docEntry);
+            saveState();
+            const clubId = getActiveClubId();
+            if (clubId) { try { await dbPatch(`/clubs/${clubId}/documents/${docEntry.id}`, docEntry); } catch {} }
+            clubDocModalBackdrop.classList.add("hidden"); renderClubDocuments();
+            setFeedback("clubDocsFeedback", `Dokument „${docEntry.title}“ hochgeladen.`);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function cleanupExpiredClubDocs() {
+        const todayIso = formatDateISO(new Date());
+        const before = appState.clubDocuments.length;
+        appState.clubDocuments = appState.clubDocuments.filter(d => !(d?.expiresAt && d.expiresAt < todayIso));
+        if (appState.clubDocuments.length !== before) saveState();
+    }
+
+    function renderClubDocuments() {
+        cleanupExpiredClubDocs();
+        const container = document.getElementById("clubDocsListContainer");
+        container.innerHTML = "";
+        const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
+        const docs = appState.clubDocuments.slice().sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+        if (!docs.length) {
+            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine zentralen Vereinsdokumente vorhanden.</p>';
             return;
         }
-        valid.forEach((item) => {
+        docs.forEach(doc => {
             const row = document.createElement("div"); row.className = "download-item";
-            const scopesHtml = (item.targetAll || !Array.isArray(item.departmentIds) || !item.departmentIds.length)
+            const scopeHtml = doc.allDepartments
                 ? '<span class="doc-scope-pill">Alle Sparten</span>'
-                : item.departmentIds.map(id => `<span class="doc-scope-pill">${escapeHtml(getDepartmentLabel(id))}</span>`).join("");
-            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}</div><div class="download-meta">${escapeHtml(item.fileName || "")} · Gültig bis ${formatDateDe(item.expiresAt)}</div><div style="margin-top:0.3rem;">${scopesHtml}</div></div>`;
+                : (doc.departmentIds || []).map(id => {
+                    const d = deptMap.get(id);
+                    return `<span class="doc-scope-pill">${escapeHtml(d ? `${d.icon} ${d.name}` : id)}</span>`;
+                }).join("");
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(doc.title || doc.fileName)}</div><div class="download-meta">${scopeHtml} ${escapeHtml(doc.fileName || "")} · Gültig bis ${formatDateDE(doc.expiresAt)}</div></div>`;
             const actions = document.createElement("div"); actions.className = "download-actions";
-            const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn"; openBtn.textContent = "Öffnen";
-            openBtn.onclick = () => openDocumentViewer(item);
+            const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn btn-primary"; openBtn.textContent = "Öffnen";
+            openBtn.onclick = () => openClubDocPreview(doc);
             const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger"; delBtn.textContent = "Löschen";
-            delBtn.onclick = () => {
-                if (!confirm(`Dokument „${item.title || item.fileName}“ wirklich löschen?`)) return;
-                appState.documents = appState.documents.filter(d => d.id !== item.id);
-                saveState(); renderClubDocs(); setFeedback("clubDocsFeedback", "Dokument gelöscht.");
+            delBtn.onclick = async () => {
+                if (!confirm(`Dokument „${doc.title || doc.fileName}“ wirklich löschen?`)) return;
+                appState.clubDocuments = appState.clubDocuments.filter(d => d.id !== doc.id);
+                saveState(); renderClubDocuments();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/documents/${doc.id}`); } catch {} }
             };
             actions.append(openBtn, delBtn); row.appendChild(actions); container.appendChild(row);
         });
     }
 
-    const session = loadUserSession();
-    const userLabelEl = document.getElementById("sidebarUserEmail");
-    if (session?.email && userLabelEl) userLabelEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
+    async function syncClubSettingsFromFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            const club = await dbGet(`/clubs/${clubId}`);
+            if (!club || typeof club !== "object") return;
+            if (club.name) appState.clubName = String(club.name).trim();
+            if (club.logoDataUrl) appState.logoDataUrl = club.logoDataUrl;
+            else if (club.settings?.logoDataUrl) appState.logoDataUrl = club.settings.logoDataUrl;
 
-    const initialClubId = getActiveClubId();
-    let cachedTheme = appState.theme;
-    try {
-        const stored = initialClubId ? localStorage.getItem(getThemeCacheKey(initialClubId)) : null;
-        if (stored && VALID_THEMES.has(stored)) cachedTheme = stored;
-    } catch (_) {}
+            const remoteTheme = club.theme || club.settings?.theme;
+            if (remoteTheme && VALID_THEMES.has(remoteTheme)) {
+                appState.theme = remoteTheme;
+                applyClubTheme(remoteTheme, clubId);
+            }
+            if (club.departments && typeof club.departments === "object") {
+                const list = Array.isArray(club.departments) ? club.departments : Object.values(club.departments);
+                appState.departments = sanitizeDepartmentList(list);
+            }
+            if (Array.isArray(club.halls)) appState.halls = club.halls;
+            if (club.trainingSchedules && typeof club.trainingSchedules === "object") {
+                appState.trainingSchedules = Array.isArray(club.trainingSchedules) ? club.trainingSchedules : Object.values(club.trainingSchedules);
+            }
+            if (club.documents && typeof club.documents === "object") {
+                appState.clubDocuments = Array.isArray(club.documents) ? club.documents : Object.values(club.documents);
+            }
+            saveState();
+            renderLogoAndTheme();
+        } catch (err) { console.warn("Firebase-Sync Vereinsdaten fehlgeschlagen:", err); }
+    }
 
-    applyTheme(cachedTheme, initialClubId); applyLogo(appState.logo); syncScheduleDepartmentOptions(); syncScheduleTargetOptions();
-    renderHalls(); renderTrainingSchedules(); renderDepartmentsManager(); renderClubDocs();
-    switchMgmtTab("verwaltung"); syncClubLogoFromFirebase(); syncClubThemeFromFirebase(); syncDepartmentsFromClubFirebase();
+    renderLogoAndTheme();
+    switchTab("verwaltung");
+    syncClubSettingsFromFirebase();
 </script>
 </body>
 </html>
