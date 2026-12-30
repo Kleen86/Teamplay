@@ -266,7 +266,7 @@
             <div class="panel-card">
                 <h2>Sparten verwalten</h2>
                 <p class="admin-note">
-                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht oder verschoben werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen.
+                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht oder verschoben werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen. Neue Sparten werden unter <code>/clubs/{clubId}/departments/{deptId}</code> abgelegt.
                 </p>
 
                 <form id="createDeptForm" class="dept-create-row" style="margin-top:0.45rem;">
@@ -422,7 +422,10 @@
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
 
+    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
+    const USER_SESSION_KEY = "teamplay_user_session";
     const STORAGE_KEY = "verein_local_v1";
+    const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
     const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
     const DEFAULT_DEPARTMENT_ID = "allgemein";
     const DEFAULT_DEPARTMENT_NAME = "Allgemein";
@@ -438,10 +441,10 @@
         { icon: "🤾", label: "Handball" },
         { icon: "🏃", label: "Leichtathletik" },
         { icon: "🏊", label: "Schwimmen" },
-        { icon: "体操", label: "Turnen" },
+        { icon: "🤸", label: "Turnen" },
         { icon: "🏸", label: "Badminton" },
         { icon: "🚴", label: "Radsport" }
-    ].map(item => item.icon === "体操" ? { icon: "🤸", label: item.label } : item);
+    ];
 
     const weekdayNames = {
         0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch",
@@ -455,6 +458,63 @@
         amber: "theme-amber",
         slate: "theme-slate"
     };
+
+    function loadUserSession() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY)
+                || sessionStorage.getItem(USER_SESSION_KEY)
+                || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function getActiveClubId() {
+        const ctxClubId = window.parent?.__activeDepartmentContext?.clubId || window.__activeDepartmentContext?.clubId;
+        if (ctxClubId) return String(ctxClubId).trim();
+        const session = loadUserSession();
+        return String(session?.clubId || "").trim();
+    }
+
+    async function fbGet(path) {
+        const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
+        return res.json();
+    }
+
+    async function fbPut(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`);
+        return res.json();
+    }
+
+    async function fbPatch(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`);
+        return res.json();
+    }
+
+    async function fbDelete(path) {
+        const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`);
+    }
+
+    function notifyParentDepartmentsChanged() {
+        try {
+            if (window.parent && window.parent !== window && typeof window.parent.syncDepartmentsFromFirebase === "function") {
+                window.parent.syncDepartmentsFromFirebase();
+            }
+        } catch (_) {}
+    }
 
     function createInitialState() {
         return {
@@ -520,6 +580,10 @@
     function saveState() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            localStorage.setItem(DEPTS_CACHE_STORAGE_KEY, JSON.stringify({
+                updatedAt: Date.now(),
+                departments: appState.departments
+            }));
         } catch (err) {
             console.warn("LocalStorage speichern fehlgeschlagen:", err);
         }
@@ -553,6 +617,52 @@
         const parts = String(isoDate).split("-");
         if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
         return isoDate;
+    }
+
+    async function syncDepartmentsFromClubFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            const rawDepts = await fbGet(`/clubs/${clubId}/departments`);
+            const list = [];
+            if (rawDepts && typeof rawDepts === "object") {
+                Object.entries(rawDepts).forEach(([deptId, obj], idx) => {
+                    if (!obj || typeof obj !== "object") return;
+                    list.push({
+                        id: String(obj.id || deptId).trim(),
+                        name: String(obj.name || deptId).trim(),
+                        icon: String(obj.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON,
+                        order: Number.isFinite(Number(obj.order)) ? Number(obj.order) : idx,
+                        isDefault: deptId === DEFAULT_DEPARTMENT_ID || Boolean(obj.isDefault)
+                    });
+                });
+            }
+            appState.departments = sortDepartmentsWithDefaultFirst(list);
+            if (!rawDepts || !rawDepts[DEFAULT_DEPARTMENT_ID]) {
+                await fbPatch(`/clubs/${clubId}/departments/${DEFAULT_DEPARTMENT_ID}`, {
+                    id: DEFAULT_DEPARTMENT_ID,
+                    name: DEFAULT_DEPARTMENT_NAME,
+                    icon: DEFAULT_DEPARTMENT_ICON,
+                    order: 0,
+                    isDefault: true
+                });
+            }
+            saveState();
+            renderDepartmentsManager();
+            syncScheduleDepartmentOptions();
+        } catch (err) {
+            console.warn("Sparten aus Firebase laden fehlgeschlagen:", err);
+        }
+    }
+
+    async function persistDepartmentOrderToFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        await Promise.all(
+            appState.departments.map((dept, idx) =>
+                fbPatch(`/clubs/${clubId}/departments/${dept.id}`, { order: idx })
+            )
+        );
     }
 
     /* --- Sidebar & Navigation --- */
@@ -679,7 +789,7 @@
         setFeedback("logoFeedback", "Vereinslogo entfernt.");
     });
 
-    /* --- 2. Sparten --- */
+    /* --- 2. Sparten (Firebase: /clubs/{clubId}/departments/{deptId}) --- */
     const newDeptIconBtn = document.getElementById("newDeptIconBtn");
     const newDeptIconPopover = document.getElementById("newDeptIconPopover");
     const editDeptIconPopover = document.getElementById("editDeptIconPopover");
@@ -726,6 +836,12 @@
         saveState();
         renderDepartmentsManager();
         syncScheduleDepartmentOptions();
+        try {
+            await persistDepartmentOrderToFirebase();
+            notifyParentDepartmentsChanged();
+        } catch (err) {
+            setFeedback("deptFeedback", `Sortierung in Firebase fehlgeschlagen: ${err.message}`, true);
+        }
     }
 
     async function moveDepartmentBetweenIds(sourceId, targetId) {
@@ -739,6 +855,12 @@
         saveState();
         renderDepartmentsManager();
         syncScheduleDepartmentOptions();
+        try {
+            await persistDepartmentOrderToFirebase();
+            notifyParentDepartmentsChanged();
+        } catch (err) {
+            setFeedback("deptFeedback", `Sortierung in Firebase fehlgeschlagen: ${err.message}`, true);
+        }
     }
 
     function renderDepartmentsManager() {
@@ -773,13 +895,23 @@
                 }
                 editingIconDeptId = dept.id;
                 editDeptIconPopover.classList.remove("hidden");
-                buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, (chosen) => {
+                buildIconPopover(editDeptIconPopover, dept.icon || DEFAULT_DEPARTMENT_ICON, async (chosen) => {
                     dept.icon = chosen;
                     saveState();
                     editingIconDeptId = null;
                     editDeptIconPopover.classList.add("hidden");
                     renderDepartmentsManager();
                     syncScheduleDepartmentOptions();
+                    const clubId = getActiveClubId();
+                    if (clubId) {
+                        try {
+                            await fbPatch(`/clubs/${clubId}/departments/${dept.id}`, { icon: chosen });
+                            notifyParentDepartmentsChanged();
+                        } catch (err) {
+                            setFeedback("deptFeedback", `Icon in Firebase nicht gespeichert: ${err.message}`, true);
+                            return;
+                        }
+                    }
                     setFeedback("deptFeedback", `Icon für „${dept.name}“ aktualisiert.`);
                 });
             };
@@ -789,7 +921,7 @@
             renameBtn.className = "btn team-move-btn";
             renameBtn.textContent = "✎";
             renameBtn.title = "Sparte umbenennen";
-            renameBtn.onclick = () => {
+            renameBtn.onclick = async () => {
                 const nextName = prompt("Neuer Name für die Sparte:", dept.name);
                 if (nextName === null) return;
                 const trimmed = nextName.trim();
@@ -798,6 +930,16 @@
                 saveState();
                 renderDepartmentsManager();
                 syncScheduleDepartmentOptions();
+                const clubId = getActiveClubId();
+                if (clubId) {
+                    try {
+                        await fbPatch(`/clubs/${clubId}/departments/${dept.id}`, { name: trimmed });
+                        notifyParentDepartmentsChanged();
+                    } catch (err) {
+                        setFeedback("deptFeedback", `Umbenennung in Firebase fehlgeschlagen: ${err.message}`, true);
+                        return;
+                    }
+                }
                 setFeedback("deptFeedback", `Sparte umbenannt in „${trimmed}“.`);
             };
 
@@ -826,12 +968,22 @@
                 delBtn.textContent = "✕";
                 delBtn.style.padding = "0.2rem 0.45rem";
                 delBtn.title = "Sparte löschen";
-                delBtn.onclick = () => {
+                delBtn.onclick = async () => {
                     if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
                     appState.departments = appState.departments.filter(d => d.id !== dept.id);
                     saveState();
                     renderDepartmentsManager();
                     syncScheduleDepartmentOptions();
+                    const clubId = getActiveClubId();
+                    if (clubId) {
+                        try {
+                            await fbDelete(`/clubs/${clubId}/departments/${dept.id}`);
+                            notifyParentDepartmentsChanged();
+                        } catch (err) {
+                            setFeedback("deptFeedback", `Löschen in Firebase fehlgeschlagen: ${err.message}`, true);
+                            return;
+                        }
+                    }
                     setFeedback("deptFeedback", `Sparte „${dept.name}“ gelöscht.`);
                 };
                 actions.appendChild(delBtn);
@@ -855,20 +1007,40 @@
         });
     }
 
-    document.getElementById("createDeptForm").addEventListener("submit", (e) => {
+    document.getElementById("createDeptForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const input = document.getElementById("newDeptNameInput");
         const name = input.value.trim();
         if (!name) return;
-        const slug = name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "sparte";
+
+        const slug = name
+            .toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "sparte";
         const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
-        appState.departments.push({
+        const icon = selectedNewIcon || DEFAULT_DEPARTMENT_ICON;
+        const order = appState.departments.length;
+
+        const deptRecord = {
             id,
             name,
-            icon: selectedNewIcon || DEFAULT_DEPARTMENT_ICON,
-            order: appState.departments.length,
-            isDefault: false
-        });
+            icon,
+            order,
+            isDefault: false,
+            createdAt: new Date().toISOString()
+        };
+
+        const clubId = getActiveClubId();
+        if (clubId) {
+            try {
+                await fbPut(`/clubs/${clubId}/departments/${id}`, deptRecord);
+            } catch (err) {
+                setFeedback("deptFeedback", `Firebase-Fehler beim Anlegen: ${err.message}`, true);
+                return;
+            }
+        }
+
+        appState.departments.push(deptRecord);
         saveState();
         input.value = "";
         selectedNewIcon = DEFAULT_DEPARTMENT_ICON;
@@ -876,7 +1048,10 @@
         newDeptIconPopover.classList.add("hidden");
         renderDepartmentsManager();
         syncScheduleDepartmentOptions();
-        setFeedback("deptFeedback", `Sparte „${name}“ angelegt.`);
+        notifyParentDepartmentsChanged();
+        setFeedback("deptFeedback", clubId
+            ? `Sparte „${name}“ unter /clubs/${clubId}/departments/${id} angelegt.`
+            : `Sparte „${name}“ lokal angelegt (kein Vereins-Login aktiv).`);
     });
 
     /* --- 3. Sportstätten --- */
@@ -1271,6 +1446,12 @@
     }
 
     /* --- Initialisierung --- */
+    const session = loadUserSession();
+    const userLabelEl = document.getElementById("sidebarUserEmail");
+    if (session?.email && userLabelEl) {
+        userLabelEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
+    }
+
     applyTheme(appState.theme);
     applyLogo(appState.logo);
     syncScheduleDepartmentOptions();
@@ -1280,6 +1461,7 @@
     renderDepartmentsManager();
     renderClubDocs();
     switchMgmtTab("verwaltung");
+    syncDepartmentsFromClubFirebase();
 </script>
 </body>
 </html>
