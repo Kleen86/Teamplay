@@ -378,6 +378,7 @@
         if (!resolvedClubId) return;
 
         const candidatePaths = [
+            `/clubs/${resolvedClubId}/logoDataUrl`,
             `/clubs/${resolvedClubId}/logoUrl`,
             `/clubs/${resolvedClubId}/logo`,
             `/clubs/${resolvedClubId}/crestUrl`,
@@ -406,7 +407,7 @@
         try {
             const clubObj = await fetchFirebaseJson(`/clubs/${resolvedClubId}`);
             if (clubObj && typeof clubObj === "object") {
-                const found = clubObj.logoUrl || clubObj.logo || clubObj.crestUrl || clubObj.clubLogo || clubObj.profile?.logoUrl || "";
+                const found = clubObj.logoDataUrl || clubObj.logoUrl || clubObj.logo || clubObj.crestUrl || clubObj.clubLogo || clubObj.settings?.logoDataUrl || clubObj.profile?.logoUrl || "";
                 if (isValidLogoSrc(found)) {
                     saveCachedClubLogo(resolvedClubId, found);
                     applyHeaderLogo(found);
@@ -884,6 +885,8 @@
         matrix.admin.vereinsanzeige.Admin = true;
         matrix.admin.rollen_rechte = matrix.admin.rollen_rechte || {};
         matrix.admin.rollen_rechte.Admin = true;
+        matrix.admin.kassenbuch = matrix.admin.kassenbuch || {};
+        matrix.admin.kassenbuch.Admin = true;
         return matrix;
     }
 
@@ -1027,13 +1030,17 @@
         ensureEntries("admin", adminRows, false);
         ensureEntries("sparte_edit", spartenItems, true);
         ensureEntries("sparte_read", spartenItems, true);
+        permState.matrix.admin.kassenbuch = permState.matrix.admin.kassenbuch || {};
+        if (typeof permState.matrix.admin.kassenbuch.Admin !== "boolean") {
+            permState.matrix.admin.kassenbuch.Admin = true;
+        }
         return { adminRows, spartenItems };
     }
 
     function hasPermissionForRole(roleName, permKey, mode = "any", fallbackKey = "") {
         if (!permKey) return true;
         const role = resolveMatrixRoleName(roleName);
-        if (role === "Admin" && (permKey === "rollen_rechte" || fallbackKey === "rollen_rechte" || permKey === "vereinsanzeige")) return true;
+        if (role === "Admin" && (permKey === "rollen_rechte" || fallbackKey === "rollen_rechte" || permKey === "vereinsanzeige" || permKey === "kassenbuch" || fallbackKey === "kassenbuch")) return true;
 
         const m = permState.matrix || {};
         const effectiveKey = fallbackKey || (permKey.includes("__") ? permKey.split("__").pop() : permKey);
@@ -1200,12 +1207,15 @@
                     setDepartmentContext: (ctx) => { window.__activeDepartmentContext = ctx; },
                     activateTab: async (tabId, ctx) => {
                         if (ctx) __hookObj.setDepartmentContext(ctx);
-                        if (typeof switchMgmtTab === "function") await switchMgmtTab(tabId);
-                        else if (typeof switchTab === "function") await switchTab(tabId);
+                        if (typeof switchTab === "function") await switchTab(tabId);
+                        else if (typeof switchMgmtTab === "function") await switchMgmtTab(tabId);
+                        else if (typeof renderCashbook === "function") renderCashbook();
                     },
                     reload: async (ctx) => {
                         if (ctx) __hookObj.setDepartmentContext(ctx);
+                        if (typeof syncClubSettingsFromFirebase === "function") await syncClubSettingsFromFirebase();
                         if (typeof syncClubUsersFromFirebase === "function") await syncClubUsersFromFirebase();
+                        if (typeof renderCashbook === "function") renderCashbook();
                         if (typeof renderMembers === "function") renderMembers();
                         if (typeof renderPendingRequests === "function") renderPendingRequests();
                         if (typeof renderBannedUsers === "function") renderBannedUsers();
@@ -1263,7 +1273,7 @@
             state.stylesText = Array.from(doc.querySelectorAll("style")).map(s => s.textContent || "").join("\n");
             const rawTabButtons = Array.from(doc.querySelectorAll(".mgmt-tabs-bar .mgmt-tab-btn, .mgmt-tab-btn, [role='tab']"));
             const tabs = rawTabButtons.map((btn, idx) => ({
-                id: btn.dataset.adminTab || btn.dataset.mgmtTab || btn.getAttribute("aria-controls") || btn.dataset.target || `tab_${idx}`,
+                id: btn.dataset.mgmtTab || btn.dataset.adminTab || btn.getAttribute("aria-controls") || btn.dataset.target || `tab_${idx}`,
                 label: (btn.textContent || `Reiter ${idx + 1}`).trim()
             }));
 
@@ -1391,7 +1401,7 @@
                 loadSubmenuPage(activeBaseKey, "Spartenmitglieder", deptContext, true);
             } else {
                 setHeaderTabSubtitle(section);
-                loadSubmenuPage(activeBaseKey, section, deptContext);
+                loadSubmenuPage(activeBaseKey, section, deptContext, activeBaseKey === "verein" || activeBaseKey === "kassenbuch");
             }
         } else {
             activeEmbeddedCacheKey = null;
