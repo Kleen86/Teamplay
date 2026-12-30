@@ -848,6 +848,8 @@
     async function applyDepartmentOrderChange(updaterFn, successMsg) {
         if (isSortingDepartments) return;
         isSortingDepartments = true;
+        renderDepartmentsManager();
+
         try {
             const ordered = sortDepartmentsWithDefaultFirst(appState.departments);
             const nextList = updaterFn(ordered.slice());
@@ -859,8 +861,6 @@
             }));
             lastLocalOrderSaveAt = Date.now();
             saveState();
-            renderDepartmentsManager();
-            syncScheduleDepartmentOptions();
 
             try {
                 await persistDepartmentOrderToFirebase();
@@ -871,6 +871,8 @@
             }
         } finally {
             isSortingDepartments = false;
+            renderDepartmentsManager();
+            syncScheduleDepartmentOptions();
         }
     }
 
@@ -987,9 +989,10 @@
             upBtn.className = "btn team-move-btn";
             upBtn.textContent = "▲";
             upBtn.title = "Nach oben";
-            upBtn.disabled = isDefault || idx <= 1 || isSortingDepartments;
+            upBtn.disabled = isDefault || idx <= 1;
             upBtn.onclick = (e) => {
                 e.stopPropagation();
+                if (isSortingDepartments) return;
                 moveDepartmentById(dept.id, -1);
             };
 
@@ -998,9 +1001,10 @@
             downBtn.className = "btn team-move-btn";
             downBtn.textContent = "▼";
             downBtn.title = "Nach unten";
-            downBtn.disabled = isDefault || idx >= appState.departments.length - 1 || isSortingDepartments;
+            downBtn.disabled = isDefault || idx >= appState.departments.length - 1;
             downBtn.onclick = (e) => {
                 e.stopPropagation();
+                if (isSortingDepartments) return;
                 moveDepartmentById(dept.id, 1);
             };
 
