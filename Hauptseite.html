@@ -37,6 +37,8 @@
         .menu-main-btn:hover { background: #0a549c; }
         .menu-chevron { font-size: 0.78rem; transition: transform 0.18s ease; }
         .menu-group.is-collapsed .menu-chevron { transform: rotate(-90deg); }
+        .menu-group.no-submenu .menu-chevron,
+        .menu-group.no-submenu .submenu-list { display: none !important; }
 
         .submenu-list {
             display: flex;
@@ -360,6 +362,8 @@
         { key: "mitglieder_sperren", label: "Mitglieder sperren", futureHint: "wird später eingerichtet" }
     ];
 
+    const VEREIN_DISPLAY_ROW = { key: "vereinsanzeige", label: "Vereinsanzeige" };
+
     let currentClubTitle = "Gesamtverein";
     let currentSubtitleText = "Neuer Bereich";
     let isUpdatingHeader = false;
@@ -537,15 +541,6 @@
         return null;
     }
 
-    function hasAnyDepartmentMatrixPermission(roleName) {
-        const role = resolveMatrixRoleName(roleName);
-        const m = permState.matrix || {};
-        const deptKeys = getSharedDepartmentMenuItems().map(i => i.key);
-        return deptKeys.some(key =>
-            Boolean(m.sparte_edit?.[key]?.[role] || m.sparte_read?.[key]?.[role])
-        );
-    }
-
     async function filterDepartmentsByMembership(clubId, departments) {
         const session = loadUserSession();
         if (!session || !clubId) return departments;
@@ -577,9 +572,6 @@
             })
         );
         const memberDeptSet = new Set(memberChecks.filter(Boolean));
-
-        // Falls der Nutzer gar keine explizite Sparten-Zuordnung hat, aber in der Matrix Spartenrechte besitzt,
-        // werden die Sparten trotzdem nach Matrix-Haken gefiltert.
         const hasExplicitDeptAssignments = memberDeptSet.size > 0;
 
         return departments.filter(dept => {
@@ -754,6 +746,7 @@
     function buildDefaultMatrix(roles) {
         const matrix = { admin: {}, sparte_edit: {}, sparte_read: {} };
         const allKeys = [
+            VEREIN_DISPLAY_ROW.key,
             ...cfg.clubNav.flatMap(g => g.children.map(c => c.key)),
             ...EXTRA_ADMIN_ROWS.map(r => r.key),
             ...getSharedDepartmentMenuItems().map(c => c.key),
@@ -767,6 +760,8 @@
             });
         });
 
+        matrix.admin.vereinsanzeige = matrix.admin.vereinsanzeige || {};
+        matrix.admin.vereinsanzeige.Admin = true;
         matrix.admin.rollen_rechte = matrix.admin.rollen_rechte || {};
         matrix.admin.rollen_rechte.Admin = true;
         return matrix;
@@ -871,13 +866,17 @@
     }
 
     function syncMatrixWithMenu() {
-        const vereinItems = cfg.clubNav.flatMap(g => g.children.map(c => ({ key: c.key, label: c.label })));
+        const vereinChildren = cfg.clubNav.flatMap(g => g.children.map(c => ({ key: c.key, label: c.label })));
+        const vereinRow = vereinChildren.find(c => c.key === "verein");
+        const otherVereinChildren = vereinChildren.filter(c => c.key !== "verein");
         const spartenItems = getSharedDepartmentMenuItems();
         const tabItems = cfg.tabs.map(t => ({ key: t.permKey || slugKey(t.label), label: t.label }));
         const adminRows = [
-            ...vereinItems,
+            VEREIN_DISPLAY_ROW,
+            ...(vereinRow ? [vereinRow] : []),
+            ...otherVereinChildren,
             ...EXTRA_ADMIN_ROWS.map(r => ({ key: r.key, label: r.label, futureHint: r.futureHint })),
-            ...tabItems.filter(t => !vereinItems.some(v => v.key === t.key))
+            ...tabItems.filter(t => !vereinChildren.some(v => v.key === t.key))
         ];
 
         const ensureEntries = (area, items, inheritLegacyDeptKeys = false) => {
@@ -908,7 +907,7 @@
     function hasPermissionForRole(roleName, permKey, mode = "any", fallbackKey = "") {
         if (!permKey) return true;
         const role = resolveMatrixRoleName(roleName);
-        if (role === "Admin" && (permKey === "rollen_rechte" || fallbackKey === "rollen_rechte")) return true;
+        if (role === "Admin" && (permKey === "rollen_rechte" || fallbackKey === "rollen_rechte" || permKey === "vereinsanzeige")) return true;
 
         const m = permState.matrix || {};
         const effectiveKey = fallbackKey || (permKey.includes("__") ? permKey.split("__").pop() : permKey);
@@ -1198,15 +1197,23 @@
             if (li) li.classList.toggle("hidden", !allowed);
         });
 
+        const canShowClubMain = hasPermission("vereinsanzeige", "admin");
         document.querySelectorAll("#sidebarClubList .menu-group").forEach(group => {
             const visibleSubs = Array.from(group.querySelectorAll(".submenu-btn")).filter(btn => !btn.closest("li")?.classList.contains("hidden"));
-            group.classList.toggle("hidden", visibleSubs.length === 0);
+            group.classList.toggle("hidden", !canShowClubMain);
+            group.classList.toggle("no-submenu", visibleSubs.length === 0);
+            if (visibleSubs.length === 0) {
+                group.classList.add("is-collapsed");
+                const toggleBtn = group.querySelector("[data-menu-toggle]");
+                if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+            }
         });
 
         const activeBtn = document.querySelector(".submenu-btn.is-active");
         const activeKey = activeBtn?.dataset.permKey;
         const activeBaseKey = activeBtn?.dataset.baseKey || activeKey;
         const activeRoleForBtn = activeBtn?.dataset.deptRole || permState.activeRole;
+        const isClubSubmenuBtn = Boolean(activeBtn && activeBtn.closest("#sidebarClubList"));
         const permSec = document.getElementById("permissionsSection");
         const defSec = document.getElementById("defaultSection");
         const embSec = document.getElementById("embeddedSection");
@@ -1218,7 +1225,7 @@
             defSec?.classList.add("hidden");
         };
 
-        if (activeKey && !hasPermission(activeKey, "any", activeBaseKey, activeRoleForBtn)) {
+        if (activeKey && ((isClubSubmenuBtn && !canShowClubMain) || !hasPermission(activeKey, "any", activeBaseKey, activeRoleForBtn))) {
             activeEmbeddedCacheKey = null;
             activeMenuSelection = null;
             activeBtn.classList.remove("is-active");
@@ -1268,7 +1275,8 @@
         const key = btn.dataset.permKey;
         const baseKey = btn.dataset.baseKey || key;
         const roleForBtn = btn.dataset.deptRole || permState.activeRole;
-        if (!hasPermission(key, "any", baseKey, roleForBtn)) {
+        const isClubSubmenuBtn = Boolean(btn.closest("#sidebarClubList"));
+        if ((isClubSubmenuBtn && !hasPermission("vereinsanzeige", "admin")) || !hasPermission(key, "any", baseKey, roleForBtn)) {
             alert(`Kein Zugriff auf „${btn.dataset.section}“ für die Rolle „${roleForBtn}“.`);
             return;
         }
@@ -1322,7 +1330,7 @@
     document.querySelectorAll("#sidebarClubList [data-menu-toggle]").forEach(btn => {
         btn.addEventListener("click", () => {
             const group = btn.closest(".menu-group");
-            if (!group) return;
+            if (!group || group.classList.contains("no-submenu")) return;
             const collapsed = group.classList.toggle("is-collapsed");
             btn.setAttribute("aria-expanded", String(!collapsed));
         });
