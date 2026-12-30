@@ -415,7 +415,7 @@
 
     function isGlobalClubAdminSession() {
         const session = loadUserSession() || {};
-        if (!session || Object.keys(session).length === 0) return true; // Lokaler/Test-Modus ohne Login-Session
+        if (!session || Object.keys(session).length === 0) return true;
         const roleFromSource = String(
             currentFirebaseUserRecord?.role || session.role || session.clubRole || clubRoleName || ""
         ).trim().toLowerCase();
@@ -429,25 +429,10 @@
         return clean;
     }
 
-    function extractRoleFromMemberEntry(entry, uid, emailKey) {
-        if (!entry) return "";
-        if (typeof entry === "string") return entry.trim();
-        if (typeof entry !== "object") return "";
-        const direct = entry.role || entry.departmentRole || entry.deptRole || entry.memberRole || entry.funktion || "";
-        if (direct) return String(direct).trim();
-        if (entry.members && typeof entry.members === "object") {
-            const match = entry.members[uid] || (emailKey ? entry.members[emailKey] : null);
-            if (match) return extractRoleFromMemberEntry(match, uid, emailKey);
-        }
-        return "";
-    }
-
-    async function resolveDepartmentRoleFromRoster(clubId, deptId, forceRefresh = false) {
+    function resolveDepartmentRoleFromRoster(clubId, deptId) {
         if (!deptId) return clubRoleName;
         const cacheKey = `${clubId || ""}::${deptId}`;
-        if (!forceRefresh && deptRosterRoleCache.has(cacheKey)) {
-            return deptRosterRoleCache.get(cacheKey);
-        }
+        if (deptRosterRoleCache.has(cacheKey)) return deptRosterRoleCache.get(cacheKey);
         const normalized = resolveMatrixRoleName(clubRoleName || permState.activeRole || "Admin");
         deptRosterRoleCache.set(cacheKey, normalized);
         return normalized;
@@ -546,10 +531,7 @@
                     );
                     if (match) return match[0];
                 }
-                if (entries.length === 1) {
-                    return entries[0][0];
-                }
-                // Falls mehrere Clubs existieren, nimm den ersten mit departments als Fallback
+                if (entries.length === 1) return entries[0][0];
                 const withDepts = entries.find(([, club]) => club && typeof club === "object" && club.departments);
                 if (withDepts) return withDepts[0];
             }
@@ -577,13 +559,9 @@
 
     async function filterDepartmentsByMembership(clubId, departments) {
         const session = loadUserSession();
-        if (!session || !clubId || isGlobalClubAdminSession()) {
-            return departments;
-        }
+        if (!session || !clubId || isGlobalClubAdminSession()) return departments;
         const userRec = currentFirebaseUserRecord || {};
-        const deptIds = Array.isArray(userRec.departmentIds)
-            ? userRec.departmentIds.map(String)
-            : [];
+        const deptIds = Array.isArray(userRec.departmentIds) ? userRec.departmentIds.map(String) : [];
         if (!deptIds.length) return departments;
         return departments.filter(d => deptIds.includes(d.id) || deptIds.includes(d.slug));
     }
@@ -592,7 +570,7 @@
         const clubId = getActiveClubId();
         return departments.map(dept => {
             const deptPrefix = `sparte__${dept.slug}`;
-            const deptRole = deptRosterRoleCache.get(`${clubId || ""}::${dept.id}`) || clubRoleName;
+            const deptRole = resolveDepartmentRoleFromRoster(clubId, dept.id);
 
             return {
                 id: `sparte-${dept.slug}-${dept.id}`,
@@ -843,10 +821,6 @@
         return inAdmin || inEdit || inRead;
     }
 
-    function hasPermission(permKey, mode = "any", fallbackKey = "", roleOverride = "") {
-        return hasPermissionForRole(roleOverride || permState.activeRole, permKey, mode, fallbackKey);
-    }
-
     function renderPermissionsMatrix() {
         const { adminRows, spartenItems } = syncMatrixWithMenu();
         const headRow = document.getElementById("permissionsMatrixHead");
@@ -973,20 +947,63 @@
     async function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, forceReload = false) {
         const pageCfg = SUBMENU_PAGES[pageKey];
         const slot = document.getElementById("embeddedPageSlot");
-        if (!slot) return;
-        const cacheKey = buildEmbedCacheKey(pageKey, deptContext?.deptId || "");
-        if (!pageCfg) return;
-
-        const state = getEmbedState(cacheKey);
-        if (state.loaded && !forceReload) { mountCachedEmbeddedPage(cacheKey, pageKey, slot, deptContext); return; }
-        if (state.loading) return;
-        state.loading = true;
+        if (!slot || !pageCfg) return;
 
         const clubId = getActiveClubId();
+        if (clubId) sessionStorage.setItem("activeClubId", clubId);
+        if (deptContext?.deptId) sessionStorage.setItem("activeDeptId", deptContext.deptId);
+
         const queryParts = [`_ts=${Date.now()}`];
         if (clubId) queryParts.push(`club=${encodeURIComponent(clubId)}`);
         if (deptContext?.deptId) queryParts.push(`dept=${encodeURIComponent(deptContext.deptId)}`);
         const requestUrl = `${pageCfg.url}?${queryParts.join("&")}`;
+
+        // Verein.html / Mein Verein als echtes Iframe laden, damit Firebase-Sync, CSS & Skripte 1:1 laufen
+        if (pageKey === "verein" || pageKey === "mein_verein") {
+            document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
+            document.getElementById("mgmtTabsBarWrap")?.classList.add("hidden");
+            window.__activeDepartmentContext = deptContext;
+
+            const existingFrame = document.getElementById("vereinEmbedFrame");
+            if (existingFrame && !forceReload && existingFrame.dataset.deptId === (deptContext?.deptId || "")) {
+                existingFrame.contentWindow?.postMessage(
+                    { type: "teamplay:refresh", clubId, deptId: deptContext?.deptId || "" },
+                    "*"
+                );
+                syncHostHeaderNow();
+                return;
+            }
+
+            slot.innerHTML = `
+                <iframe
+                    id="vereinEmbedFrame"
+                    class="page-embed-frame"
+                    data-dept-id="${escapeAttr(deptContext?.deptId || "")}"
+                    src="${escapeAttr(requestUrl)}"
+                    title="${escapeAttr(fallbackTitle || pageCfg.title)}"
+                    style="width:100%; min-height:78vh; border:0; display:block;"
+                ></iframe>
+            `;
+
+            const frame = document.getElementById("vereinEmbedFrame");
+            frame?.addEventListener("load", () => {
+                try {
+                    applyThemeClassToDoc(frame.contentDocument, currentClubTheme);
+                } catch (_) {}
+                frame.contentWindow?.postMessage(
+                    { type: "teamplay:refresh", clubId, deptId: deptContext?.deptId || "" },
+                    "*"
+                );
+            });
+            syncHostHeaderNow();
+            return;
+        }
+
+        const cacheKey = buildEmbedCacheKey(pageKey, deptContext?.deptId || "");
+        const state = getEmbedState(cacheKey);
+        if (state.loaded && !forceReload) { mountCachedEmbeddedPage(cacheKey, pageKey, slot, deptContext); return; }
+        if (state.loading) return;
+        state.loading = true;
 
         try {
             const res = await fetch(requestUrl, { cache: "no-store" });
@@ -1068,7 +1085,7 @@
         const activeBaseKey = activeBtn.dataset.baseKey || activeKey;
         const activeDeptId = activeBtn.dataset.deptId || "";
         const activeRoleForBtn = activeDeptId
-            ? (deptRosterRoleCache.get(`${getActiveClubId()}::${activeDeptId}`) || clubRoleName)
+            ? resolveDepartmentRoleFromRoster(getActiveClubId(), activeDeptId)
             : clubRoleName;
 
         updateHeaderRoleBadge(activeRoleForBtn);
