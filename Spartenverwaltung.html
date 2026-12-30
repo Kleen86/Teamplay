@@ -147,8 +147,8 @@
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
             <h1 id="headerTitle">Spartenverwaltung</h1>
-            <div class="header-subtitle-row hidden">
-                <div class="header-subtitle" id="headerSubtitle"></div>
+            <div class="header-subtitle-row">
+                <div class="header-subtitle" id="headerSubtitle">Spartenmitglieder</div>
             </div>
         </div>
     </div>
@@ -497,13 +497,18 @@
     }
 
     function renderHeaderBranding() {
+        const clubName = (state.clubMeta?.name || "Verein").trim() || "Verein";
         const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte gewählt";
         const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
         const tabLabel = (activeTabBtn?.textContent || "Spartenmitglieder").trim();
-        document.title = `Spartenverwaltung – ${deptLabel}`;
-        document.getElementById("headerTitle").textContent = `Spartenverwaltung · ${deptLabel}`;
-        document.getElementById("headerSubtitle").textContent = tabLabel;
-        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
+
+        document.title = `Spartenverwaltung – ${clubName} · ${deptLabel}`;
+        document.getElementById("headerTitle").textContent = `${clubName} · ${deptLabel}`;
+
+        const subRow = document.querySelector(".header-subtitle-row");
+        const subEl = document.getElementById("headerSubtitle");
+        if (subEl) subEl.textContent = tabLabel;
+        if (subRow) subRow.classList.toggle("hidden", !tabLabel);
 
         document.getElementById("roleBadge").textContent = formatRoleLabel(state.currentUserDeptRole || "reader");
 
@@ -516,7 +521,7 @@
         } else {
             logoImg.style.display = "none";
             logoFallback.style.display = "inline-flex";
-            logoFallback.textContent = (state.clubMeta.name || "V").charAt(0).toUpperCase();
+            logoFallback.textContent = clubName.charAt(0).toUpperCase();
         }
     }
 
