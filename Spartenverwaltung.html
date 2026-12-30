@@ -292,7 +292,7 @@
 
 <nav class="mgmt-tabs-bar" aria-label="Bereiche Spartenverwaltung">
     <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
-        <button type="button" class="mgmt-tab-btn active" data-admin-tab="permissions" id="adminTabPermissions">Mitglieder Sparte</button>
+        <button type="button" class="mgmt-tab-btn active" data-admin-tab="members" id="adminTabMembers">Spartenmitglieder</button>
         <button type="button" class="mgmt-tab-btn" data-admin-tab="club" id="adminTabClub">Mannschaften</button>
         <button type="button" class="mgmt-tab-btn" data-admin-tab="matchtimes" id="adminTabMatchTimes">Spielzeiten</button>
     </div>
@@ -301,8 +301,8 @@
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
 
-        <!-- Reiter 1: Mitglieder Sparte -->
-        <section id="adminPermissionsPanel">
+        <!-- Reiter 1: Spartenmitglieder -->
+        <section id="adminMembersPanel">
             <div class="page-stack">
                 <div class="panel-card">
                     <h2 id="membersHeading">Mitglieder, Rollen und Mannschaftszugehörigkeit</h2>
@@ -489,22 +489,22 @@
     const state = {
         currentUser: null,
         clubMeta: { name: "Verein", logoUrl: "" },
-        departments: {},            // clubs/{clubId}/departments
-        clubMembers: {},            // clubs/{clubId}/members (Reiter Mitglieder des Vereins)
-        clubUsers: {},              // clubs/{clubId}/users
-        globalUsers: {},            // users/{uid}
-        deptMembers: {},            // clubs/{clubId}/departments/{deptId}/members
-        deptMemberRoles: {},        // clubs/{clubId}/departmentMembers/{deptId}/{uid}
-        joinRequests: {},           // clubs/{clubId}/departments/{deptId}/joinRequests
-        bannedUsers: {},            // clubs/{clubId}/departments/{deptId}/bannedUsers
-        teams: [],                  // [{ name, category }]
+        departments: {},
+        clubMembers: {},
+        clubUsers: {},
+        globalUsers: {},
+        deptMembers: {},
+        deptMemberRoles: {},
+        joinRequests: {},
+        bannedUsers: {},
+        teams: [],
         teamCategoriesOrder: [],
         trainingSchedules: [],
         matchTimes: [],
         currentUserDeptRole: "reader"
     };
 
-    let activeAdminTab = "permissions";
+    let activeAdminTab = "members";
     let draggedCategoryName = null;
     let baseListenersAttached = false;
     let deptUnsub = null;
@@ -561,20 +561,17 @@
     function extractRoleForDept(uid, deptKey, clubMember, clubUser, deptMemberEntry, deptRoleEntry) {
         if (!deptKey) return null;
 
-        // 1. Explizite Spartenrollen-Map im Verein
         if (deptRoleEntry !== undefined && deptRoleEntry !== null) {
             const raw = typeof deptRoleEntry === "string" ? deptRoleEntry : deptRoleEntry.role;
             const norm = normalizeRole(raw);
             if (norm) return norm;
         }
 
-        // 2. Sparten-Mitgliedseintrag
         if (deptMemberEntry && typeof deptMemberEntry === "object" && deptMemberEntry.role) {
             const norm = normalizeRole(deptMemberEntry.role);
             if (norm) return norm;
         }
 
-        // 3. Vereins-Mitglieder-Objekt (clubs/{clubId}/members/{uid})
         const cmRoles = clubMember?.departmentRoles || clubMember?.rolesByDepartment;
         if (cmRoles && typeof cmRoles === "object" && Object.prototype.hasOwnProperty.call(cmRoles, deptKey)) {
             const raw = typeof cmRoles[deptKey] === "string" ? cmRoles[deptKey] : cmRoles[deptKey]?.role;
@@ -582,7 +579,6 @@
             if (norm) return norm;
         }
 
-        // 4. Vereins-User-Objekt (clubs/{clubId}/users/{uid})
         const cuRoles = clubUser?.departmentRoles || clubUser?.rolesByDepartment;
         if (cuRoles && typeof cuRoles === "object" && Object.prototype.hasOwnProperty.call(cuRoles, deptKey)) {
             const raw = typeof cuRoles[deptKey] === "string" ? cuRoles[deptKey] : cuRoles[deptKey]?.role;
@@ -659,7 +655,6 @@
         return `${meta.icon} ${meta.name}`.trim();
     }
 
-    /* --- Vereinsmitglieder aus Reiter "Mitglieder" filtern nach Spartenrolle --- */
     function getDepartmentMemberEntries() {
         if (!activeDeptId) return [];
 
@@ -679,7 +674,6 @@
             const deptMemberEntry = state.deptMembers?.[uid] || {};
             const deptRoleEntry = state.deptMemberRoles?.[uid];
 
-            // Nur Mitglieder einbringen, die für die aktive Sparte mit einer Rolle eingetragen sind
             const deptRole = extractRoleForDept(uid, activeDeptId, clubMember, clubUser, deptMemberEntry, deptRoleEntry);
             if (!deptRole) return;
 
@@ -714,7 +708,6 @@
         return entries.sort((a, b) => a.fullName.localeCompare(b.fullName, "de"));
     }
 
-    /* --- Sidebar Sparten-Menü rendern --- */
     function renderSidebarDepartments() {
         const container = document.getElementById("sidebarDeptList");
         if (!container) return;
@@ -747,11 +740,10 @@
             });
     }
 
-    /* --- Header & Logo --- */
     function renderHeaderBranding() {
         const deptLabel = activeDeptId ? getDeptLabel(activeDeptId) : "Keine Sparte gewählt";
         const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
-        const tabLabel = (activeTabBtn?.textContent || "Mitglieder Sparte").trim();
+        const tabLabel = (activeTabBtn?.textContent || "Spartenmitglieder").trim();
         document.title = `Spartenverwaltung – ${deptLabel}`;
         document.getElementById("headerTitle").textContent = `Spartenverwaltung · ${deptLabel}`;
         document.getElementById("headerSubtitle").textContent = tabLabel;
@@ -772,7 +764,6 @@
         }
     }
 
-    /* --- Sidebar & Navigation --- */
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
 
@@ -785,7 +776,7 @@
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
     document.getElementById("sidebarSpartenverwaltungBtn")?.addEventListener("click", () => {
-        switchAdminTab("permissions");
+        switchAdminTab("members");
         toggleSidebar(false);
     });
     document.getElementById("logoutBtn")?.addEventListener("click", async () => {
@@ -797,21 +788,23 @@
         }
     });
 
-    const adminPermissionsPanel = document.getElementById("adminPermissionsPanel");
+    const adminMembersPanel = document.getElementById("adminMembersPanel");
     const adminClubPanel = document.getElementById("adminClubPanel");
     const adminMatchTimesPanel = document.getElementById("adminMatchTimesPanel");
 
     function switchAdminTab(tab) {
-        activeAdminTab = tab === "club" ? "club" : (tab === "matchtimes" ? "matchtimes" : "permissions");
+        const normalized = tab === "permissions" ? "members" : tab;
+        activeAdminTab = normalized === "club" ? "club" : (normalized === "matchtimes" ? "matchtimes" : "members");
+
         document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
             btn.classList.toggle("active", btn.dataset.adminTab === activeAdminTab);
         });
-        adminPermissionsPanel.classList.toggle("hidden", activeAdminTab !== "permissions");
+        adminMembersPanel.classList.toggle("hidden", activeAdminTab !== "members");
         adminClubPanel.classList.toggle("hidden", activeAdminTab !== "club");
         adminMatchTimesPanel.classList.toggle("hidden", activeAdminTab !== "matchtimes");
         renderHeaderBranding();
 
-        if (activeAdminTab === "permissions") {
+        if (activeAdminTab === "members") {
             renderMembers();
             renderPendingRequests();
             renderBannedUsers();
@@ -822,11 +815,14 @@
         }
     }
 
+    window.switchMgmtTab = switchAdminTab;
+    window.switchTab = switchAdminTab;
+
     document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
         btn.addEventListener("click", () => switchAdminTab(btn.dataset.adminTab));
     });
 
-    /* --- Reiter 1: Mitglieder Sparte --- */
+    /* --- Reiter 1: Spartenmitglieder --- */
     function renderMembers() {
         const tbody = document.getElementById("membersTableBody");
         if (!tbody) return;
@@ -852,13 +848,11 @@
         entries.forEach((member) => {
             const tr = document.createElement("tr");
 
-            // Spalte 1: Mitglied (Vor- und Nachname)
             const tdMember = document.createElement("td");
             tdMember.innerHTML = `<strong>${escapeHtml(member.fullName)}</strong>`
                 + (member.email ? `<span class="member-subline">${escapeHtml(member.email)}</span>` : "");
             tr.appendChild(tdMember);
 
-            // Spalte 2: Mannschaft (Dropdown aus Reiter Mannschaften)
             const tdTeam = document.createElement("td");
             const teamSel = document.createElement("select");
             const emptyOpt = document.createElement("option");
@@ -903,7 +897,6 @@
             tdTeam.appendChild(teamSel);
             tr.appendChild(tdTeam);
 
-            // Spalte 3: Rolle (Sparte)
             const tdRole = document.createElement("td");
             const rolePill = document.createElement("span");
             rolePill.className = "role-readonly-pill";
@@ -912,7 +905,6 @@
             tdRole.appendChild(rolePill);
             tr.appendChild(tdRole);
 
-            // Spalte 4: Aktion (Sperren-Button)
             const tdAct = document.createElement("td");
             const currentUid = state.currentUser?.uid;
             if (member.uid !== currentUid) {
@@ -1616,7 +1608,6 @@
         attachDepartmentListeners(activeDeptId);
     }
 
-    /* --- Basis-Firebase-Listener (Verein, Mitglieder, Nutzer, Spartenliste) --- */
     function attachBaseListeners(uid) {
         if (baseListenersAttached) return;
         baseListenersAttached = true;
