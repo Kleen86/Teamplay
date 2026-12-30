@@ -317,11 +317,11 @@
     const cbResetFilterBtn = document.getElementById("cbResetFilterBtn");
     const cbFilterStatus = document.getElementById("cbFilterStatus");
 
-    cbFilterFromInput.addEventListener("change", () => { cbFilterFrom = cbFilterFromInput.value || ""; renderCashbook(); });
-    cbFilterToInput.addEventListener("change", () => { cbFilterTo = cbFilterToInput.value || ""; renderCashbook(); });
-    cbResetFilterBtn.addEventListener("click", () => {
-        cbFilterFromInput.value = "";
-        cbFilterToInput.value = "";
+    cbFilterFromInput?.addEventListener("change", () => { cbFilterFrom = cbFilterFromInput.value || ""; renderCashbook(); });
+    cbFilterToInput?.addEventListener("change", () => { cbFilterTo = cbFilterToInput.value || ""; renderCashbook(); });
+    cbResetFilterBtn?.addEventListener("click", () => {
+        if (cbFilterFromInput) cbFilterFromInput.value = "";
+        if (cbFilterToInput) cbFilterToInput.value = "";
         cbFilterFrom = "";
         cbFilterTo = "";
         renderCashbook();
@@ -344,32 +344,33 @@
 
     function openCashbookModal() {
         pendingDocPayload = null;
-        cashbookForm.reset();
-        document.getElementById("cbDate").value = new Date().toISOString().slice(0, 10);
-        cbDocInfo.textContent = "Kein Dokument ausgewählt.";
+        cashbookForm?.reset();
+        const dateEl = document.getElementById("cbDate");
+        if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+        if (cbDocInfo) cbDocInfo.textContent = "Kein Dokument ausgewählt.";
         setFeedback("cbFormFeedback", "");
-        cashbookModalBackdrop.classList.remove("hidden");
-        document.getElementById("cbDescription").focus();
+        cashbookModalBackdrop?.classList.remove("hidden");
+        document.getElementById("cbDescription")?.focus();
     }
 
     function closeCashbookModal() {
-        cashbookModalBackdrop.classList.add("hidden");
+        cashbookModalBackdrop?.classList.add("hidden");
         pendingDocPayload = null;
-        cashbookForm.reset();
+        cashbookForm?.reset();
     }
 
-    document.getElementById("openCashbookModalBtn").addEventListener("click", openCashbookModal);
-    document.getElementById("closeCashbookModalBtn").addEventListener("click", closeCashbookModal);
-    document.getElementById("cancelCashbookModalBtn").addEventListener("click", closeCashbookModal);
-    cashbookModalBackdrop.addEventListener("click", (e) => {
+    document.getElementById("openCashbookModalBtn")?.addEventListener("click", openCashbookModal);
+    document.getElementById("closeCashbookModalBtn")?.addEventListener("click", closeCashbookModal);
+    document.getElementById("cancelCashbookModalBtn")?.addEventListener("click", closeCashbookModal);
+    cashbookModalBackdrop?.addEventListener("click", (e) => {
         if (e.target === cashbookModalBackdrop) closeCashbookModal();
     });
 
-    cbDocInput.addEventListener("change", (e) => {
+    cbDocInput?.addEventListener("change", (e) => {
         const file = e.target.files?.[0];
         if (!file) {
             pendingDocPayload = null;
-            cbDocInfo.textContent = "Kein Dokument ausgewählt.";
+            if (cbDocInfo) cbDocInfo.textContent = "Kein Dokument ausgewählt.";
             return;
         }
         const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
@@ -386,7 +387,7 @@
                     isImage,
                     dataUrl: reader.result
                 };
-                cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+                if (cbDocInfo) cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
             };
             reader.readAsDataURL(file);
         } else {
@@ -398,15 +399,15 @@
                 isImage,
                 dataUrl: ""
             };
-            cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB) – nur Metadaten gespeichert.`;
+            if (cbDocInfo) cbDocInfo.textContent = `Ausgewählt: ${file.name} (${(file.size / 1024).toFixed(1)} KB) – nur Metadaten gespeichert.`;
         }
     });
 
-    cashbookForm.addEventListener("submit", (e) => {
+    cashbookForm?.addEventListener("submit", (e) => {
         e.preventDefault();
-        const description = document.getElementById("cbDescription").value.trim();
-        const invoiceDate = document.getElementById("cbDate").value;
-        const amount = Number(document.getElementById("cbAmount").value);
+        const description = document.getElementById("cbDescription")?.value.trim() || "";
+        const invoiceDate = document.getElementById("cbDate")?.value || "";
+        const amount = Number(document.getElementById("cbAmount")?.value);
 
         if (!description || !invoiceDate || Number.isNaN(amount)) {
             setFeedback("cbFormFeedback", "Bitte Bezeichnung, Datum und Betrag vollständig ausfüllen.", true);
@@ -428,9 +429,11 @@
     });
 
     function renderCashbook() {
+        appState = loadState();
         const tbody = document.getElementById("cashbookTableBody");
         const countEl = document.getElementById("cashbookCount");
         const totalEl = document.getElementById("cashbookTotal");
+        if (!tbody || !countEl || !totalEl) return;
 
         const filtered = getFilteredCashbookEntries();
         const sorted = [...filtered].sort((a, b) => String(b.invoiceDate || "").localeCompare(String(a.invoiceDate || "")));
@@ -439,10 +442,10 @@
         countEl.textContent = String(sorted.length);
         totalEl.textContent = formatEur(total);
 
-        if (!cbFilterFrom && !cbFilterTo) {
-            cbFilterStatus.textContent = `Alle ${appState.cashbook.length} Buchungen`;
-        } else {
-            cbFilterStatus.textContent = `${sorted.length} von ${appState.cashbook.length} Buchungen`;
+        if (cbFilterStatus) {
+            cbFilterStatus.textContent = (!cbFilterFrom && !cbFilterTo)
+                ? `Alle ${appState.cashbook.length} Buchungen`
+                : `${sorted.length} von ${appState.cashbook.length} Buchungen`;
         }
 
         tbody.innerHTML = "";
@@ -522,17 +525,19 @@
 
     function closeDocPreview() {
         previewToken++;
-        docPreviewModal.classList.remove("open");
-        docPreviewBody.innerHTML = "";
-        docPreviewBody.classList.remove("pdf-mode");
-        previewDownloadBtn.classList.add("hidden");
-        previewDownloadBtn.removeAttribute("href");
-        previewDownloadBtn.removeAttribute("download");
+        docPreviewModal?.classList.remove("open");
+        if (docPreviewBody) {
+            docPreviewBody.innerHTML = "";
+            docPreviewBody.classList.remove("pdf-mode");
+        }
+        previewDownloadBtn?.classList.add("hidden");
+        previewDownloadBtn?.removeAttribute("href");
+        previewDownloadBtn?.removeAttribute("download");
         clearPreviewBlobUrl();
     }
 
-    document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
-    docPreviewModal.addEventListener("click", (e) => {
+    document.getElementById("closeDocPreviewModal")?.addEventListener("click", closeDocPreview);
+    docPreviewModal?.addEventListener("click", (e) => {
         if (e.target === docPreviewModal) closeDocPreview();
     });
 
@@ -541,18 +546,20 @@
         const token = ++previewToken;
         clearPreviewBlobUrl();
         activePreviewBlobUrl = URL.createObjectURL(blob);
-        docPreviewTitle.textContent = title;
-        docPreviewBody.classList.add("pdf-mode");
-        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
-        previewDownloadBtn.href = activePreviewBlobUrl;
-        previewDownloadBtn.download = filename;
-        previewDownloadBtn.classList.remove("hidden");
-        docPreviewModal.classList.add("open");
+        if (docPreviewTitle) docPreviewTitle.textContent = title;
+        docPreviewBody?.classList.add("pdf-mode");
+        if (docPreviewBody) docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        if (previewDownloadBtn) {
+            previewDownloadBtn.href = activePreviewBlobUrl;
+            previewDownloadBtn.download = filename;
+            previewDownloadBtn.classList.remove("hidden");
+        }
+        docPreviewModal?.classList.add("open");
 
         (async () => {
             try {
                 const pdfDoc = await window.pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
-                if (token !== previewToken) return;
+                if (token !== previewToken || !docPreviewBody) return;
                 docPreviewBody.innerHTML = "";
                 for (let p = 1; p <= pdfDoc.numPages; p++) {
                     const page = await pdfDoc.getPage(p);
@@ -570,7 +577,7 @@
                     docPreviewBody.appendChild(wrap);
                 }
             } catch {
-                docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--danger-hover); font-weight:700;">Vorschau nicht verfügbar.</div>';
+                if (docPreviewBody) docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--danger-hover); font-weight:700;">Vorschau nicht verfügbar.</div>';
             }
         })();
     }
@@ -584,30 +591,32 @@
 
         if (!doc.dataUrl) {
             closeDocPreview();
-            docPreviewTitle.textContent = title;
+            if (docPreviewTitle) docPreviewTitle.textContent = title;
             const sizeKb = doc.size ? `${(doc.size / 1024).toFixed(1)} KB` : "unbekannt";
-            docPreviewBody.innerHTML = `<div style="padding:1rem;"><p style="margin:0 0 0.4rem;"><strong>${escapeHtml(title)}</strong> (${sizeKb})</p><p style="margin:0; color:var(--text-muted);">Für diesen Eintrag ist keine eingebettete Vorschau hinterlegt.</p></div>`;
-            docPreviewModal.classList.add("open");
+            if (docPreviewBody) docPreviewBody.innerHTML = `<div style="padding:1rem;"><p style="margin:0 0 0.4rem;"><strong>${escapeHtml(title)}</strong> (${sizeKb})</p><p style="margin:0; color:var(--text-muted);">Für diesen Eintrag ist keine eingebettete Vorschau hinterlegt.</p></div>`;
+            docPreviewModal?.classList.add("open");
             return;
         }
 
         if (isImage) {
             closeDocPreview();
-            docPreviewTitle.textContent = title;
-            docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`;
-            previewDownloadBtn.href = doc.dataUrl;
-            previewDownloadBtn.download = doc.name || "beleg";
-            previewDownloadBtn.classList.remove("hidden");
-            docPreviewModal.classList.add("open");
+            if (docPreviewTitle) docPreviewTitle.textContent = title;
+            if (docPreviewBody) docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`;
+            if (previewDownloadBtn) {
+                previewDownloadBtn.href = doc.dataUrl;
+                previewDownloadBtn.download = doc.name || "beleg";
+                previewDownloadBtn.classList.remove("hidden");
+            }
+            docPreviewModal?.classList.add("open");
         } else if (isPdf) {
             fetch(doc.dataUrl)
                 .then(r => r.blob())
                 .then(b => openPdfBlobPreviewModal(title, b, doc.name || "dokument.pdf"))
                 .catch(() => {
                     closeDocPreview();
-                    docPreviewTitle.textContent = title;
-                    docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--danger-hover); font-weight:700;">Vorschau nicht verfügbar.</div>';
-                    docPreviewModal.classList.add("open");
+                    if (docPreviewTitle) docPreviewTitle.textContent = title;
+                    if (docPreviewBody) docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--danger-hover); font-weight:700;">Vorschau nicht verfügbar.</div>';
+                    docPreviewModal?.classList.add("open");
                 });
         } else {
             const a = document.createElement("a");
