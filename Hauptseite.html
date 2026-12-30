@@ -94,6 +94,9 @@
         body.dept-mgmt-only-tab .header-subtitle-row,
         body.dept-mgmt-only-tab #headerTitle { display: none !important; }
 
+        .header-logo-wrap img.is-visible { display: block; }
+        .header-logo-wrap img { display: none; width: 100%; height: 100%; object-fit: cover; }
+
         .welcome-card {
             display: flex;
             flex-direction: column;
@@ -302,7 +305,7 @@
             <div class="panel-card welcome-card">
                 <h2 id="activeSectionHeading">Willkommen bei Teamplay</h2>
                 <p class="welcome-lead" id="activeSectionNote">
-                    Teamplay bündelt den Alltag Ihres ausgewählten Vereins an einem Ort – übersichtlich und direkt am Smartphone nutzbar.
+                    Teamplay bündelt den Alltag Ihres ausgewählten Vereins an einem Ort – übersichtlich und direkt nutzbar.
                 </p>
                 <ul class="welcome-list">
                     <li><strong>Mitgliederverwaltung:</strong> Kontakte pflegen, Rollen und Rechte steuern sowie das Kassenbuch im Blick behalten.</li>
@@ -355,6 +358,7 @@
     const USER_SESSION_KEY = "teamplay_user_session";
     const MEMBERS_LOCAL_STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
+    const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
 
     const SUBMENU_PAGES = {
         verein: { url: "Verein.html", title: "Verein" },
@@ -411,6 +415,7 @@
     let isDeptMgmtOnlyTabHeader = false;
     let currentFirebaseUserRecord = null;
     let clubRoleName = "Admin";
+    let currentClubLogoUrl = "";
     const deptRosterRoleCache = new Map();
 
     function slugKey(label) {
@@ -449,6 +454,135 @@
         const session = loadUserSession();
         return session?.clubId || currentFirebaseUserRecord?.clubId || "";
     }
+
+    function isValidLogoSrc(src) {
+        const s = String(src || "").trim();
+        if (!s) return false;
+        return s.startsWith("data:image/") || s.startsWith("blob:") || s.startsWith("http://") || s.startsWith("https://") || s.startsWith("./") || s.startsWith("../") || s.startsWith("/");
+    }
+
+    function applyHeaderLogo(logoUrl = "") {
+        const img = document.getElementById("headerLogoImg");
+        const fallback = document.getElementById("headerLogoFallback");
+        const initial = (currentClubTitle || "V").trim().charAt(0).toUpperCase() || "V";
+        if (fallback) fallback.textContent = initial;
+
+        const cleanUrl = String(logoUrl || currentClubLogoUrl || "").trim();
+        if (!img) return;
+
+        if (!isValidLogoSrc(cleanUrl)) {
+            img.removeAttribute("src");
+            img.classList.remove("is-visible");
+            if (fallback) fallback.style.display = "";
+            return;
+        }
+
+        currentClubLogoUrl = cleanUrl;
+        img.onload = () => {
+            img.classList.add("is-visible");
+            if (fallback) fallback.style.display = "none";
+        };
+        img.onerror = () => {
+            img.classList.remove("is-visible");
+            if (fallback) fallback.style.display = "";
+        };
+        img.src = cleanUrl;
+    }
+
+    function readCachedClubLogo(clubId = "") {
+        const session = loadUserSession() || {};
+        const directSessionLogo = session.clubLogo || session.logoUrl || session.logo || session.crestUrl || "";
+        if (isValidLogoSrc(directSessionLogo)) return String(directSessionLogo).trim();
+
+        try {
+            const raw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+            if (raw) {
+                const map = JSON.parse(raw);
+                if (map && typeof map === "object") {
+                    if (clubId && isValidLogoSrc(map[clubId])) return map[clubId];
+                    const nameKey = (currentClubTitle || "").trim().toLowerCase();
+                    if (nameKey && isValidLogoSrc(map[nameKey])) return map[nameKey];
+                }
+            }
+        } catch {}
+
+        try {
+            const rawMembers = localStorage.getItem(MEMBERS_LOCAL_STORAGE_KEY);
+            if (rawMembers) {
+                const parsed = JSON.parse(rawMembers);
+                const candidate = parsed?.clubLogo || parsed?.logoUrl || parsed?.club?.logoUrl || parsed?.club?.logo || "";
+                if (isValidLogoSrc(candidate)) return String(candidate).trim();
+            }
+        } catch {}
+
+        return "";
+    }
+
+    function saveCachedClubLogo(clubId, logoUrl) {
+        if (!isValidLogoSrc(logoUrl)) return;
+        try {
+            const raw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+            const map = raw ? JSON.parse(raw) : {};
+            const target = map && typeof map === "object" ? map : {};
+            if (clubId) target[clubId] = logoUrl;
+            const nameKey = (currentClubTitle || "").trim().toLowerCase();
+            if (nameKey) target[nameKey] = logoUrl;
+            localStorage.setItem(CLUB_LOGO_CACHE_STORAGE_KEY, JSON.stringify(target));
+        } catch {}
+    }
+
+    async function syncClubLogoFromFirebase(clubId = "") {
+        const cached = readCachedClubLogo(clubId);
+        if (cached) applyHeaderLogo(cached);
+
+        const resolvedClubId = clubId || await resolveClubIdForDepartments();
+        if (!resolvedClubId) return;
+
+        const candidatePaths = [
+            `/clubs/${resolvedClubId}/logoUrl`,
+            `/clubs/${resolvedClubId}/logo`,
+            `/clubs/${resolvedClubId}/crestUrl`,
+            `/clubs/${resolvedClubId}/clubLogo`
+        ];
+
+        for (const p of candidatePaths) {
+            try {
+                const val = await fetchFirebaseJson(p);
+                if (typeof val === "string" && isValidLogoSrc(val)) {
+                    saveCachedClubLogo(resolvedClubId, val);
+                    applyHeaderLogo(val);
+                    return;
+                }
+                if (val && typeof val === "object") {
+                    const nested = val.url || val.dataUrl || val.src || "";
+                    if (isValidLogoSrc(nested)) {
+                        saveCachedClubLogo(resolvedClubId, nested);
+                        applyHeaderLogo(nested);
+                        return;
+                    }
+                }
+            } catch {}
+        }
+
+        try {
+            const clubObj = await fetchFirebaseJson(`/clubs/${resolvedClubId}`);
+            if (clubObj && typeof clubObj === "object") {
+                const found = clubObj.logoUrl || clubObj.logo || clubObj.crestUrl || clubObj.clubLogo || clubObj.profile?.logoUrl || "";
+                if (isValidLogoSrc(found)) {
+                    saveCachedClubLogo(resolvedClubId, found);
+                    applyHeaderLogo(found);
+                }
+            }
+        } catch {}
+    }
+
+    window.setClubLogo = function setClubLogo(logoUrl) {
+        const clubId = getActiveClubId();
+        if (isValidLogoSrc(logoUrl)) {
+            saveCachedClubLogo(clubId, logoUrl);
+            applyHeaderLogo(logoUrl);
+        }
+    };
 
     function isGlobalClubAdminSession() {
         const session = loadUserSession() || {};
@@ -853,6 +987,7 @@
             if (subEl && subEl.textContent !== currentSubtitleText) subEl.textContent = currentSubtitleText;
             if (tabOnlyEl) tabOnlyEl.style.display = "none";
         }
+        applyHeaderLogo();
         queueMicrotask(() => { isUpdatingHeader = false; });
     }
 
@@ -958,6 +1093,9 @@
         if (emailEl && session?.email) {
             emailEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
         }
+
+        const cachedLogo = readCachedClubLogo(session?.clubId || "");
+        if (cachedLogo) applyHeaderLogo(cachedLogo);
 
         const rawRole = overrideRole || currentFirebaseUserRecord?.role || session?.role || session?.clubRole || "Mitglied";
         const mappedRole = resolveMatrixRoleName(rawRole);
@@ -1363,6 +1501,7 @@
             : clubRoleName;
 
         updateHeaderRoleBadge(activeRoleForBtn);
+        applyHeaderLogo();
 
         const permSec = document.getElementById("permissionsSection");
         const defSec = document.getElementById("defaultSection");
@@ -1455,6 +1594,7 @@
     async function syncDepartmentsFromFirebase() {
         await syncUserRoleFromFirebase();
         const clubId = await resolveClubIdForDepartments();
+        await syncClubLogoFromFirebase(clubId);
         const remoteDepts = await fetchDepartmentsFromFirebase(clubId);
         const allDepts = remoteDepts || readDepartmentsFromLocalCache();
         const allowedDepts = await filterDepartmentsByMembership(clubId, allDepts);
@@ -1556,7 +1696,7 @@
     });
 
     window.addEventListener("storage", (e) => {
-        if (e.key === DEPTS_CACHE_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY || e.key === USER_SESSION_KEY || e.key === STORAGE_KEY) {
+        if (e.key === DEPTS_CACHE_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY || e.key === USER_SESSION_KEY || e.key === STORAGE_KEY || e.key === CLUB_LOGO_CACHE_STORAGE_KEY) {
             permState = loadPermState();
             deptRosterRoleCache.clear();
             syncMatrixWithMenu();
@@ -1568,6 +1708,7 @@
 
     syncMatrixWithMenu();
     applyUserSessionFromLogin();
+    applyHeaderLogo(readCachedClubLogo(getActiveClubId()));
     renderPermissionsMatrix();
     enforcePermissions();
     syncHostHeaderNow();
