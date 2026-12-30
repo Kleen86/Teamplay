@@ -1,24 +1,25 @@
 /* ==========================================================================
    Teamplay – Zentrales Stylesheet (styles.css)
-   Synchronisierte Themes, Königsblau-Verläufe, abgerundete Reiter & Module
+   Synchronisierte Themes (blue, yellow, green, red, brown, purple, magenta),
+   Header-Verläufe, abgerundete Reiter & Module
    ========================================================================== */
 
 :root {
-    --crest-dark: #1d4ed8;
-    --crest-primary: #2563eb;
-    --crest-light: #60a5fa;
-    --crest-hover: #1e40af;
-    --crest-soft: #eff6ff;
-    --crest-border: #bfdbfe;
+    --crest-dark: #08437d;
+    --crest-primary: #0b5ba8;
+    --crest-light: #1d70b8;
+    --crest-hover: #06325e;
+    --crest-soft: #eef5fc;
+    --crest-border: #c5dcf2;
     --crest-badge-bg: #dbeafe;
-    --crest-gradient: linear-gradient(90deg, #1d4ed8 0%, #2563eb 55%, #60a5fa 100%);
-    --crest-gradient-hover: linear-gradient(90deg, #1e40af 0%, #1d4ed8 55%, #3b82f6 100%);
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
 
-    --bg-page: #f1f5f9;
+    --bg-page: #f4f8fd;
     --bg-surface: #ffffff;
-    --text-main: #0f172a;
+    --text-main: #0c2d4e;
     --text-secondary: #1e293b;
-    --text-muted: #64748b;
+    --text-muted: #547291;
 
     --danger-bg: #dc2626;
     --danger-hover: #b91c1c;
@@ -35,70 +36,129 @@
     --radius-lg: 10px;
     --radius-xl: 12px;
 
-    --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04);
-    --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+    --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
+    --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
     --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.24);
 }
 
 /* --- Vereins-Themes (synchron über documentElement & body) --- */
 :root[data-theme="blue"], body[data-theme="blue"], .theme-blue {
-    --crest-dark: #1d4ed8;
-    --crest-primary: #2563eb;
-    --crest-light: #60a5fa;
-    --crest-hover: #1e40af;
-    --crest-soft: #eff6ff;
-    --crest-border: #bfdbfe;
+    --crest-dark: #08437d;
+    --crest-primary: #0b5ba8;
+    --crest-light: #1d70b8;
+    --crest-hover: #06325e;
+    --crest-soft: #eef5fc;
+    --crest-border: #c5dcf2;
     --crest-badge-bg: #dbeafe;
-    --crest-gradient: linear-gradient(90deg, #1d4ed8 0%, #2563eb 55%, #60a5fa 100%);
-    --crest-gradient-hover: linear-gradient(90deg, #1e40af 0%, #1d4ed8 55%, #3b82f6 100%);
+    --bg-page: #f4f8fd;
+    --text-main: #0c2d4e;
+    --text-muted: #547291;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
+    --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
+}
+
+:root[data-theme="yellow"], body[data-theme="yellow"], .theme-yellow {
+    --crest-dark: #854d0e;
+    --crest-primary: #ca8a04;
+    --crest-light: #eab308;
+    --crest-hover: #713f12;
+    --crest-soft: #fefce8;
+    --crest-border: #fde047;
+    --crest-badge-bg: #fef9c3;
+    --bg-page: #fefce8;
+    --text-main: #422006;
+    --text-muted: #713f12;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #713f12 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(133, 77, 14, 0.09);
+    --shadow-md: 0 12px 32px rgba(133, 77, 14, 0.16);
 }
 
 :root[data-theme="green"], body[data-theme="green"], .theme-green {
     --crest-dark: #14532d;
     --crest-primary: #15803d;
-    --crest-light: #4ade80;
-    --crest-hover: #166534;
-    --crest-soft: #edf7f0;
-    --crest-border: #b7dfc4;
-    --crest-badge-bg: #d4eedc;
-    --crest-gradient: linear-gradient(90deg, #14532d 0%, #15803d 55%, #4ade80 100%);
-    --crest-gradient-hover: linear-gradient(90deg, #0f3f22 0%, #14532d 55%, #22c55e 100%);
+    --crest-light: #22c55e;
+    --crest-hover: #0f3f22;
+    --crest-soft: #f0fdf4;
+    --crest-border: #bbf7d0;
+    --crest-badge-bg: #dcfce7;
+    --bg-page: #f0fdf4;
+    --text-main: #052e16;
+    --text-muted: #166534;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #0f3f22 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(21, 128, 61, 0.09);
+    --shadow-md: 0 12px 32px rgba(20, 83, 45, 0.16);
 }
 
 :root[data-theme="red"], body[data-theme="red"], .theme-red {
     --crest-dark: #7f1d1d;
     --crest-primary: #b91c1c;
-    --crest-light: #f87171;
-    --crest-hover: #991b1b;
-    --crest-soft: #fdf0f0;
-    --crest-border: #efc2c2;
-    --crest-badge-bg: #fad9d9;
-    --crest-gradient: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 55%, #f87171 100%);
-    --crest-gradient-hover: linear-gradient(90deg, #631515 0%, #7f1d1d 55%, #ef4444 100%);
+    --crest-light: #ef4444;
+    --crest-hover: #631414;
+    --crest-soft: #fef2f2;
+    --crest-border: #fecaca;
+    --crest-badge-bg: #fee2e2;
+    --bg-page: #fef2f2;
+    --text-main: #450a0a;
+    --text-muted: #991b1b;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #631414 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(185, 28, 28, 0.09);
+    --shadow-md: 0 12px 32px rgba(127, 29, 29, 0.16);
 }
 
-:root[data-theme="amber"], body[data-theme="amber"], .theme-amber {
-    --crest-dark: #78350f;
-    --crest-primary: #b45309;
-    --crest-light: #fbbf24;
-    --crest-hover: #92400e;
-    --crest-soft: #fdf6ea;
-    --crest-border: #ebd4a7;
-    --crest-badge-bg: #f8e6c2;
-    --crest-gradient: linear-gradient(90deg, #78350f 0%, #b45309 55%, #fbbf24 100%);
-    --crest-gradient-hover: linear-gradient(90deg, #5c270a 0%, #78350f 55%, #f59e0b 100%);
+:root[data-theme="brown"], body[data-theme="brown"], .theme-brown {
+    --crest-dark: #451a03;
+    --crest-primary: #78350f;
+    --crest-light: #b45309;
+    --crest-hover: #331302;
+    --crest-soft: #fdf8f6;
+    --crest-border: #e7d5c9;
+    --crest-badge-bg: #f5ebe3;
+    --bg-page: #fdf8f6;
+    --text-main: #2c1206;
+    --text-muted: #6b442a;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #331302 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(120, 53, 15, 0.09);
+    --shadow-md: 0 12px 32px rgba(69, 26, 3, 0.16);
 }
 
-:root[data-theme="slate"], body[data-theme="slate"], .theme-slate {
-    --crest-dark: #1e293b;
-    --crest-primary: #334155;
-    --crest-light: #94a3b8;
-    --crest-hover: #0f172a;
-    --crest-soft: #f1f5f9;
-    --crest-border: #cbd5e1;
-    --crest-badge-bg: #e2e8f0;
-    --crest-gradient: linear-gradient(90deg, #1e293b 0%, #334155 55%, #94a3b8 100%);
-    --crest-gradient-hover: linear-gradient(90deg, #0f172a 0%, #1e293b 55%, #64748b 100%);
+:root[data-theme="purple"], body[data-theme="purple"], .theme-purple {
+    --crest-dark: #4c1d95;
+    --crest-primary: #6d28d9;
+    --crest-light: #8b5cf6;
+    --crest-hover: #3b1575;
+    --crest-soft: #f5f3ff;
+    --crest-border: #ddd6fe;
+    --crest-badge-bg: #ede9fe;
+    --bg-page: #f5f3ff;
+    --text-main: #2e1065;
+    --text-muted: #5b21b6;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #3b1575 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(109, 40, 217, 0.09);
+    --shadow-md: 0 12px 32px rgba(76, 29, 149, 0.16);
+}
+
+:root[data-theme="magenta"], body[data-theme="magenta"], .theme-magenta {
+    --crest-dark: #701a75;
+    --crest-primary: #a21caf;
+    --crest-light: #d946ef;
+    --crest-hover: #58145c;
+    --crest-soft: #fdf4ff;
+    --crest-border: #f5d0fe;
+    --crest-badge-bg: #fae8ff;
+    --bg-page: #fdf4ff;
+    --text-main: #4a044e;
+    --text-muted: #86198f;
+    --crest-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-primary) 60%, var(--crest-light) 100%);
+    --crest-gradient-hover: linear-gradient(135deg, #58145c 0%, var(--crest-dark) 60%, var(--crest-primary) 100%);
+    --shadow-sm: 0 2px 10px rgba(162, 28, 175, 0.09);
+    --shadow-md: 0 12px 32px rgba(112, 26, 117, 0.16);
 }
 
 /* --- Basis --- */
@@ -479,7 +539,7 @@ body.dept-mgmt-only-tab #headerTitle {
     color: #ffffff;
     border-color: var(--crest-dark);
     font-weight: 700;
-    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.22);
+    box-shadow: var(--shadow-sm);
 }
 
 /* --- Hauptbereich & Karten --- */
@@ -595,7 +655,7 @@ body.dept-mgmt-only-tab #headerTitle {
     background: var(--crest-gradient);
     color: #ffffff;
     border: 1px solid var(--crest-dark);
-    box-shadow: 0 2px 8px rgba(29, 78, 216, 0.22);
+    box-shadow: var(--shadow-sm);
 }
 
 .btn-link-create:hover:not(:disabled) {
