@@ -949,10 +949,7 @@
             });
 
             const tabObj = state.tabs.find(t => t.id === targetId);
-            const baseLabel = explicitLabel || tabObj?.label || SUBMENU_PAGES[pageKey]?.title || "";
-            const subtitle = isDeptMgmtOnlyTabHeader
-                ? baseLabel
-                : (deptContext?.deptName ? `${deptContext.deptName} · ${baseLabel}` : baseLabel);
+            const subtitle = explicitLabel || tabObj?.label || SUBMENU_PAGES[pageKey]?.title || "";
             if (subtitle) setHeaderTabSubtitle(subtitle);
 
             const hook = window.__embeddedPageHooks?.[cacheKey] || window.__embeddedPageHooks?.[pageKey];
@@ -1011,7 +1008,7 @@
         if (!pageCfg) {
             activateStyleForKey(cacheKey, "");
             renderEmbedTabsBar({ permKey: pageKey, tabs: [], activeId: null, onSelectTab: () => {} });
-            setHeaderTabSubtitle(deptContext?.deptName ? `${deptContext.deptName} · ${fallbackTitle}` : fallbackTitle);
+            setHeaderTabSubtitle(fallbackTitle);
             slot.innerHTML = `<div class="panel-card"><h2>${escapeHtml(fallbackTitle)}</h2><p class="admin-note">Für diesen Bereich ist noch keine eigene HTML-Seite hinterlegt.</p></div>`;
             return;
         }
@@ -1148,10 +1145,10 @@
             embSec.classList.remove("hidden");
 
             if (deptContext && activeBaseKey === "spartenverwaltung") {
-                setHeaderTabSubtitle(`${deptName} · Spartenmitglieder`);
+                setHeaderTabSubtitle("Spartenmitglieder");
                 loadSubmenuPage(activeBaseKey, "Spartenmitglieder", deptContext, true);
             } else {
-                setHeaderTabSubtitle(deptName ? `${deptName} · ${section}` : section);
+                setHeaderTabSubtitle(section);
                 loadSubmenuPage(activeBaseKey, section, deptContext);
             }
         } else {
@@ -1172,13 +1169,12 @@
         document.querySelectorAll(".submenu-btn").forEach(b => b.classList.remove("is-active"));
         btn.classList.add("is-active");
         activeMenuSelection = { permKey: key, baseKey, deptId: btn.dataset.deptId || "" };
-        const deptName = btn.dataset.deptName || "";
         const section = btn.dataset.section || "";
         setDeptMgmtHeaderMode(false);
         if (baseKey === "spartenverwaltung") {
-            setHeaderTabSubtitle(deptName ? `${deptName} · Spartenmitglieder` : "Spartenmitglieder");
+            setHeaderTabSubtitle("Spartenmitglieder");
         } else {
-            setHeaderTabSubtitle(deptName ? `${deptName} · ${section}` : section);
+            setHeaderTabSubtitle(section);
         }
         enforcePermissions();
         toggleSidebar(false);
