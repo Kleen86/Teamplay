@@ -348,7 +348,7 @@
             <div class="panel-card">
                 <h2>Rollen &amp; Rechte – Berechtigungsmatrix</h2>
                 <p class="admin-note">
-                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Fehlt einer Rolle der Haken, ist der Eintrag für diese Rolle unsichtbar.
+                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Sparten-Menüpunkte gelten einheitlich für alle Sparten. Fehlt einer Rolle der Haken, ist der Eintrag für diese Rolle unsichtbar.
                 </p>
 
                 <div class="perm-toolbar">
@@ -1179,12 +1179,20 @@
         renderDeptMembersTab();
     }
 
+    function getSharedDepartmentMenuItems() {
+        return DEPARTMENT_SUBMENU_TEMPLATE.map(item => ({
+            key: item.baseKey,
+            baseKey: item.baseKey,
+            label: item.label
+        }));
+    }
+
     function buildDefaultMatrix(roles) {
         const matrix = { admin: {}, sparte_edit: {}, sparte_read: {} };
         const allKeys = [
             ...cfg.clubNav.flatMap(g => g.children.map(c => c.key)),
             ...EXTRA_ADMIN_ROWS.map(r => r.key),
-            ...cfg.deptNav.flatMap(g => g.children.flatMap(c => [c.key, c.baseKey].filter(Boolean))),
+            ...getSharedDepartmentMenuItems().map(c => c.key),
             ...cfg.tabs.map(t => t.permKey || slugKey(t.label))
         ];
 
@@ -1248,9 +1256,7 @@
 
     function syncMatrixWithMenu() {
         const vereinItems = cfg.clubNav.flatMap(g => g.children.map(c => ({ key: c.key, label: c.label })));
-        const spartenItems = cfg.deptNav.flatMap(g =>
-            g.children.map(c => ({ key: c.key, baseKey: c.baseKey, label: `${g.label}: ${c.label}` }))
-        );
+        const spartenItems = getSharedDepartmentMenuItems();
         const tabItems = cfg.tabs.map(t => ({ key: t.permKey || slugKey(t.label), label: t.label }));
         const adminRows = [
             ...vereinItems,
@@ -1258,14 +1264,20 @@
             ...tabItems.filter(t => !vereinItems.some(v => v.key === t.key))
         ];
 
-        const ensureEntries = (area, items, inheritBase = false) => {
+        const ensureEntries = (area, items, inheritLegacyDeptKeys = false) => {
             permState.matrix[area] = permState.matrix[area] || {};
             items.forEach(item => {
                 permState.matrix[area][item.key] = permState.matrix[area][item.key] || {};
                 permState.roles.forEach(role => {
                     if (typeof permState.matrix[area][item.key][role] !== "boolean") {
-                        const baseVal = inheritBase && item.baseKey ? permState.matrix[area]?.[item.baseKey]?.[role] : undefined;
-                        permState.matrix[area][item.key][role] = typeof baseVal === "boolean" ? baseVal : (role === "Admin");
+                        let legacyVal;
+                        if (inheritLegacyDeptKeys) {
+                            const legacyEntry = Object.entries(permState.matrix[area]).find(([k, v]) =>
+                                k.endsWith(`__${item.key}`) && typeof v?.[role] === "boolean"
+                            );
+                            if (legacyEntry) legacyVal = legacyEntry[1][role];
+                        }
+                        permState.matrix[area][item.key][role] = typeof legacyVal === "boolean" ? legacyVal : (role === "Admin");
                     }
                 });
             });
@@ -1283,6 +1295,7 @@
         if (role === "Admin" && (permKey === "rollen_rechte" || fallbackKey === "rollen_rechte")) return true;
 
         const m = permState.matrix || {};
+        const effectiveKey = fallbackKey || (permKey.includes("__") ? permKey.split("__").pop() : permKey);
         const checkKey = (key) => ({
             inAdmin: !!m.admin?.[key]?.[role],
             inEdit: !!m.sparte_edit?.[key]?.[role],
@@ -1290,11 +1303,11 @@
         });
 
         const hasExplicit =
-            Boolean(m.admin?.[permKey] && typeof m.admin[permKey][role] === "boolean") ||
-            Boolean(m.sparte_edit?.[permKey] && typeof m.sparte_edit[permKey][role] === "boolean") ||
-            Boolean(m.sparte_read?.[permKey] && typeof m.sparte_read[permKey][role] === "boolean");
+            Boolean(m.admin?.[effectiveKey] && typeof m.admin[effectiveKey][role] === "boolean") ||
+            Boolean(m.sparte_edit?.[effectiveKey] && typeof m.sparte_edit[effectiveKey][role] === "boolean") ||
+            Boolean(m.sparte_read?.[effectiveKey] && typeof m.sparte_read[effectiveKey][role] === "boolean");
 
-        const target = hasExplicit ? checkKey(permKey) : checkKey(fallbackKey || permKey);
+        const target = hasExplicit ? checkKey(effectiveKey) : checkKey(permKey);
         if (mode === "admin") return target.inAdmin;
         if (mode === "edit") return target.inEdit;
         if (mode === "read") return target.inRead || target.inEdit;
