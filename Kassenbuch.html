@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kassenbuch</title>
+    <script>
+        (function () {
+            try {
+                const valid = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+                const saved = localStorage.getItem("clubTheme_global") || localStorage.getItem("teamplay_club_theme_default") || "blue";
+                const safe = valid.has(saved) ? saved : "blue";
+                document.documentElement.dataset.theme = safe;
+                document.documentElement.classList.add("theme-" + safe);
+            } catch (_) {}
+        })();
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
@@ -168,6 +179,39 @@
 </div>
 
 <script>
+    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+    const THEME_CLASSES = Array.from(VALID_THEMES).map(t => `theme-${t}`);
+
+    function applyThemeImmediate(themeKey) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        document.documentElement.dataset.theme = safe;
+        document.body.dataset.theme = safe;
+        document.documentElement.classList.remove(...THEME_CLASSES);
+        document.body.classList.remove(...THEME_CLASSES);
+        document.documentElement.classList.add(`theme-${safe}`);
+        document.body.classList.add(`theme-${safe}`);
+    }
+
+    function readActiveTheme() {
+        try {
+            const globalTheme = localStorage.getItem("clubTheme_global");
+            if (globalTheme && VALID_THEMES.has(globalTheme)) return globalTheme;
+            const defaultTheme = localStorage.getItem("teamplay_club_theme_default");
+            if (defaultTheme && VALID_THEMES.has(defaultTheme)) return defaultTheme;
+        } catch (_) {}
+        return "blue";
+    }
+
+    applyThemeImmediate(readActiveTheme());
+
+    window.addEventListener("storage", (e) => {
+        if (e.key === "clubTheme_global" || (e.key && e.key.startsWith("teamplay_club_theme_"))) {
+            if (e.newValue && VALID_THEMES.has(e.newValue)) {
+                applyThemeImmediate(e.newValue);
+            }
+        }
+    });
+
     if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
