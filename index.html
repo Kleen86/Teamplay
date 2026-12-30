@@ -707,43 +707,55 @@
       const result = [];
       const seen = new Set();
 
-      const add = (id, name, icon = "") => {
-        const cleanName = String(name || "").trim();
+      const add = (id, name, icon = "", order = 999) => {
         const cleanId = String(id || "").trim();
+        const cleanName = String(name || cleanId).trim();
         if (!cleanName || !cleanId || seen.has(cleanId)) return;
         seen.add(cleanId);
-        result.push({ id: cleanId, name: cleanName, icon: String(icon || "").trim() });
+        result.push({
+          id: cleanId,
+          name: cleanName,
+          icon: String(icon || "").trim(),
+          order: Number.isFinite(Number(order)) ? Number(order) : 999
+        });
       };
 
       if (Array.isArray(rawList)) {
         rawList.forEach((entry, idx) => {
           if (!entry) return;
           if (typeof entry === "string") {
-            add(slugify(entry) || `dept_${idx}`, entry);
+            add(slugify(entry) || `dept_${idx}`, entry, "", idx);
           } else {
             add(
               entry.id || entry.key || entry.deptId || slugify(entry.name || entry.title || `dept_${idx}`),
               entry.name || entry.title || entry.label || entry.sparte || entry.id,
-              entry.icon || ""
+              entry.icon || "",
+              entry.order ?? idx
             );
           }
         });
       } else if (rawList && typeof rawList === "object") {
-        Object.entries(rawList).forEach(([key, entry]) => {
+        Object.entries(rawList).forEach(([key, entry], idx) => {
           if (!entry) return;
           if (typeof entry === "string") {
-            add(key, entry);
+            add(key, entry, "", idx);
           } else {
             add(
               entry.id || key,
               entry.name || entry.title || entry.label || entry.sparte || key,
-              entry.icon || ""
+              entry.icon || "",
+              entry.order ?? idx
             );
           }
         });
       }
 
-      return result.sort((a, b) => a.name.localeCompare(b.name, "de"));
+      return result.sort((a, b) => {
+        if (a.id === "allgemein" && b.id !== "allgemein") return -1;
+        if (b.id === "allgemein" && a.id !== "allgemein") return 1;
+        if (a.order !== b.order) return a.order - b.order;
+        return a.name.localeCompare(b.name, "de");
+      });
     }
 
     function resetDepartmentSelect(placeholder = "– Keine Sparte ausgewählt –", disabled = true) {
@@ -767,18 +779,17 @@
       let found = [];
       let lastError = null;
 
-      const cachedClub = clubsCache[clubId];
-      if (cachedClub?.departments) {
-        found = normalizeDepartments(cachedClub.departments);
-      }
-
-      if (!found.length) {
-        try {
-          const data = await dbGet(`/clubs/${clubId}/departments`);
-          if (data) found = normalizeDepartments(data);
-        } catch (err) {
-          lastError = err;
+      // Immer frisch aus /clubs/{clubId}/departments laden, damit neu angelegte Sparten sofort erscheinen
+      try {
+        const data = await dbGet(`/clubs/${clubId}/departments`);
+        if (data) {
+          found = normalizeDepartments(data);
+          if (clubsCache[clubId]) clubsCache[clubId].departments = data;
         }
+      } catch (err) {
+        lastError = err;
+        const cachedDepts = clubsCache[clubId]?.departments;
+        if (cachedDepts) found = normalizeDepartments(cachedDepts);
       }
 
       currentDepartments = found;
@@ -801,6 +812,10 @@
 
       departmentSelect.value = "";
       departmentSelect.disabled = !found.length;
+
+      if (!found.length && lastError && authMode === "register") {
+        setStatus(authStatus, `Hinweis: Sparten konnten nicht geladen werden (${lastError.message}).`, "warning");
+      }
     }
 
     function setSelectedClub(id, name, city = "") {
@@ -810,6 +825,7 @@
       selectedClubPill.textContent = `Ausgewählter Verein: ${name}`;
       selectedClubPill.classList.add("show");
       clubSearchResults.classList.remove("open");
+      clearStatus(authStatus);
       loadDepartmentsForClub(id).catch(() => {});
     }
 
@@ -821,8 +837,8 @@
       resetDepartmentSelect("– Erst Verein auswählen –", true);
     }
 
-    async function ensureClubsLoaded() {
-      if (Object.keys(clubsCache).length) return clubsCache;
+    async function ensureClubsLoaded(forceRefresh = false) {
+      if (!forceRefresh && Object.keys(clubsCache).length) return clubsCache;
       const clubs = await dbGet("/clubs");
       clubsCache = clubs || {};
       return clubsCache;
@@ -1000,7 +1016,6 @@
             createdAt: now
           });
 
-          // Beitrittsanfrage ausschließlich im Sparten-Ordner des Vereins ablegen
           if (selectedDeptId) {
             await dbPut(`/clubs/${selectedClubId}/departments/${selectedDeptId}/joinRequests/${userKey}`, {
               uid: userKey,
@@ -1197,8 +1212,7 @@
     document.getElementById("backToLoginBtn").addEventListener("click", () => {
       adminDashboard.classList.remove("open");
       authCard.classList.remove("hidden");
-      clubsCache = {};
-      ensureClubsLoaded().catch(() => {});
+      ensureClubsLoaded(true).catch(() => {});
     });
 
     document.getElementById("adminLogoutBtn").addEventListener("click", () => {
@@ -1232,6 +1246,8 @@
             id: "allgemein",
             name: "Allgemein",
             icon: "🏅",
+            order: 0,
+            isDefault: true,
             createdAt: new Date().toISOString()
           }
         },
