@@ -13,7 +13,7 @@
                 const session = rawSession ? JSON.parse(rawSession) : null;
                 const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
                 const keys = [
-                    "clubTheme_global",
+                    clubId ? `clubTheme_${clubId}` : "",
                     clubId ? `teamplay_club_theme_${clubId}` : "",
                     "teamplay_club_theme_default",
                     "teamplay_active_theme"
@@ -22,7 +22,7 @@
                     const v = localStorage.getItem(k);
                     if (v && VALID.has(v)) { theme = v; break; }
                 }
-                if (!localStorage.getItem("clubTheme_global") && theme === "blue") {
+                if (theme === "blue") {
                     const vRaw = localStorage.getItem("verein_local_v1");
                     if (vRaw) {
                         const vt = JSON.parse(vRaw)?.theme;
@@ -40,66 +40,205 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        :root {
+        :root,
+        :root[data-theme="blue"],
+        html[data-theme="blue"], body[data-theme="blue"], .theme-blue {
+            --crest-blue: #0b5ba8;
             --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-            --text-muted: #64748b;
+            --crest-mid: #1d70b8;
+            --crest-primary: #0b5ba8;
+            --crest-soft: #eef5fc;
+            --crest-border: #c5dcf2;
+            --body-bg-start: #e7f1fb;
+            --body-bg-end: #f7faff;
+            --bg: #f4f8fd;
+            --surface: #ffffff;
+            --text: #0c2d4e;
+            --text-muted: #547291;
+            --btn-text: #ffffff;
+            --active-ring: rgba(8, 67, 125, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #04203d 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
+            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
         }
 
-        html[data-theme="blue"], body[data-theme="blue"], .theme-blue {
-            --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-        }
+        :root[data-theme="yellow"],
         html[data-theme="yellow"], body[data-theme="yellow"], .theme-yellow {
+            --crest-blue: #ca8a04;
             --crest-dark: #854d0e;
+            --crest-mid: #eab308;
             --crest-primary: #ca8a04;
             --crest-soft: #fefce8;
             --crest-border: #fde047;
+            --body-bg-start: #fef9c3;
+            --body-bg-end: #fffef5;
+            --bg: #fefce8;
+            --text: #422006;
+            --text-muted: #713f12;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #713f12 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #422006 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(133, 77, 14, 0.28);
+            --shadow-sm: 0 2px 10px rgba(133, 77, 14, 0.09);
+            --shadow-md: 0 12px 32px rgba(133, 77, 14, 0.16);
         }
+
+        :root[data-theme="green"],
         html[data-theme="green"], body[data-theme="green"], .theme-green {
+            --crest-blue: #15803d;
             --crest-dark: #14532d;
+            --crest-mid: #22c55e;
             --crest-primary: #15803d;
             --crest-soft: #f0fdf4;
-            --crest-border: #86efac;
+            --crest-border: #bbf7d0;
+            --body-bg-start: #dcfce7;
+            --body-bg-end: #f7fef9;
+            --bg: #f0fdf4;
+            --text: #052e16;
+            --text-muted: #166534;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #0f3f22 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #052e16 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(20, 83, 45, 0.28);
+            --shadow-sm: 0 2px 10px rgba(21, 128, 61, 0.09);
+            --shadow-md: 0 12px 32px rgba(20, 83, 45, 0.16);
         }
+
+        :root[data-theme="red"],
         html[data-theme="red"], body[data-theme="red"], .theme-red {
+            --crest-blue: #b91c1c;
             --crest-dark: #7f1d1d;
+            --crest-mid: #ef4444;
             --crest-primary: #b91c1c;
             --crest-soft: #fef2f2;
-            --crest-border: #fca5a5;
+            --crest-border: #fecaca;
+            --body-bg-start: #fee2e2;
+            --body-bg-end: #fff8f8;
+            --bg: #fef2f2;
+            --text: #450a0a;
+            --text-muted: #991b1b;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #631414 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #450a0a 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(127, 29, 29, 0.28);
+            --shadow-sm: 0 2px 10px rgba(185, 28, 28, 0.09);
+            --shadow-md: 0 12px 32px rgba(127, 29, 29, 0.16);
         }
+
+        :root[data-theme="brown"],
         html[data-theme="brown"], body[data-theme="brown"], .theme-brown {
+            --crest-blue: #78350f;
             --crest-dark: #451a03;
+            --crest-mid: #b45309;
             --crest-primary: #78350f;
-            --crest-soft: #fffbeb;
-            --crest-border: #fcd34d;
+            --crest-soft: #fdf8f6;
+            --crest-border: #e7d5c9;
+            --body-bg-start: #f5ebe3;
+            --body-bg-end: #fcfaf8;
+            --bg: #fdf8f6;
+            --text: #2c1206;
+            --text-muted: #6b442a;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #331302 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #2c1206 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(69, 26, 3, 0.28);
+            --shadow-sm: 0 2px 10px rgba(120, 53, 15, 0.09);
+            --shadow-md: 0 12px 32px rgba(69, 26, 3, 0.16);
         }
+
+        :root[data-theme="purple"],
         html[data-theme="purple"], body[data-theme="purple"], .theme-purple {
+            --crest-blue: #6d28d9;
             --crest-dark: #4c1d95;
-            --crest-primary: #7e22ce;
-            --crest-soft: #faf5ff;
-            --crest-border: #d8b4fe;
+            --crest-mid: #8b5cf6;
+            --crest-primary: #6d28d9;
+            --crest-soft: #f5f3ff;
+            --crest-border: #ddd6fe;
+            --body-bg-start: #ede9fe;
+            --body-bg-end: #faf9ff;
+            --bg: #f5f3ff;
+            --text: #2e1065;
+            --text-muted: #5b21b6;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #3b1575 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #2e1065 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(76, 29, 149, 0.28);
+            --shadow-sm: 0 2px 10px rgba(109, 40, 217, 0.09);
+            --shadow-md: 0 12px 32px rgba(76, 29, 149, 0.16);
         }
+
+        :root[data-theme="magenta"],
         html[data-theme="magenta"], body[data-theme="magenta"], .theme-magenta {
-            --crest-dark: #831843;
-            --crest-primary: #be185d;
-            --crest-soft: #fdf2f8;
-            --crest-border: #f9a8d4;
+            --crest-blue: #a21caf;
+            --crest-dark: #701a75;
+            --crest-mid: #d946ef;
+            --crest-primary: #a21caf;
+            --crest-soft: #fdf4ff;
+            --crest-border: #f5d0fe;
+            --body-bg-start: #fae8ff;
+            --body-bg-end: #fefaff;
+            --bg: #fdf4ff;
+            --text: #4a044e;
+            --text-muted: #86198f;
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #58145c 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #4a044e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --active-ring: rgba(112, 26, 117, 0.28);
+            --shadow-sm: 0 2px 10px rgba(162, 28, 175, 0.09);
+            --shadow-md: 0 12px 32px rgba(112, 26, 117, 0.16);
         }
 
         .menu-group { display: flex; flex-direction: column; margin-bottom: 0.35rem; }
         .menu-main-btn {
             width: 100%; display: flex; align-items: center; justify-content: space-between;
             gap: 0.5rem; padding: 0.62rem 0.85rem; border: none; border-radius: 8px;
-            background: var(--crest-dark, #08437d); color: #f8fafc; font-size: 0.9rem;
+            background: var(--header-gradient); color: var(--btn-text, #ffffff); font-size: 0.9rem;
             font-weight: 700; text-align: left; cursor: pointer; transition: background 0.15s ease;
         }
-        .menu-main-btn:hover { background: var(--crest-primary, #0a549c); }
+        .menu-main-btn:hover { background: var(--header-gradient-hover); }
         .hidden { display: none !important; }
+
+        /* Farbauswahl im Vorlagen-Stil */
+        .theme-picker-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 0.6rem;
+            margin-top: 0.55rem;
+        }
+        .theme-choice-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.6rem 0.75rem;
+            border-radius: 10px;
+            border: 2px solid var(--crest-border);
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            font-weight: 800;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: left;
+        }
+        .theme-choice-btn:hover:not(:disabled) {
+            border-color: var(--crest-blue);
+            transform: translateY(-1px);
+        }
+        .theme-choice-btn.active {
+            border-color: var(--crest-dark);
+            box-shadow: 0 0 0 3px var(--active-ring);
+            background: #ffffff;
+        }
+        .theme-swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+        }
 
         #scheduleTargetMode { width: auto; min-width: 105px; max-width: 155px; }
         .dept-create-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; position: relative; }
@@ -118,7 +257,7 @@
             height: 36px; border: 1px solid transparent; border-radius: 7px;
             background: var(--crest-soft); font-size: 1.1rem; cursor: pointer;
         }
-        .icon-choice-btn.selected, .icon-choice-btn:hover { border-color: var(--crest-primary); background: var(--crest-soft); }
+        .icon-choice-btn.selected, .icon-choice-btn:hover { border-color: var(--crest-blue); background: var(--crest-soft); }
         .schedule-form-grid {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
             gap: 0.6rem; align-items: end; margin-top: 0.65rem;
@@ -220,17 +359,11 @@
             </div>
 
             <div class="panel-card" style="margin-top:0.85rem;">
-                <h2>Vereinsfarbe</h2>
-                <p class="admin-note">Farbschema für den gesamten Verein.</p>
-                <div class="theme-picker" id="clubThemePicker" style="margin-top:0.65rem;">
-                    <button type="button" class="theme-btn" data-theme="blue"><span class="theme-swatch" style="background:#1d4ed8;"></span>Blau</button>
-                    <button type="button" class="theme-btn" data-theme="yellow"><span class="theme-swatch" style="background:#ca8a04;"></span>Gelb</button>
-                    <button type="button" class="theme-btn" data-theme="green"><span class="theme-swatch" style="background:#15803d;"></span>Grün</button>
-                    <button type="button" class="theme-btn" data-theme="red"><span class="theme-swatch" style="background:#b91c1c;"></span>Rot</button>
-                    <button type="button" class="theme-btn" data-theme="brown"><span class="theme-swatch" style="background:#78350f;"></span>Braun</button>
-                    <button type="button" class="theme-btn" data-theme="purple"><span class="theme-swatch" style="background:#7e22ce;"></span>Lila</button>
-                    <button type="button" class="theme-btn" data-theme="magenta"><span class="theme-swatch" style="background:#be185d;"></span>Magenta</button>
-                </div>
+                <h2>Vereinsfarbe (Grundansicht)</h2>
+                <p class="admin-note">
+                    Legt den Farbverlauf (dunkel → hell) für Header und Schaltflächen sowie die sanfte Hintergrundfarbe des Vereins fest.
+                </p>
+                <div class="theme-picker-grid" id="clubThemePicker" role="radiogroup" aria-label="Vereinsfarbe wählen"></div>
                 <div class="profile-feedback" id="themeFeedback"></div>
             </div>
         </section>
@@ -435,28 +568,21 @@
         { icon: "🤸", label: "Turnen" }, { icon: "🏸", label: "Badminton" }, { icon: "🚴", label: "Radsport" }
     ];
 
+    const CLUB_THEMES = [
+        { key: "blue",    label: "Blau",    dark: "#08437d", main: "#0b5ba8", light: "#1d70b8", soft: "#eef5fc" },
+        { key: "yellow",  label: "Gelb",    dark: "#854d0e", main: "#ca8a04", light: "#eab308", soft: "#fefce8" },
+        { key: "green",   label: "Grün",    dark: "#14532d", main: "#15803d", light: "#22c55e", soft: "#f0fdf4" },
+        { key: "red",     label: "Rot",     dark: "#7f1d1d", main: "#b91c1c", light: "#ef4444", soft: "#fef2f2" },
+        { key: "brown",   label: "Braun",   dark: "#451a03", main: "#78350f", light: "#b45309", soft: "#fdf8f6" },
+        { key: "purple",  label: "Lila",    dark: "#4c1d95", main: "#6d28d9", light: "#8b5cf6", soft: "#f5f3ff" },
+        { key: "magenta", label: "Magenta", dark: "#701a75", main: "#a21caf", light: "#d946ef", soft: "#fdf4ff" }
+    ];
+    const VALID_THEMES = new Set(CLUB_THEMES.map(t => t.key));
+
     const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
-    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
 
     function getThemeCacheKey(clubId) {
-        return `teamplay_club_theme_${clubId || "default"}`;
-    }
-
-    function readResolvedClubTheme(clubId = "") {
-        try {
-            const globalVal = localStorage.getItem("clubTheme_global");
-            if (globalVal && VALID_THEMES.has(globalVal)) return globalVal;
-            const keys = [
-                clubId ? getThemeCacheKey(clubId) : "",
-                getThemeCacheKey("default"),
-                "teamplay_active_theme"
-            ].filter(Boolean);
-            for (const k of keys) {
-                const v = localStorage.getItem(k);
-                if (v && VALID_THEMES.has(v)) return v;
-            }
-        } catch (_) {}
-        return "blue";
+        return `clubTheme_${clubId || "default"}`;
     }
 
     function applyThemeClassToDoc(doc, themeKey) {
@@ -473,19 +599,17 @@
 
     function applyClubTheme(themeKey, activeClubId, targetDoc = document) {
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
-        const resolvedClubId = activeClubId || getActiveClubId();
         applyThemeClassToDoc(targetDoc, safe);
         try {
-            localStorage.setItem("clubTheme_global", safe);
             localStorage.setItem("teamplay_active_theme", safe);
-            if (resolvedClubId) localStorage.setItem(getThemeCacheKey(resolvedClubId), safe);
-            localStorage.setItem(getThemeCacheKey("default"), safe);
+            localStorage.setItem(getThemeCacheKey(activeClubId), safe);
+            if (activeClubId) localStorage.setItem(`teamplay_club_theme_${activeClubId}`, safe);
         } catch (_) {}
 
         try {
             if (window.parent && window.parent !== window) {
                 if (typeof window.parent.applyClubTheme === "function") {
-                    window.parent.applyClubTheme(safe, resolvedClubId, window.parent.document);
+                    window.parent.applyClubTheme(safe, activeClubId, window.parent.document);
                 } else {
                     applyThemeClassToDoc(window.parent.document, safe);
                 }
@@ -495,6 +619,7 @@
                 });
             }
         } catch (_) {}
+        if (targetDoc === document) renderThemePicker();
     }
 
     window.applyClubTheme = applyClubTheme;
@@ -514,28 +639,6 @@
         const session = loadUserSession();
         return String(session?.clubId || "").trim();
     }
-
-    window.addEventListener("storage", (e) => {
-        const clubId = getActiveClubId();
-        const targetKey = getThemeCacheKey(clubId);
-        if (
-            e.key === "clubTheme_global" ||
-            e.key === targetKey ||
-            e.key === "teamplay_club_theme_default" ||
-            e.key === "teamplay_active_theme" ||
-            (e.key && e.key.startsWith("teamplay_club_theme_"))
-        ) {
-            const nextTheme = (e.newValue && VALID_THEMES.has(e.newValue))
-                ? e.newValue
-                : readResolvedClubTheme(clubId);
-            if (VALID_THEMES.has(nextTheme) && appState.theme !== nextTheme) {
-                appState.theme = nextTheme;
-                saveState();
-                applyClubTheme(nextTheme, clubId);
-                syncThemePickerUI();
-            }
-        }
-    });
 
     function getActiveClubName() {
         const session = loadUserSession();
@@ -602,7 +705,13 @@
 
     function createInitialState() {
         const clubId = getActiveClubId();
-        const cachedTheme = readResolvedClubTheme(clubId);
+        let cachedTheme = "blue";
+        try {
+            const k = localStorage.getItem(getThemeCacheKey(clubId))
+                || (clubId ? localStorage.getItem(`teamplay_club_theme_${clubId}`) : null)
+                || localStorage.getItem("teamplay_active_theme");
+            if (k && VALID_THEMES.has(k)) cachedTheme = k;
+        } catch (_) {}
         return {
             clubId, clubName: getActiveClubName(), logoDataUrl: "", theme: cachedTheme,
             departments: sanitizeDepartmentList([]), halls: ["Sporthalle Mitte"],
@@ -624,10 +733,7 @@
                     if (base.clubId && cMap[base.clubId]) logoDataUrl = cMap[base.clubId];
                 } catch {}
             }
-            const hasExplicitGlobal = VALID_THEMES.has(localStorage.getItem("clubTheme_global") || "");
-            const theme = hasExplicitGlobal
-                ? base.theme
-                : (VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme);
+            const theme = VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme;
             return {
                 ...base, ...parsed, logoDataUrl, theme,
                 departments: sanitizeDepartmentList(parsed.departments),
@@ -645,6 +751,7 @@
             localStorage.setItem(DEPTS_CACHE_STORAGE_KEY, JSON.stringify(deptPayload));
             const clubId = getActiveClubId();
             if (clubId) {
+                localStorage.setItem(getThemeCacheKey(clubId), appState.theme);
                 const cRaw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
                 const cMap = cRaw ? JSON.parse(cRaw) : {};
                 if (appState.logoDataUrl) cMap[clubId] = appState.logoDataUrl;
@@ -685,6 +792,21 @@
     let draggedDeptId = null;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
+
+    window.addEventListener("storage", (e) => {
+        const clubId = getActiveClubId();
+        const targetKeys = new Set([
+            getThemeCacheKey(clubId),
+            clubId ? `teamplay_club_theme_${clubId}` : "",
+            "teamplay_club_theme_default",
+            "teamplay_active_theme"
+        ].filter(Boolean));
+        if (targetKeys.has(e.key) && e.newValue && VALID_THEMES.has(e.newValue) && appState.theme !== e.newValue) {
+            appState.theme = e.newValue;
+            saveState();
+            applyClubTheme(e.newValue, clubId);
+        }
+    });
 
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
@@ -732,10 +854,41 @@
 
     document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab)));
 
-    function syncThemePickerUI() {
+    function renderThemePicker() {
+        const container = document.getElementById("clubThemePicker");
+        if (!container) return;
         const currentTheme = VALID_THEMES.has(appState.theme) ? appState.theme : "blue";
-        document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
-            btn.classList.toggle("active", btn.dataset.theme === currentTheme);
+        container.innerHTML = "";
+
+        CLUB_THEMES.forEach((t) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "theme-choice-btn" + (t.key === currentTheme ? " active" : "");
+            btn.setAttribute("role", "radio");
+            btn.setAttribute("aria-checked", String(t.key === currentTheme));
+
+            const swatch = document.createElement("span");
+            swatch.className = "theme-swatch";
+            swatch.style.background = `linear-gradient(135deg, ${t.dark} 0%, ${t.main} 52%, ${t.soft} 100%)`;
+
+            const label = document.createElement("span");
+            label.textContent = t.label;
+
+            btn.append(swatch, label);
+            btn.addEventListener("click", async () => {
+                appState.theme = t.key;
+                saveState();
+                applyClubTheme(t.key, getActiveClubId());
+                const clubId = getActiveClubId();
+                if (clubId) {
+                    try {
+                        await dbPatch(`/clubs/${clubId}`, { theme: t.key });
+                        await dbPatch(`/clubs/${clubId}/settings`, { theme: t.key });
+                    } catch (_) {}
+                }
+                setFeedback("themeFeedback", `Vereinsfarbe „${t.label}“ gespeichert.`);
+            });
+            container.appendChild(btn);
         });
     }
 
@@ -755,7 +908,6 @@
         }
         const currentTheme = VALID_THEMES.has(appState.theme) ? appState.theme : "blue";
         applyClubTheme(currentTheme, getActiveClubId());
-        syncThemePickerUI();
     }
 
     document.getElementById("logoFileInput").addEventListener("change", async (e) => {
@@ -790,25 +942,6 @@
             } catch {}
         }
         setFeedback("logoFeedback", "Vereinslogo entfernt.");
-    });
-
-    document.querySelectorAll("#clubThemePicker .theme-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-            const theme = btn.dataset.theme;
-            if (!VALID_THEMES.has(theme)) return;
-            appState.theme = theme;
-            saveState();
-            applyClubTheme(theme, getActiveClubId());
-            syncThemePickerUI();
-            const clubId = getActiveClubId();
-            if (clubId) {
-                try {
-                    await dbPatch(`/clubs/${clubId}`, { theme });
-                    await dbPatch(`/clubs/${clubId}/settings`, { theme });
-                } catch {}
-            }
-            setFeedback("themeFeedback", `Vereinsfarbe auf „${btn.textContent.trim()}“ gesetzt.`);
-        });
     });
 
     function buildIconPopover(popoverEl, currentIcon, onSelect) {
@@ -1255,8 +1388,7 @@
             else if (club.settings?.logoDataUrl) appState.logoDataUrl = club.settings.logoDataUrl;
 
             const remoteTheme = club.theme || club.settings?.theme;
-            const hasExplicitGlobal = VALID_THEMES.has(localStorage.getItem("clubTheme_global") || "");
-            if (remoteTheme && VALID_THEMES.has(remoteTheme) && !hasExplicitGlobal) {
+            if (remoteTheme && VALID_THEMES.has(remoteTheme)) {
                 appState.theme = remoteTheme;
                 applyClubTheme(remoteTheme, clubId);
             }
