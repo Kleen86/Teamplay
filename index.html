@@ -513,6 +513,13 @@
         <div class="selected-club-pill" id="selectedClubPill"></div>
       </div>
 
+      <div class="field hidden" id="departmentField">
+        <label for="departmentSelect">Sparte (optional)</label>
+        <select id="departmentSelect" disabled>
+          <option value="">– Keine Sparte ausgewählt –</option>
+        </select>
+      </div>
+
       <div class="field hidden" id="nameField">
         <label for="fullName">Name *</label>
         <input type="text" id="fullName" placeholder="Max Mustermann" autocomplete="name" />
@@ -636,6 +643,7 @@
     let clubsCache = {};
     let selectedClubId = "";
     let selectedClubName = "";
+    let currentDepartments = [];
 
     const authCard = document.getElementById("authCard");
     const adminDashboard = document.getElementById("adminDashboard");
@@ -648,6 +656,8 @@
     const clubSearchInput = document.getElementById("clubSearchInput");
     const clubSearchResults = document.getElementById("clubSearchResults");
     const selectedClubPill = document.getElementById("selectedClubPill");
+    const departmentField = document.getElementById("departmentField");
+    const departmentSelect = document.getElementById("departmentSelect");
     const nameField = document.getElementById("nameField");
     const forgotRow = document.getElementById("forgotRow");
     const submitAuthBtn = document.getElementById("submitAuthBtn");
@@ -696,7 +706,7 @@
 
     async function dbGet(path) {
       const url = `${DB_URL}${path}.json`;
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
       return res.json();
     }
@@ -738,6 +748,106 @@
         .slice(0, 40) || "verein";
     }
 
+    function normalizeDepartments(rawList) {
+      const result = [];
+      const seen = new Set();
+
+      const add = (id, name, icon = "") => {
+        const cleanName = String(name || "").trim();
+        const cleanId = String(id || "").trim();
+        if (!cleanName || !cleanId || seen.has(cleanId)) return;
+        seen.add(cleanId);
+        result.push({ id: cleanId, name: cleanName, icon: String(icon || "").trim() });
+      };
+
+      if (Array.isArray(rawList)) {
+        rawList.forEach((entry, idx) => {
+          if (!entry) return;
+          if (typeof entry === "string") {
+            add(slugify(entry) || `dept_${idx}`, entry);
+          } else {
+            add(
+              entry.id || entry.key || entry.deptId || slugify(entry.name || entry.title || `dept_${idx}`),
+              entry.name || entry.title || entry.label || entry.sparte || entry.id,
+              entry.icon || ""
+            );
+          }
+        });
+      } else if (rawList && typeof rawList === "object") {
+        Object.entries(rawList).forEach(([key, entry]) => {
+          if (!entry) return;
+          if (typeof entry === "string") {
+            add(key, entry);
+          } else {
+            add(
+              entry.id || key,
+              entry.name || entry.title || entry.label || entry.sparte || key,
+              entry.icon || ""
+            );
+          }
+        });
+      }
+
+      return result.sort((a, b) => a.name.localeCompare(b.name, "de"));
+    }
+
+    function resetDepartmentSelect(placeholder = "– Keine Sparte ausgewählt –", disabled = true) {
+      currentDepartments = [];
+      departmentSelect.innerHTML = "";
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = placeholder;
+      departmentSelect.appendChild(opt);
+      departmentSelect.value = "";
+      departmentSelect.disabled = disabled;
+    }
+
+    async function loadDepartmentsForClub(clubId) {
+      if (!clubId) {
+        resetDepartmentSelect("– Erst Verein auswählen –", true);
+        return;
+      }
+
+      resetDepartmentSelect("Lade Sparten…", true);
+      const candidatePaths = [
+        `/clubs/${clubId}/departments`,
+        `/clubs/${clubId}/sparten`,
+        `/clubs/${clubId}/verein/departments`
+      ];
+
+      let found = [];
+      for (const path of candidatePaths) {
+        try {
+          const data = await dbGet(path);
+          if (data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0)) {
+            found = normalizeDepartments(data);
+            if (found.length) break;
+          }
+        } catch (_) {}
+      }
+
+      currentDepartments = found;
+      departmentSelect.innerHTML = "";
+
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = found.length
+        ? "– Keine Sparte (optional) –"
+        : "– Keine Sparten im Verein angelegt –";
+      departmentSelect.appendChild(emptyOpt);
+
+      found.forEach((dept) => {
+        const opt = document.createElement("option");
+        opt.value = dept.id;
+        opt.textContent = dept.icon ? `${dept.icon} ${dept.name}` : dept.name;
+        opt.dataset.deptName = dept.name;
+        departmentSelect.appendChild(opt);
+      });
+
+      departmentSelect.value = "";
+      departmentSelect.disabled = !found.length;
+    }
+
     function setSelectedClub(id, name, city = "") {
       selectedClubId = id;
       selectedClubName = name;
@@ -745,6 +855,7 @@
       selectedClubPill.textContent = `Ausgewählter Verein: ${name}`;
       selectedClubPill.classList.add("show");
       clubSearchResults.classList.remove("open");
+      loadDepartmentsForClub(id).catch(() => {});
     }
 
     function clearSelectedClub() {
@@ -752,6 +863,7 @@
       selectedClubName = "";
       selectedClubPill.textContent = "";
       selectedClubPill.classList.remove("show");
+      resetDepartmentSelect("– Erst Verein auswählen –", true);
     }
 
     async function ensureClubsLoaded() {
@@ -829,11 +941,15 @@
       tabLogin.setAttribute("aria-selected", String(isLogin));
       tabRegister.setAttribute("aria-selected", String(!isLogin));
 
+      departmentField.classList.toggle("hidden", isLogin);
       nameField.classList.toggle("hidden", isLogin);
       forgotRow.classList.toggle("hidden", !isLogin);
       submitAuthBtn.textContent = isLogin ? "Einloggen" : "Registrieren";
       if (!preserveStatus) {
         clearStatus(authStatus);
+      }
+      if (!isLogin && selectedClubId) {
+        loadDepartmentsForClub(selectedClubId).catch(() => {});
       }
       ensureClubsLoaded().catch(() => {});
     }
@@ -894,40 +1010,80 @@
           const isFirstUser = existingUserCount === 0;
           const role = isFirstUser ? "admin" : "member";
           const now = new Date().toISOString();
+          const nowMs = Date.now();
+
+          const selectedDeptId = departmentSelect.value.trim();
+          const selectedDeptObj = currentDepartments.find((d) => d.id === selectedDeptId) || null;
+          const nameParts = fullName.split(/\s+/);
+          const firstName = nameParts[0] || fullName;
+          const lastName = nameParts.slice(1).join(" ");
 
           const userRecord = {
+            uid: userKey,
             name: fullName,
+            firstName,
+            lastName,
             email,
             clubId: selectedClubId,
             clubName,
             role,
             isFirstUser,
             approved: false,
+            requestedDepartmentId: selectedDeptId || null,
+            requestedDepartmentName: selectedDeptObj?.name || null,
             passwordHash: pwHash,
             createdAt: now
           };
 
           await dbPut(`/clubs/${selectedClubId}/users/${userKey}`, userRecord);
           await dbPut(`/users/${userKey}`, {
+            uid: userKey,
             email,
             name: fullName,
+            firstName,
+            lastName,
             clubId: selectedClubId,
             clubName,
             role,
             isFirstUser,
             approved: false,
+            requestedDepartmentId: selectedDeptId || null,
+            requestedDepartmentName: selectedDeptObj?.name || null,
             passwordHash: pwHash,
             createdAt: now
           });
 
+          if (selectedDeptId) {
+            await dbPut(`/clubs/${selectedClubId}/departments/${selectedDeptId}/joinRequests/${userKey}`, {
+              uid: userKey,
+              name: fullName,
+              firstName,
+              lastName,
+              email,
+              clubId: selectedClubId,
+              deptId: selectedDeptId,
+              deptName: selectedDeptObj?.name || selectedDeptId,
+              status: "pending",
+              requestedAt: nowMs,
+              createdAt: now
+            });
+          }
+
           document.getElementById("password").value = "";
           document.getElementById("fullName").value = "";
+          departmentSelect.value = "";
           setAuthMode("login", true);
 
           if (isFirstUser) {
             setStatus(
               authStatus,
               "Registrierung erfolgreich! Du bist der erste Nutzer des Vereins und musst auf die Freigabe des Boardadmins warten. Erst danach kannst du dich einloggen.",
+              "warning"
+            );
+          } else if (selectedDeptId && selectedDeptObj) {
+            setStatus(
+              authStatus,
+              `Registrierung erfolgreich! Deine Anfrage liegt nun im Verein und in der Sparte „${selectedDeptObj.name}“ zur Freigabe.`,
               "warning"
             );
           } else {
@@ -960,11 +1116,13 @@
         }
 
         const sessionData = {
+          uid: clubUser.uid || userKey,
           email: clubUser.email,
           name: clubUser.name || "",
           clubId: selectedClubId,
           clubName,
           role: clubUser.role || "member",
+          departmentRoles: clubUser.departmentRoles || clubUser.rolesByDepartment || {},
           approved: true,
           loggedInAt: new Date().toISOString()
         };
