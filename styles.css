@@ -282,12 +282,13 @@ body.dept-mgmt-only-tab #headerTitle {
     background: rgba(255, 255, 255, 0.26);
 }
 
+/* Rollenbezeichnung im Header um 20 % verkleinert (0.78rem -> 0.624rem) */
 .role-pill {
     display: inline-flex;
     align-items: center;
-    padding: 0.24rem 0.65rem;
+    padding: 0.2rem 0.52rem;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: calc(0.78rem * 0.8);
     font-weight: 700;
     background: var(--crest-badge-bg);
     color: var(--crest-dark);
