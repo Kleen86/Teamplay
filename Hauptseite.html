@@ -944,6 +944,28 @@
         syncHostHeaderNow();
     }
 
+    function resizeVereinFrame(frame) {
+        if (!frame) return;
+        try {
+            const fDoc = frame.contentDocument;
+            if (!fDoc) return;
+            const h = Math.max(
+                fDoc.body?.scrollHeight || 0,
+                fDoc.documentElement?.scrollHeight || 0
+            );
+            if (h > 200) frame.style.height = `${h + 32}px`;
+        } catch (_) {}
+    }
+
+    window.addEventListener("message", (event) => {
+        const data = event.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
+            const frame = document.getElementById("vereinEmbedFrame");
+            if (frame && data.height > 200) frame.style.height = `${data.height + 24}px`;
+        }
+    });
+
     async function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, forceReload = false) {
         const pageCfg = SUBMENU_PAGES[pageKey];
         const slot = document.getElementById("embeddedPageSlot");
@@ -953,12 +975,12 @@
         if (clubId) sessionStorage.setItem("activeClubId", clubId);
         if (deptContext?.deptId) sessionStorage.setItem("activeDeptId", deptContext.deptId);
 
-        const queryParts = [`_ts=${Date.now()}`];
+        const queryParts = [`embed=1`, `_ts=${Date.now()}`];
         if (clubId) queryParts.push(`club=${encodeURIComponent(clubId)}`);
         if (deptContext?.deptId) queryParts.push(`dept=${encodeURIComponent(deptContext.deptId)}`);
         const requestUrl = `${pageCfg.url}?${queryParts.join("&")}`;
 
-        // Verein.html / Mein Verein als echtes Iframe laden, damit Firebase-Sync, CSS & Skripte 1:1 laufen
+        // Verein.html / Mein Verein als echtes Iframe laden, aber eigenen Header/Sidebar ausblenden
         if (pageKey === "verein" || pageKey === "mein_verein") {
             document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
             document.getElementById("mgmtTabsBarWrap")?.classList.add("hidden");
@@ -970,6 +992,7 @@
                     { type: "teamplay:refresh", clubId, deptId: deptContext?.deptId || "" },
                     "*"
                 );
+                resizeVereinFrame(existingFrame);
                 syncHostHeaderNow();
                 return;
             }
@@ -981,15 +1004,32 @@
                     data-dept-id="${escapeAttr(deptContext?.deptId || "")}"
                     src="${escapeAttr(requestUrl)}"
                     title="${escapeAttr(fallbackTitle || pageCfg.title)}"
-                    style="width:100%; min-height:78vh; border:0; display:block;"
+                    style="width:100%; min-height:80vh; border:0; display:block;"
                 ></iframe>
             `;
 
             const frame = document.getElementById("vereinEmbedFrame");
             frame?.addEventListener("load", () => {
                 try {
-                    applyThemeClassToDoc(frame.contentDocument, currentClubTheme);
+                    const fDoc = frame.contentDocument;
+                    if (fDoc) {
+                        applyThemeClassToDoc(fDoc, currentClubTheme);
+                        if (!fDoc.querySelector('style[data-host-embed-hide="1"]')) {
+                            const hideStyle = fDoc.createElement("style");
+                            hideStyle.setAttribute("data-host-embed-hide", "1");
+                            hideStyle.textContent = `
+                                header, .sidebar, .sidebar-overlay { display: none !important; }
+                                body { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; }
+                                main, .page-stack, .container { max-width: 100% !important; width: 100% !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+                            `;
+                            fDoc.head?.appendChild(hideStyle);
+                        }
+                        resizeVereinFrame(frame);
+                        setTimeout(() => resizeVereinFrame(frame), 300);
+                        setTimeout(() => resizeVereinFrame(frame), 1000);
+                    }
                 } catch (_) {}
+
                 frame.contentWindow?.postMessage(
                     { type: "teamplay:refresh", clubId, deptId: deptContext?.deptId || "" },
                     "*"
