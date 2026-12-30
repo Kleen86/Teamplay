@@ -11,9 +11,11 @@
             try {
                 const rawSession = localStorage.getItem("teamplay_user_session") || sessionStorage.getItem("teamplay_user_session");
                 const session = rawSession ? JSON.parse(rawSession) : null;
-                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
+                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || new URLSearchParams(window.location.search).get("club") || "";
                 const keys = [
+                    clubId ? `clubTheme_${clubId}` : "",
                     clubId ? `teamplay_club_theme_${clubId}` : "",
+                    "clubTheme_default",
                     "teamplay_club_theme_default",
                     "teamplay_active_theme"
                 ].filter(Boolean);
@@ -38,55 +40,168 @@
     </script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        :root {
+        :root,
+        :root[data-theme="blue"],
+        html[data-theme="blue"],
+        body[data-theme="blue"],
+        .theme-blue {
+            --crest-blue: #0b5ba8;
             --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-            --text-muted: #64748b;
+            --crest-mid: #1d70b8;
+            --crest-primary: #1d70b8;
+            --crest-soft: #eef5fc;
+            --crest-border: #c5dcf2;
+            --body-bg-start: #e7f1fb;
+            --body-bg-end: #f7faff;
+            --bg: #f4f8fd;
+            --surface: #ffffff;
+            --text: #0c2d4e;
+            --text-muted: #547291;
+            --btn-text: #ffffff;
+            --active-ring: rgba(8, 67, 125, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #04203d 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
+            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
         }
 
-        html[data-theme="blue"], body[data-theme="blue"], .theme-blue {
-            --crest-dark: #08437d;
-            --crest-primary: #1d4ed8;
-            --crest-soft: #eef4fa;
-            --crest-border: #c6d8ec;
-        }
-        html[data-theme="yellow"], body[data-theme="yellow"], .theme-yellow {
+        :root[data-theme="yellow"],
+        html[data-theme="yellow"],
+        body[data-theme="yellow"],
+        .theme-yellow {
+            --crest-blue: #ca8a04;
             --crest-dark: #854d0e;
+            --crest-mid: #eab308;
             --crest-primary: #ca8a04;
             --crest-soft: #fefce8;
             --crest-border: #fde047;
+            --body-bg-start: #fef9c3;
+            --body-bg-end: #fffef5;
+            --bg: #fefce8;
+            --text: #422006;
+            --text-muted: #713f12;
+            --active-ring: rgba(133, 77, 14, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #713f12 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #422006 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(133, 77, 14, 0.09);
+            --shadow-md: 0 12px 32px rgba(133, 77, 14, 0.16);
         }
-        html[data-theme="green"], body[data-theme="green"], .theme-green {
+
+        :root[data-theme="green"],
+        html[data-theme="green"],
+        body[data-theme="green"],
+        .theme-green {
+            --crest-blue: #15803d;
             --crest-dark: #14532d;
+            --crest-mid: #22c55e;
             --crest-primary: #15803d;
             --crest-soft: #f0fdf4;
-            --crest-border: #86efac;
+            --crest-border: #bbf7d0;
+            --body-bg-start: #dcfce7;
+            --body-bg-end: #f7fef9;
+            --bg: #f0fdf4;
+            --text: #052e16;
+            --text-muted: #166534;
+            --active-ring: rgba(20, 83, 45, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #0f3f22 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #052e16 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(21, 128, 61, 0.09);
+            --shadow-md: 0 12px 32px rgba(20, 83, 45, 0.16);
         }
-        html[data-theme="red"], body[data-theme="red"], .theme-red {
+
+        :root[data-theme="red"],
+        html[data-theme="red"],
+        body[data-theme="red"],
+        .theme-red {
+            --crest-blue: #b91c1c;
             --crest-dark: #7f1d1d;
+            --crest-mid: #ef4444;
             --crest-primary: #b91c1c;
             --crest-soft: #fef2f2;
-            --crest-border: #fca5a5;
+            --crest-border: #fecaca;
+            --body-bg-start: #fee2e2;
+            --body-bg-end: #fff8f8;
+            --bg: #fef2f2;
+            --text: #450a0a;
+            --text-muted: #991b1b;
+            --active-ring: rgba(127, 29, 29, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #631414 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #450a0a 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(185, 28, 28, 0.09);
+            --shadow-md: 0 12px 32px rgba(127, 29, 29, 0.16);
         }
-        html[data-theme="brown"], body[data-theme="brown"], .theme-brown {
+
+        :root[data-theme="brown"],
+        html[data-theme="brown"],
+        body[data-theme="brown"],
+        .theme-brown {
+            --crest-blue: #78350f;
             --crest-dark: #451a03;
+            --crest-mid: #b45309;
             --crest-primary: #78350f;
-            --crest-soft: #fffbeb;
-            --crest-border: #fcd34d;
+            --crest-soft: #fdf8f6;
+            --crest-border: #e7d5c9;
+            --body-bg-start: #f5ebe3;
+            --body-bg-end: #fcfaf8;
+            --bg: #fdf8f6;
+            --text: #2c1206;
+            --text-muted: #6b442a;
+            --active-ring: rgba(69, 26, 3, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #331302 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #2c1206 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(120, 53, 15, 0.09);
+            --shadow-md: 0 12px 32px rgba(69, 26, 3, 0.16);
         }
-        html[data-theme="purple"], body[data-theme="purple"], .theme-purple {
+
+        :root[data-theme="purple"],
+        html[data-theme="purple"],
+        body[data-theme="purple"],
+        .theme-purple {
+            --crest-blue: #6d28d9;
             --crest-dark: #4c1d95;
-            --crest-primary: #7e22ce;
-            --crest-soft: #faf5ff;
-            --crest-border: #d8b4fe;
+            --crest-mid: #8b5cf6;
+            --crest-primary: #6d28d9;
+            --crest-soft: #f5f3ff;
+            --crest-border: #ddd6fe;
+            --body-bg-start: #ede9fe;
+            --body-bg-end: #faf9ff;
+            --bg: #f5f3ff;
+            --text: #2e1065;
+            --text-muted: #5b21b6;
+            --active-ring: rgba(76, 29, 149, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #3b1575 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #2e1065 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(109, 40, 217, 0.09);
+            --shadow-md: 0 12px 32px rgba(76, 29, 149, 0.16);
         }
-        html[data-theme="magenta"], body[data-theme="magenta"], .theme-magenta {
-            --crest-dark: #831843;
-            --crest-primary: #be185d;
-            --crest-soft: #fdf2f8;
-            --crest-border: #f9a8d4;
+
+        :root[data-theme="magenta"],
+        html[data-theme="magenta"],
+        body[data-theme="magenta"],
+        .theme-magenta {
+            --crest-blue: #a21caf;
+            --crest-dark: #701a75;
+            --crest-mid: #d946ef;
+            --crest-primary: #a21caf;
+            --crest-soft: #fdf4ff;
+            --crest-border: #f5d0fe;
+            --body-bg-start: #fae8ff;
+            --body-bg-end: #fefaff;
+            --bg: #fdf4ff;
+            --text: #4a044e;
+            --text-muted: #86198f;
+            --active-ring: rgba(112, 26, 117, 0.28);
+            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
+            --header-gradient-hover: linear-gradient(135deg, #58145c 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --header-gradient-active: linear-gradient(135deg, #4a044e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
+            --shadow-sm: 0 2px 10px rgba(162, 28, 175, 0.09);
+            --shadow-md: 0 12px 32px rgba(112, 26, 117, 0.16);
         }
 
         #headerSubtitle::before,
@@ -109,7 +224,7 @@
             padding: 0.62rem 0.85rem;
             border: none;
             border-radius: 8px;
-            background: var(--crest-dark, #08437d);
+            background: var(--header-gradient, var(--crest-dark));
             color: #f8fafc;
             font-size: 0.9rem;
             font-weight: 700;
@@ -119,7 +234,7 @@
         }
 
         .menu-main-btn:hover {
-            background: var(--crest-primary, #0a549c);
+            background: var(--header-gradient-hover, var(--crest-blue));
         }
 
         .role-pill-inline {
@@ -251,6 +366,10 @@
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
 
     function getThemeCacheKey(clubId) {
+        return `clubTheme_${clubId || "default"}`;
+    }
+
+    function getLegacyThemeCacheKey(clubId) {
         return `teamplay_club_theme_${clubId || "default"}`;
     }
 
@@ -290,7 +409,10 @@
         applyThemeClassToDoc(targetDoc, safe);
         try {
             localStorage.setItem("teamplay_active_theme", safe);
-            if (clubId) localStorage.setItem(getThemeCacheKey(clubId), safe);
+            if (clubId) {
+                localStorage.setItem(getThemeCacheKey(clubId), safe);
+                localStorage.setItem(getLegacyThemeCacheKey(clubId), safe);
+            }
         } catch (_) {}
     }
 
@@ -300,7 +422,9 @@
         const clubId = getActiveClubId();
         const keys = [
             clubId ? getThemeCacheKey(clubId) : "",
+            clubId ? getLegacyThemeCacheKey(clubId) : "",
             getThemeCacheKey("default"),
+            getLegacyThemeCacheKey("default"),
             "teamplay_active_theme"
         ].filter(Boolean);
         for (const k of keys) {
@@ -319,8 +443,14 @@
 
     window.addEventListener("storage", (e) => {
         const clubId = getActiveClubId();
-        const targetKey = getThemeCacheKey(clubId);
-        if (e.key === targetKey || e.key === "teamplay_active_theme" || e.key === "teamplay_club_theme_default") {
+        const targetKeys = [
+            getThemeCacheKey(clubId),
+            getLegacyThemeCacheKey(clubId),
+            getThemeCacheKey("default"),
+            getLegacyThemeCacheKey("default"),
+            "teamplay_active_theme"
+        ];
+        if (targetKeys.includes(e.key)) {
             if (e.newValue && VALID_THEMES.has(e.newValue)) {
                 applyClubTheme(e.newValue, clubId);
             }
@@ -586,9 +716,20 @@
         return "";
     }
 
+    async function syncClubThemeFromFirebase(clubId) {
+        if (!clubId) return;
+        try {
+            const theme = await dbGet(`/clubs/${clubId}/theme`);
+            if (typeof theme === "string" && VALID_THEMES.has(theme)) {
+                applyClubTheme(theme, clubId);
+            }
+        } catch (_) {}
+    }
+
     async function syncClubUsersFromFirebase() {
         const clubId = await resolveClubId();
         if (!clubId) return;
+        await syncClubThemeFromFirebase(clubId);
         const departmentId = getActiveDepartmentId();
 
         try {
