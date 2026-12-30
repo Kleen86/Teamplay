@@ -543,7 +543,7 @@
         const result = [];
         const seenIds = new Set();
 
-        const pushDept = (id, name, icon = "🏅", rawObj = {}) => {
+        const pushDept = (id, name, icon = "🏅", rawObj = {}, fallbackOrder = 9999) => {
             const cleanName = String(name || "").trim();
             if (!cleanName) return;
             const slug = slugKey(cleanName) || "sparte";
@@ -551,11 +551,16 @@
             const dedupeKey = `${cleanId}::${slug}`;
             if (seenIds.has(dedupeKey)) return;
             seenIds.add(dedupeKey);
+
+            const parsedOrder = Number(rawObj?.order ?? rawObj?.sortOrder ?? rawObj?.position);
+            const order = Number.isFinite(parsedOrder) ? parsedOrder : fallbackOrder;
+
             result.push({
                 id: cleanId,
                 slug,
                 name: cleanName,
                 icon: String(icon || "🏅").trim() || "🏅",
+                order,
                 teams: rawObj?.teams || []
             });
         };
@@ -563,28 +568,35 @@
         if (Array.isArray(rawList)) {
             rawList.forEach((entry, idx) => {
                 if (!entry) return;
-                if (typeof entry === "string") pushDept(`dept_${idx}`, entry);
+                if (typeof entry === "string") pushDept(`dept_${idx}`, entry, "🏅", {}, idx);
                 else pushDept(
                     entry.id || entry.key || entry.deptId || `dept_${idx}`,
                     entry.name || entry.title || entry.label || entry.sparte || entry.id,
                     entry.icon || "🏅",
-                    entry
+                    entry,
+                    idx
                 );
             });
         } else if (rawList && typeof rawList === "object") {
-            Object.entries(rawList).forEach(([key, entry]) => {
+            Object.entries(rawList).forEach(([key, entry], idx) => {
                 if (!entry) return;
-                if (typeof entry === "string") pushDept(key, entry);
+                if (typeof entry === "string") pushDept(key, entry, "🏅", {}, idx);
                 else pushDept(
                     entry.id || key,
                     entry.name || entry.title || entry.label || entry.sparte || key,
                     entry.icon || "🏅",
-                    entry
+                    entry,
+                    idx
                 );
             });
         }
 
-        return result;
+        return result.sort((a, b) => {
+            if (a.order !== b.order) return a.order - b.order;
+            if (a.id === "allgemein" && b.id !== "allgemein") return -1;
+            if (b.id === "allgemein" && a.id !== "allgemein") return 1;
+            return a.name.localeCompare(b.name, "de");
+        });
     }
 
     function readDepartmentsFromLocalCache() {
@@ -822,7 +834,6 @@
         setInterval(() => { if (!isUpdatingHeader) syncHostHeaderNow(); }, 200);
     })();
 
-    /* --- Mitglieder der Sparte ausschließlich aus dem Sparten-Ordner lesen --- */
     function normalizeTeamsList(rawTeams) {
         if (!rawTeams) return [];
         const arr = Array.isArray(rawTeams) ? rawTeams : Object.values(rawTeams);
