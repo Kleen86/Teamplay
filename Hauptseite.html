@@ -113,7 +113,7 @@
             display: none !important;
         }
 
-        /* --- Mitglieder Sparte (fest in Hauptseite) --- */
+        /* --- Mitglieder Sparte (fest in Hauptseite unter Spartenverwaltung) --- */
         .role-readonly-pill {
             display: inline-flex;
             align-items: center;
@@ -374,7 +374,7 @@
             </div>
         </section>
 
-        <!-- Fest integrierter Reiter: Mitglieder Sparte -->
+        <!-- Fest integrierter Bereich: Mitglieder Sparte (nur unter Spartenverwaltung aktiv) -->
         <section id="deptMembersSection" class="hidden">
             <div class="page-stack">
                 <div class="panel-card">
@@ -484,20 +484,22 @@
     const MEMBERS_LOCAL_STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
 
-    // Zentrale Konfiguration für ALLE Untermenü-Seiten (ohne Spartenverwaltung.html)
+    // Zentrale Konfiguration für ALLE Untermenü-Seiten (inkl. Spartenverwaltung)
     const SUBMENU_PAGES = {
         verein: { url: "Verein.html", title: "Verein" },
         mitglieder: { url: "Mitglieder.html", title: "Mitglieder" },
         kassenbuch: { url: "Kassenbuch.html", title: "Kassenbuch" },
         mein_verein: { url: "MeinVerein.html", title: "Mein Verein" },
         termine: { url: "Termine.html", title: "Termine" },
-        kapitaen: { url: "Kapitaen.html", title: "Kapitän" }
+        kapitaen: { url: "Kapitaen.html", title: "Kapitän" },
+        spartenverwaltung: { url: "Spartenverwaltung.html", title: "Spartenverwaltung" }
     };
 
     const DEPARTMENT_SUBMENU_TEMPLATE = [
         { baseKey: "mein_verein", label: "Mein Verein" },
         { baseKey: "termine", label: "Termine" },
-        { baseKey: "kapitaen", label: "Kapitän" }
+        { baseKey: "kapitaen", label: "Kapitän" },
+        { baseKey: "spartenverwaltung", label: "Spartenverwaltung" }
     ];
 
     window.__embeddedPageHooks = window.__embeddedPageHooks || {};
@@ -927,7 +929,7 @@
         }, 200);
     })();
 
-    /* --- Fest integrierter Reiter: Mitglieder Sparte --- */
+    /* --- Fest integrierter Bereich: Mitglieder Sparte (nur unter Spartenverwaltung) --- */
     function extractRoleForDept(deptKey, clubMember, clubUser, deptMemberEntry, deptRoleEntry) {
         if (!deptKey) return null;
         if (deptRoleEntry !== undefined && deptRoleEntry !== null) {
@@ -1817,17 +1819,17 @@
             renderPermissionsMatrix();
         } else if (activeKey) {
             hideAllSections();
-            embSec.classList.remove("hidden");
             const section = activeBtn.dataset.section || "";
             const deptId = activeBtn.dataset.deptId || "";
             const deptSlug = activeBtn.dataset.deptSlug || "";
             const deptName = activeBtn.dataset.deptName || "";
             const deptContext = deptId ? { deptId, deptSlug, deptName } : null;
 
-            if (deptContext) {
+            if (deptContext && activeBaseKey === "spartenverwaltung") {
                 deptMembersSec.classList.remove("hidden");
                 loadDeptMembersData(deptContext);
             }
+            embSec.classList.remove("hidden");
             loadSubmenuPage(activeBaseKey, section, deptContext);
         } else {
             activeEmbeddedCacheKey = null;
