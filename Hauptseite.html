@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gesamtverein – Neuer Bereich</title>
+    <title>Gesamtverein – Teamplay</title>
     <link rel="stylesheet" href="styles.css">
     <style>
         :root {
@@ -93,6 +93,40 @@
 
         body.dept-mgmt-only-tab .header-subtitle-row,
         body.dept-mgmt-only-tab #headerTitle { display: none !important; }
+
+        .welcome-card {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .welcome-lead {
+            margin: 0;
+            font-size: 0.94rem;
+            line-height: 1.5;
+            color: #1e293b;
+        }
+
+        .welcome-list {
+            margin: 0;
+            padding-left: 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            line-height: 1.45;
+            color: #334155;
+        }
+
+        .welcome-hint {
+            margin: 0;
+            padding: 0.6rem 0.75rem;
+            border-radius: 8px;
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            font-size: 0.84rem;
+            color: var(--crest-dark, #08437d);
+        }
 
         .role-readonly-pill {
             display: inline-flex;
@@ -213,7 +247,7 @@
         <div class="header-titles">
             <h1 id="headerTitle">Gesamtverein</h1>
             <div class="header-subtitle-row">
-                <div class="header-subtitle" id="headerSubtitle">Neuer Bereich</div>
+                <div class="header-subtitle" id="headerSubtitle">Teamplay</div>
             </div>
             <div class="header-tab-only" id="headerDeptTabOnly" style="display:none;">Spartenmitglieder</div>
         </div>
@@ -265,11 +299,17 @@
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack" id="pageStack">
         <section id="defaultSection">
-            <div class="panel-card">
-                <h2 id="activeSectionHeading">Grundlayout bereit</h2>
-                <p class="admin-note" id="activeSectionNote">
-                    Wähle links im Menü einen Unterpunkt aus. Nach dem Login kann der Vereinsname über <code>setClubDisplayName("Dein Verein")</code> gesetzt werden.
+            <div class="panel-card welcome-card">
+                <h2 id="activeSectionHeading">Willkommen bei Teamplay</h2>
+                <p class="welcome-lead" id="activeSectionNote">
+                    Teamplay bündelt den Alltag Ihres ausgewählten Vereins an einem Ort – übersichtlich und direkt am Smartphone nutzbar.
                 </p>
+                <ul class="welcome-list">
+                    <li><strong>Mitgliederverwaltung:</strong> Kontakte pflegen, Rollen und Rechte steuern sowie das Kassenbuch im Blick behalten.</li>
+                    <li><strong>Spartenorganisation:</strong> Sparten verwalten, Termine koordinieren und Kapitänsaufgaben gezielt zuordnen.</li>
+                    <li><strong>Vernetzung &amp; Kommunikation:</strong> Vereins- und Sparteninfos bündeln, damit alle schnell auf dem gleichen Stand sind.</li>
+                </ul>
+                <p class="welcome-hint">Über das Menü (☰) links wechseln Sie zwischen Verein und Sparten.</p>
             </div>
         </section>
 
@@ -365,7 +405,7 @@
     const VEREIN_DISPLAY_ROW = { key: "vereinsanzeige", label: "Vereinsanzeige" };
 
     let currentClubTitle = "Gesamtverein";
-    let currentSubtitleText = "Neuer Bereich";
+    let currentSubtitleText = "Teamplay";
     let isUpdatingHeader = false;
     let activeMenuSelection = null;
     let isDeptMgmtOnlyTabHeader = false;
@@ -817,7 +857,7 @@
     }
 
     function setHeaderTabSubtitle(label) {
-        currentSubtitleText = (label || "").trim() || "Übersicht";
+        currentSubtitleText = (label || "").trim() || "Teamplay";
         syncHostHeaderNow();
     }
 
@@ -825,7 +865,7 @@
         const cleanName = (clubName || "").trim() || "Gesamtverein";
         currentClubTitle = cleanName;
         document.querySelectorAll("[data-club-label]").forEach(el => { el.textContent = cleanName; });
-        document.title = `${cleanName} – Neuer Bereich`;
+        document.title = `${cleanName} – Teamplay`;
         if (cfg.clubNav[0]) cfg.clubNav[0].label = cleanName;
         syncHostHeaderNow();
     }
