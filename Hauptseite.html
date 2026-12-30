@@ -17,8 +17,10 @@
     </script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        /* Nahtloser Übergang zwischen Header und Reiterleiste + Reiter leicht nach oben */
+        /* Sauberer Übergang unter dem Header ohne Überlappung */
         header {
+            position: relative;
+            z-index: 30;
             margin-bottom: 0;
             border-bottom-left-radius: 0;
             border-bottom-right-radius: 0;
@@ -27,17 +29,17 @@
         .mgmt-tabs-bar {
             position: relative;
             z-index: 20;
-            margin-top: -6px;
-            padding-top: 2px;
-            padding-bottom: 4px;
+            margin-top: 0;
+            padding-top: 0.35rem;
+            padding-bottom: 0.35rem;
             background: var(--surface, #ffffff);
-            border-top: 1px solid rgba(255, 255, 255, 0.14);
+            border-top: 1px solid var(--crest-border, #c5dcf2);
             border-bottom: 1px solid var(--crest-border, #c5dcf2);
             box-shadow: 0 2px 8px rgba(8, 67, 125, 0.06);
         }
 
         .mgmt-scroll-body {
-            padding-top: 0.45rem;
+            padding-top: 0.5rem;
         }
 
         .page-embed-frame {
@@ -176,7 +178,7 @@
         verein: { url: "Verein.html", title: "Verein" },
         mitglieder: { url: "Mitglieder.html", title: "Mitglieder" },
         kassenbuch: { url: "Kassenbuch.html", title: "Kassenbuch" },
-        mein_verein: { url: "Verein.html", title: "Mein Verein" },
+        mein_verein: { url: "MeinVerein.html", title: "Mein Verein" },
         termine: { url: "Termine.html", title: "Termine" },
         kapitaen: { url: "Kapitaen.html", title: "Kapitän" },
         spartenverwaltung: { url: "Spartenverwaltung.html", title: "Spartenverwaltung" }
