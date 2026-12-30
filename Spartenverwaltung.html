@@ -230,7 +230,7 @@
                         <div>
                             <h2 style="margin:0;">Spartenverwaltung – Mitglieder</h2>
                             <p class="admin-note" style="margin:0.2rem 0 0;">
-                                Zeigt alle Mitglieder der aktuell ausgewählten Sparte aus Firebase (<code>clubs/{clubId}/departments/{departmentId}</code>). Über das Stiftsymbol lassen sich Stammdaten und Beitragsmodell bearbeiten; über <strong>Rollen &amp; Sparten</strong> werden Sparten und Rollen zugeordnet.
+                                Zeigt alle Mitglieder des aktuell angemeldeten Vereins aus Firebase, die dieser Sparte zugeordnet sind (<code>clubs/{clubId}/users</code> → <code>departmentIds</code> / <code>departmentRoles</code>).
                             </p>
                         </div>
                         <button type="button" class="btn btn-primary" id="openNewMemberModalBtn">+ Mitglied erfassen</button>
@@ -516,15 +516,22 @@
 
     function getActiveDepartmentId() {
         const urlParams = new URLSearchParams(window.location.search);
-        const paramDept = urlParams.get("department") || urlParams.get("departmentId") || urlParams.get("sparte");
-        if (paramDept && paramDept.trim()) return paramDept.trim();
+        const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+        const fromQuery =
+            urlParams.get("department") || urlParams.get("departmentId") || urlParams.get("sparte") ||
+            hashParams.get("department") || hashParams.get("departmentId") || hashParams.get("sparte");
+        if (fromQuery && fromQuery.trim()) return fromQuery.trim();
 
         if (window.__activeDepartmentId) return String(window.__activeDepartmentId).trim();
 
         const session = getActiveSession();
-        if (session?.departmentId) return String(session.departmentId).trim();
-        if (session?.activeDepartmentId) return String(session.activeDepartmentId).trim();
-        if (session?.selectedDepartment) return String(session.selectedDepartment).trim();
+        const fromSession = session?.departmentId || session?.activeDepartmentId || session?.selectedDepartment;
+        if (fromSession) return String(fromSession).trim();
+
+        for (const key of ["activeDepartmentId", "selectedDepartmentId", "teamplay_active_department"]) {
+            const val = localStorage.getItem(key) || sessionStorage.getItem(key);
+            if (val && val.trim()) return val.trim().replace(/^"|"$/g, "");
+        }
 
         const depts = loadDynamicDepartments();
         return depts[0]?.id || "allgemein";
@@ -724,8 +731,13 @@
         const departmentId = getActiveDepartmentId();
 
         try {
-            const deptUsers = await dbGet(`/clubs/${clubId}/departments/${departmentId}`);
-            const usersMap = (deptUsers && typeof deptUsers === "object") ? deptUsers : {};
+            const [clubUsers, clubDepartments] = await Promise.all([
+                dbGet(`/clubs/${clubId}/users`),
+                dbGet(`/clubs/${clubId}/departments`).catch(() => null)
+            ]);
+
+            const usersMap = (clubUsers && typeof clubUsers === "object") ? clubUsers : {};
+            const deptMap = (clubDepartments && typeof clubDepartments === "object") ? clubDepartments : {};
             const entries = Object.entries(usersMap);
 
             const nextMembers = {};
@@ -736,6 +748,17 @@
 
             entries.forEach(([uid, u]) => {
                 if (!u || typeof u !== "object") return;
+
+                const deptIds = Array.isArray(u.departmentIds)
+                    ? u.departmentIds.map(String)
+                    : (u.departmentIds && typeof u.departmentIds === "object" ? Object.values(u.departmentIds).map(String) : []);
+
+                const deptRoles = (u.departmentRoles && typeof u.departmentRoles === "object") ? u.departmentRoles : {};
+                const belongsToDept =
+                    deptIds.includes(departmentId) ||
+                    Object.prototype.hasOwnProperty.call(deptRoles, departmentId) ||
+                    (departmentId === "allgemein" && deptIds.length === 0 && Object.keys(deptMap).length > 0);
+
                 const fallbackName = splitNameFallback(u.name);
                 const record = {
                     uid,
@@ -750,9 +773,9 @@
                     joinDate: u.joinDate || (u.createdAt ? String(u.createdAt).slice(0, 10) : ""),
                     iban: u.iban || "",
                     feeModelId: u.feeModelId || "",
-                    role: normalizeRole(u.role || "Mitglied"),
-                    departmentIds: Array.isArray(u.departmentIds) ? u.departmentIds : [departmentId],
-                    departmentRoles: u.departmentRoles || { [departmentId]: normalizeRole(u.role || "Mitglied") },
+                    role: normalizeRole(deptRoles[departmentId] || u.role || "Mitglied"),
+                    departmentIds: deptIds,
+                    departmentRoles: deptRoles,
                     partnerBillingRole: u.partnerBillingRole || null,
                     partnerPrimaryUid: u.partnerPrimaryUid || null,
                     partnerPrimaryName: u.partnerPrimaryName || null,
@@ -767,7 +790,7 @@
                         bannedAt: u.bannedAt || new Date().toISOString()
                     };
                 } else if (u.approved === true) {
-                    nextMembers[uid] = record;
+                    if (belongsToDept) nextMembers[uid] = record;
                 } else if (hasAtLeastOneApprovedMember || u.isFirstUser !== true) {
                     nextPending[uid] = record;
                 }
@@ -785,16 +808,15 @@
     async function persistUserToFirebase(uid, payload, isDelete = false) {
         const clubId = await resolveClubId();
         if (!clubId) return;
-        const departmentId = getActiveDepartmentId();
         const key = payload?.email ? emailToKey(payload.email) : uid;
         if (isDelete) {
-            await dbDelete(`/clubs/${clubId}/departments/${departmentId}/${uid}`);
+            await dbDelete(`/clubs/${clubId}/users/${uid}`);
             if (key !== uid) {
-                try { await dbDelete(`/clubs/${clubId}/departments/${departmentId}/${key}`); } catch {}
+                try { await dbDelete(`/clubs/${clubId}/users/${key}`); } catch {}
             }
             return;
         }
-        await dbPatch(`/clubs/${clubId}/departments/${departmentId}/${uid}`, payload);
+        await dbPatch(`/clubs/${clubId}/users/${uid}`, payload);
         try {
             await dbPatch(`/users/${uid}`, payload);
         } catch {}
@@ -1345,7 +1367,7 @@
                     approved: true,
                     banned: false,
                     departmentIds: entry.departmentIds || [departmentId],
-                    departmentRoles: { [departmentId]: "Mitglied" },
+                    departmentRoles: { ...(entry.departmentRoles || {}), [departmentId]: "Mitglied" },
                     approvedAt
                 };
                 appState.members[uid] = memberRecord;
