@@ -430,11 +430,12 @@
 
     function loadDynamicDepartments() {
         try {
-            const raw = localStorage.getItem(VEREIN_STORAGE_KEY);
+            const raw = localStorage.getItem("gesamtverein_departments_cache_v1") || localStorage.getItem(VEREIN_STORAGE_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.departments) && parsed.departments.length) {
-                    const normalized = parsed.departments
+                const list = Array.isArray(parsed) ? parsed : parsed?.departments;
+                if (Array.isArray(list) && list.length) {
+                    const normalized = list
                         .filter(d => d && d.id)
                         .map((d, idx) => ({
                             id: String(d.id).trim(),
@@ -511,15 +512,28 @@
 
     function getActiveClubId() {
         const session = getActiveSession();
-        return session?.clubId || "";
+        return (
+            session?.clubId ||
+            sessionStorage.getItem("activeClubId") ||
+            new URLSearchParams(window.location.search).get("club") ||
+            ""
+        );
     }
 
+    // FIX: Liest exakt die Namen aus, die deine Hauptseite setzt (__activeDepartmentContext, activeDeptId, ?dept=)
     function getActiveDepartmentId() {
+        if (window.__activeDepartmentContext?.deptId) {
+            return String(window.__activeDepartmentContext.deptId).trim();
+        }
+        const fromSessionStorage = sessionStorage.getItem("activeDeptId");
+        if (fromSessionStorage && fromSessionStorage.trim()) {
+            return fromSessionStorage.trim();
+        }
         const urlParams = new URLSearchParams(window.location.search);
         const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
         const fromQuery =
-            urlParams.get("department") || urlParams.get("departmentId") || urlParams.get("sparte") ||
-            hashParams.get("department") || hashParams.get("departmentId") || hashParams.get("sparte");
+            urlParams.get("dept") || urlParams.get("department") || urlParams.get("departmentId") || urlParams.get("sparte") ||
+            hashParams.get("dept") || hashParams.get("department") || hashParams.get("departmentId") || hashParams.get("sparte");
         if (fromQuery && fromQuery.trim()) return fromQuery.trim();
 
         if (window.__activeDepartmentId) return String(window.__activeDepartmentId).trim();
@@ -538,6 +552,9 @@
     }
 
     function getActiveDepartmentName(deptId) {
+        if (window.__activeDepartmentContext?.deptId === deptId && window.__activeDepartmentContext?.deptName) {
+            return window.__activeDepartmentContext.deptName;
+        }
         const depts = loadDynamicDepartments();
         const found = depts.find(d => d.id === deptId);
         return found ? found.name : deptId;
@@ -731,13 +748,8 @@
         const departmentId = getActiveDepartmentId();
 
         try {
-            const [clubUsers, clubDepartments] = await Promise.all([
-                dbGet(`/clubs/${clubId}/users`),
-                dbGet(`/clubs/${clubId}/departments`).catch(() => null)
-            ]);
-
+            const clubUsers = await dbGet(`/clubs/${clubId}/users`);
             const usersMap = (clubUsers && typeof clubUsers === "object") ? clubUsers : {};
-            const deptMap = (clubDepartments && typeof clubDepartments === "object") ? clubDepartments : {};
             const entries = Object.entries(usersMap);
 
             const nextMembers = {};
@@ -751,13 +763,18 @@
 
                 const deptIds = Array.isArray(u.departmentIds)
                     ? u.departmentIds.map(String)
-                    : (u.departmentIds && typeof u.departmentIds === "object" ? Object.values(u.departmentIds).map(String) : []);
+                    : (u.departmentIds && typeof u.departmentIds === "object"
+                        ? Object.values(u.departmentIds).map(String)
+                        : []);
 
                 const deptRoles = (u.departmentRoles && typeof u.departmentRoles === "object") ? u.departmentRoles : {};
-                const belongsToDept =
+
+                const isExplicitlyInDept =
                     deptIds.includes(departmentId) ||
-                    Object.prototype.hasOwnProperty.call(deptRoles, departmentId) ||
-                    (departmentId === "allgemein" && deptIds.length === 0 && Object.keys(deptMap).length > 0);
+                    Object.prototype.hasOwnProperty.call(deptRoles, departmentId);
+
+                const belongsToDept =
+                    isExplicitlyInDept || (departmentId === "allgemein" && deptIds.length === 0);
 
                 const fallbackName = splitNameFallback(u.name);
                 const record = {
