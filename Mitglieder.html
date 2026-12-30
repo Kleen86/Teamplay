@@ -1,9 +1,41 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="blue">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mitglieder</title>
+    <script>
+        (function () {
+            const VALID = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+            let theme = "blue";
+            try {
+                const rawSession = localStorage.getItem("teamplay_user_session") || sessionStorage.getItem("teamplay_user_session");
+                const session = rawSession ? JSON.parse(rawSession) : null;
+                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
+                const keys = [
+                    clubId ? `teamplay_club_theme_${clubId}` : "",
+                    "teamplay_club_theme_default",
+                    "teamplay_active_theme"
+                ].filter(Boolean);
+                for (const k of keys) {
+                    const v = localStorage.getItem(k);
+                    if (v && VALID.has(v)) { theme = v; break; }
+                }
+                if (theme === "blue") {
+                    const vRaw = localStorage.getItem("verein_local_v1");
+                    if (vRaw) {
+                        const vt = JSON.parse(vRaw)?.theme;
+                        if (vt && VALID.has(vt)) theme = vt;
+                    }
+                }
+            } catch (_) {}
+            const all = Array.from(VALID).map(t => `theme-${t}`);
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.classList.remove(...all);
+            document.documentElement.classList.add(`theme-${theme}`);
+            window.__initialClubTheme = theme;
+        })();
+    </script>
     <link rel="stylesheet" href="styles.css">
     <style>
         :root {
@@ -12,6 +44,49 @@
             --crest-soft: #eef4fa;
             --crest-border: #c6d8ec;
             --text-muted: #64748b;
+        }
+
+        html[data-theme="blue"], body[data-theme="blue"], .theme-blue {
+            --crest-dark: #08437d;
+            --crest-primary: #1d4ed8;
+            --crest-soft: #eef4fa;
+            --crest-border: #c6d8ec;
+        }
+        html[data-theme="yellow"], body[data-theme="yellow"], .theme-yellow {
+            --crest-dark: #854d0e;
+            --crest-primary: #ca8a04;
+            --crest-soft: #fefce8;
+            --crest-border: #fde047;
+        }
+        html[data-theme="green"], body[data-theme="green"], .theme-green {
+            --crest-dark: #14532d;
+            --crest-primary: #15803d;
+            --crest-soft: #f0fdf4;
+            --crest-border: #86efac;
+        }
+        html[data-theme="red"], body[data-theme="red"], .theme-red {
+            --crest-dark: #7f1d1d;
+            --crest-primary: #b91c1c;
+            --crest-soft: #fef2f2;
+            --crest-border: #fca5a5;
+        }
+        html[data-theme="brown"], body[data-theme="brown"], .theme-brown {
+            --crest-dark: #451a03;
+            --crest-primary: #78350f;
+            --crest-soft: #fffbeb;
+            --crest-border: #fcd34d;
+        }
+        html[data-theme="purple"], body[data-theme="purple"], .theme-purple {
+            --crest-dark: #4c1d95;
+            --crest-primary: #7e22ce;
+            --crest-soft: #faf5ff;
+            --crest-border: #d8b4fe;
+        }
+        html[data-theme="magenta"], body[data-theme="magenta"], .theme-magenta {
+            --crest-dark: #831843;
+            --crest-primary: #be185d;
+            --crest-soft: #fdf2f8;
+            --crest-border: #f9a8d4;
         }
 
         #headerSubtitle::before,
@@ -44,7 +119,7 @@
         }
 
         .menu-main-btn:hover {
-            background: #0a549c;
+            background: var(--crest-primary, #0a549c);
         }
 
         .member-edit-btn {
@@ -97,9 +172,9 @@
             border-radius: 999px;
             font-size: 0.72rem;
             font-weight: 700;
-            background: #e0f2fe;
-            color: #0369a1;
-            border: 1px solid #bae6fd;
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            border: 1px solid var(--crest-border);
             vertical-align: middle;
         }
         .checkbox-inline-row {
@@ -135,16 +210,16 @@
             gap: 0.4rem;
             padding: 0.25rem 0.55rem;
             border-radius: 999px;
-            background: #e0f2fe;
-            color: #0c4a6e;
-            border: 1px solid #bae6fd;
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            border: 1px solid var(--crest-border);
             font-size: 0.8rem;
             font-weight: 600;
         }
         .partner-chip-remove {
             border: none;
             background: transparent;
-            color: #0369a1;
+            color: var(--crest-dark);
             font-weight: 700;
             cursor: pointer;
             padding: 0 0.1rem;
@@ -203,7 +278,7 @@
         }
     </style>
 </head>
-<body data-theme="blue">
+<body data-theme="blue" class="theme-blue">
 
 <header>
     <div class="header-left">
@@ -517,11 +592,70 @@
 </div>
 
 <script>
+    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+    const USER_SESSION_KEY = "teamplay_user_session";
+
+    function getThemeCacheKey(clubId) {
+        return `teamplay_club_theme_${clubId || "default"}`;
+    }
+
+    function getActiveSession() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY)
+                || sessionStorage.getItem(USER_SESSION_KEY)
+                || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
+            return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+    }
+
+    function applyThemeClassToDoc(doc, themeKey) {
+        if (!doc?.body || !doc?.documentElement) return;
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const allClasses = Array.from(VALID_THEMES).map(t => `theme-${t}`);
+        doc.documentElement.dataset.theme = safe;
+        doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...allClasses);
+        doc.body.classList.remove(...allClasses);
+        doc.documentElement.classList.add(`theme-${safe}`);
+        doc.body.classList.add(`theme-${safe}`);
+    }
+
+    function applyClubTheme(themeKey, clubId = getActiveClubId(), targetDoc = document) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        applyThemeClassToDoc(targetDoc, safe);
+        try {
+            localStorage.setItem("teamplay_active_theme", safe);
+            if (clubId) localStorage.setItem(getThemeCacheKey(clubId), safe);
+        } catch (_) {}
+    }
+
+    window.applyClubTheme = applyClubTheme;
+
+    function resolveInitialTheme() {
+        const clubId = getActiveClubId();
+        const keys = [
+            clubId ? getThemeCacheKey(clubId) : "",
+            getThemeCacheKey("default"),
+            "teamplay_active_theme"
+        ].filter(Boolean);
+        for (const k of keys) {
+            try {
+                const v = localStorage.getItem(k);
+                if (v && VALID_THEMES.has(v)) return v;
+            } catch (_) {}
+        }
+        try {
+            const vRaw = localStorage.getItem("verein_local_v1");
+            const vt = vRaw ? JSON.parse(vRaw)?.theme : "";
+            if (vt && VALID_THEMES.has(vt)) return vt;
+        } catch (_) {}
+        return VALID_THEMES.has(window.__initialClubTheme) ? window.__initialClubTheme : "blue";
+    }
+
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const VEREIN_STORAGE_KEY = "verein_local_v1";
     const PERM_STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
-    const USER_SESSION_KEY = "teamplay_user_session";
 
     const DEFAULT_ROLES = ["Admin", "Mitglied"];
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
@@ -590,15 +724,6 @@
         return r;
     }
 
-    function getActiveSession() {
-        try {
-            const raw = localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY);
-            return raw ? JSON.parse(raw) : null;
-        } catch {
-            return null;
-        }
-    }
-
     function getActiveClubName() {
         const session = getActiveSession();
         const headerTitle = (document.getElementById("headerTitle")?.textContent || "").trim();
@@ -609,8 +734,38 @@
 
     function getActiveClubId() {
         const session = getActiveSession();
-        return session?.clubId || "";
+        return session?.clubId || sessionStorage.getItem("activeClubId") || "";
     }
+
+    window.addEventListener("storage", (e) => {
+        const clubId = getActiveClubId();
+        const targetKey = getThemeCacheKey(clubId);
+        if (e.key === targetKey || e.key === "teamplay_active_theme" || e.key === "teamplay_club_theme_default") {
+            if (e.newValue && VALID_THEMES.has(e.newValue)) {
+                applyClubTheme(e.newValue, clubId);
+            }
+        } else if (e.key === VEREIN_STORAGE_KEY && e.newValue) {
+            try {
+                const t = JSON.parse(e.newValue)?.theme;
+                if (t && VALID_THEMES.has(t)) applyClubTheme(t, clubId);
+            } catch (_) {}
+            appState.departments = loadDynamicDepartments();
+            if (activeRolesDeptsUid && !rolesDeptsModalBackdrop.classList.contains("hidden")) {
+                renderRolesDeptsModalContent(activeRolesDeptsUid);
+            }
+            if (activeTab === "berechtigungen") {
+                renderMembers();
+            }
+        } else if (e.key === PERM_STORAGE_KEY) {
+            appState.departments = loadDynamicDepartments();
+            if (activeRolesDeptsUid && !rolesDeptsModalBackdrop.classList.contains("hidden")) {
+                renderRolesDeptsModalContent(activeRolesDeptsUid);
+            }
+            if (activeTab === "berechtigungen") {
+                renderMembers();
+            }
+        }
+    });
 
     function getMatrixPermission(permKey) {
         try {
@@ -1763,10 +1918,8 @@
         appState.departments = departments;
         rolesDeptsModalTableBody.innerHTML = "";
 
-        // 1. Verwaltungs-Zeile (linkes Dropdown: Sparten inkl. Verwaltung, rechtes Dropdown: Rollen aus Rollen & Rechte)
         appendRoleDeptRow(uid, VIRTUAL_ADMIN_DEPT_ID, getRoleLabel(member.role || roles[0] || "Mitglied"));
 
-        // 2. Alle vorhandenen Sparten-Zuordnungen des Mitglieds
         const assignedIds = Array.isArray(member.departmentIds) ? member.departmentIds : [];
         assignedIds.forEach(deptId => {
             const deptRole = member.departmentRoles?.[deptId] || "Mitglied";
@@ -1783,18 +1936,6 @@
         appendRoleDeptRow(activeRolesDeptsUid, defaultDeptId, defaultRole);
         await persistRolesDeptsFromModal(activeRolesDeptsUid);
         setFeedback("rolesDeptsModalFeedback", "Neue Zeile hinzugefügt.");
-    });
-
-    window.addEventListener("storage", (e) => {
-        if (e.key === VEREIN_STORAGE_KEY || e.key === PERM_STORAGE_KEY) {
-            appState.departments = loadDynamicDepartments();
-            if (activeRolesDeptsUid && !rolesDeptsModalBackdrop.classList.contains("hidden")) {
-                renderRolesDeptsModalContent(activeRolesDeptsUid);
-            }
-            if (activeTab === "berechtigungen") {
-                renderMembers();
-            }
-        }
     });
 
     /* --- Beitragsmodelle --- */
@@ -1930,6 +2071,7 @@
     }
 
     /* --- Initialisierung --- */
+    applyClubTheme(resolveInitialTheme(), getActiveClubId());
     switchTab("beitragsmodelle");
 </script>
 </body>
