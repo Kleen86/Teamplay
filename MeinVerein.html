@@ -257,10 +257,22 @@
             padding: 0.18rem 0.34rem !important;
             min-width: 22px;
         }
+        .hall-day-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
         .hall-day-label {
             background: #ffffff !important;
             border: 1px solid var(--crest-border, #c6d8ec);
             border-radius: 8px;
+            flex: 0 0 auto;
+            min-width: 112px;
+        }
+        .hall-day-row > .hall-day-sessions {
+            flex: 1 1 220px;
+            min-width: 0;
         }
         .doc-origin-pill {
             display: inline-flex;
@@ -1128,7 +1140,9 @@
             daysWithSessions.forEach(({ date, iso, sessions: daySessions }) => {
                 const row = document.createElement("div");
                 row.className = "hall-day-row";
-                row.innerHTML = `<div class="hall-day-label"><span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span></div>`;
+                const dayLabel = document.createElement("div");
+                dayLabel.className = "hall-day-label";
+                dayLabel.innerHTML = `<span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span>`;
 
                 const cell = document.createElement("div");
                 cell.className = "hall-day-sessions";
@@ -1173,7 +1187,7 @@
                     cell.appendChild(card);
                 });
 
-                row.appendChild(cell);
+                row.append(cell, dayLabel);
                 hallCard.appendChild(row);
             });
             container.appendChild(hallCard);
