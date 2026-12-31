@@ -34,6 +34,38 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            max-width: 100%;
+            height: auto;
+            min-height: 0;
+            overflow-x: hidden;
+            overscroll-behavior-y: none;
+        }
+
+        .mgmt-tabs-bar {
+            flex-shrink: 0;
+        }
+
+        .mgmt-scroll-body {
+            height: auto;
+            min-height: 0;
+            max-height: none;
+            overflow-y: visible;
+            overscroll-behavior-y: none;
+        }
+
+        .page-stack {
+            min-height: 0;
+        }
+
+        .page-stack > section.hidden,
+        .hidden {
+            display: none !important;
+        }
+
         .modal-backdrop.is-open,
         .modal-overlay.open {
             position: fixed;
@@ -296,7 +328,7 @@
     function weekdaySortRank(weekday) {
         const wd = Number(weekday);
         if (!Number.isInteger(wd) || wd < 0 || wd > 6) return 99;
-        return wd === 0 ? 7 : wd; // Mo=1, Di=2, Mi=3, Do=4, Fr=5, Sa=6, So=7
+        return wd === 0 ? 7 : wd;
     }
 
     function timeToMinutes(timeStr) {
@@ -311,16 +343,12 @@
     function compareTrainingSchedules(a, b) {
         const dayDiff = weekdaySortRank(a?.weekday) - weekdaySortRank(b?.weekday);
         if (dayDiff !== 0) return dayDiff;
-
         const startDiff = timeToMinutes(a?.startTime) - timeToMinutes(b?.startTime);
         if (startDiff !== 0) return startDiff;
-
         const endDiff = timeToMinutes(a?.endTime) - timeToMinutes(b?.endTime);
         if (endDiff !== 0) return endDiff;
-
         const deptDiff = String(a?.departmentId || "").localeCompare(String(b?.departmentId || ""), "de");
         if (deptDiff !== 0) return deptDiff;
-
         return String(a?.hall || "").localeCompare(String(b?.hall || ""), "de");
     }
 
@@ -493,11 +521,42 @@
     let draggedDeptId = null;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
+    let lastReportedHeight = 0;
 
-    function notifyHostHeight() {
+    function getActiveSectionElement() {
+        const map = {
+            verwaltung: "tabPanelVerwaltung",
+            sparten: "tabPanelSparten",
+            sportstaetten: "tabPanelSportstaetten",
+            trainingszeiten: "tabPanelTrainingszeiten",
+            dokumente: "tabPanelDokumente"
+        };
+        return document.getElementById(map[activeTab] || "tabPanelVerwaltung");
+    }
+
+    function getExactContentHeight() {
+        const nav = document.querySelector(".mgmt-tabs-bar");
+        const navRect = nav ? nav.getBoundingClientRect() : null;
+        const navHeight = navRect ? navRect.height : 0;
+
+        const activeSection = getActiveSectionElement();
+        const sectionRect = activeSection ? activeSection.getBoundingClientRect() : null;
+        const main = document.getElementById("mgmtScrollBody");
+        const mainRect = main ? main.getBoundingClientRect() : null;
+
+        const sectionHeight = sectionRect ? sectionRect.height : 0;
+        const mainPadBottom = main ? parseFloat(getComputedStyle(main).paddingBottom || "0") || 0 : 0;
+        const measured = Math.ceil(navHeight + sectionHeight + mainPadBottom + (mainRect ? 12 : 0));
+
+        return Math.max(220, measured);
+    }
+
+    function notifyHostHeight(force = false) {
         try {
+            const h = getExactContentHeight();
+            if (!force && Math.abs(h - lastReportedHeight) < 2) return;
+            lastReportedHeight = h;
             if (window.parent && window.parent !== window) {
-                const h = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
                 window.parent.postMessage({ type: "teamplay:frameHeight", height: h }, "*");
             }
         } catch (_) {}
@@ -537,13 +596,16 @@
         document.getElementById("tabPanelDokumente").classList.toggle("hidden", activeTab !== "dokumente");
         document.title = `Verein – ${TAB_LABELS[activeTab]}`;
 
+        window.scrollTo(0, 0);
+
         if (activeTab === "verwaltung") renderLogoAndTheme();
         else if (activeTab === "sparten") renderDepartmentsManageList();
         else if (activeTab === "sportstaetten") renderHalls();
         else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderTrainingSchedules(); }
         else if (activeTab === "dokumente") renderClubDocuments();
 
-        setTimeout(notifyHostHeight, 80);
+        requestAnimationFrame(() => notifyHostHeight(true));
+        setTimeout(() => notifyHostHeight(true), 120);
     }
 
     document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab)));
@@ -580,6 +642,7 @@
                     } catch (_) {}
                 }
                 setFeedback("themeFeedback", `Vereinsfarbe „${t.label}“ gespeichert.`);
+                notifyHostHeight(true);
             });
             container.appendChild(btn);
         });
@@ -612,6 +675,7 @@
                 } catch {}
             }
             setFeedback("logoFeedback", "Vereinslogo gespeichert.");
+            notifyHostHeight(true);
         };
         reader.readAsDataURL(file);
     });
@@ -627,6 +691,7 @@
             } catch {}
         }
         setFeedback("logoFeedback", "Vereinslogo entfernt.");
+        notifyHostHeight(true);
     });
 
     function buildIconPopover(popoverEl, currentIcon, onSelect) {
@@ -636,7 +701,7 @@
             btn.type = "button";
             btn.className = "icon-choice-btn" + (icon === currentIcon ? " selected" : "");
             btn.textContent = icon; btn.title = label;
-            btn.addEventListener("click", () => { onSelect(icon); popoverEl.classList.add("hidden"); });
+            btn.addEventListener("click", () => { onSelect(icon); popoverEl.classList.add("hidden"); notifyHostHeight(true); });
             popoverEl.appendChild(btn);
         });
     }
@@ -653,6 +718,7 @@
             newDeptIconPopover.classList.remove("hidden");
         } else newDeptIconPopover.classList.add("hidden");
         newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
+        notifyHostHeight(true);
     });
 
     async function persistDepartmentsOrderAndFirebase(changedDept = null, deletedDeptId = null) {
@@ -708,6 +774,7 @@
                     setFeedback("deptFeedback", `Icon für „${dept.name}“ aktualisiert.`);
                 });
                 editDeptIconPopover.classList.remove("hidden");
+                notifyHostHeight(true);
             });
             const nameSpan = document.createElement("span"); nameSpan.className = "team-name"; nameSpan.textContent = dept.name;
             left.append(iconBtn, nameSpan);
@@ -754,6 +821,7 @@
             }
             li.append(left, actions); listEl.appendChild(li);
         });
+        notifyHostHeight(true);
     }
 
     document.getElementById("createDeptForm").addEventListener("submit", async e => {
@@ -776,7 +844,7 @@
     function renderHalls() {
         const list = document.getElementById("hallList");
         list.innerHTML = "";
-        if (!appState.halls.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Sporthallen angelegt.</li>'; return; }
+        if (!appState.halls.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Sporthallen angelegt.</li>'; notifyHostHeight(true); return; }
         appState.halls.forEach((hall, idx) => {
             const li = document.createElement("li"); li.className = "team-item";
             const span = document.createElement("span"); span.className = "team-name"; span.textContent = hall;
@@ -788,6 +856,7 @@
             };
             li.append(span, del); list.appendChild(li);
         });
+        notifyHostHeight(true);
     }
 
     document.getElementById("addHallBtn").addEventListener("click", async () => {
@@ -803,7 +872,10 @@
 
     const scheduleTargetMode = document.getElementById("scheduleTargetMode");
     const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
-    scheduleTargetMode.addEventListener("change", () => scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__"));
+    scheduleTargetMode.addEventListener("change", () => {
+        scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__");
+        notifyHostHeight(true);
+    });
 
     function renderScheduleSelects() {
         const deptSel = document.getElementById("scheduleDepartment");
@@ -818,7 +890,7 @@
     function renderTrainingSchedules() {
         const list = document.getElementById("trainingScheduleList");
         list.innerHTML = "";
-        if (!appState.trainingSchedules.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Regeltrainingszeiten hinterlegt.</li>'; return; }
+        if (!appState.trainingSchedules.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Regeltrainingszeiten hinterlegt.</li>'; notifyHostHeight(true); return; }
         const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
         const sortedSchedules = appState.trainingSchedules.slice().sort(compareTrainingSchedules);
         sortedSchedules.forEach(sch => {
@@ -835,6 +907,7 @@
             };
             li.append(info, del); list.appendChild(li);
         });
+        notifyHostHeight(true);
     }
 
     document.getElementById("trainingScheduleForm").addEventListener("submit", async e => {
@@ -1036,7 +1109,7 @@
         container.innerHTML = "";
         const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
         const docs = appState.clubDocuments.slice().sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
-        if (!docs.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine zentralen Vereinsdokumente vorhanden.</p>'; return; }
+        if (!docs.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine zentralen Vereinsdokumente vorhanden.</p>'; notifyHostHeight(true); return; }
         docs.forEach(doc => {
             const row = document.createElement("div"); row.className = "download-item";
             const scopeHtml = doc.allDepartments
@@ -1056,6 +1129,7 @@
             };
             actions.append(openBtn, delBtn); row.appendChild(actions); container.appendChild(row);
         });
+        notifyHostHeight(true);
     }
 
     async function syncClubSettingsFromFirebase() {
@@ -1087,8 +1161,14 @@
             saveState();
             renderLogoAndTheme(); renderDepartmentsManageList(); renderHalls();
             renderScheduleSelects(); renderTrainingSchedules(); renderClubDocuments();
-            setTimeout(notifyHostHeight, 100);
+            setTimeout(() => notifyHostHeight(true), 100);
         } catch (err) { console.warn("Firebase-Sync Vereinsdaten fehlgeschlagen:", err); }
+    }
+
+    if (typeof ResizeObserver === "function") {
+        const ro = new ResizeObserver(() => notifyHostHeight(false));
+        const mainEl = document.getElementById("mgmtScrollBody");
+        if (mainEl) ro.observe(mainEl);
     }
 
     renderLogoAndTheme();
