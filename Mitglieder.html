@@ -727,7 +727,7 @@
             const tdFee = document.createElement("td");
             if (isPartnerSecondaryMember(uid, m)) {
                 const payerName = m.partnerPrimaryName || (m.partnerPrimaryUid ? getMemberNameOnly(m.partnerPrimaryUid, appState.members[m.partnerPrimaryUid]) : "");
-                tdFee.innerHTML = `<span class="fee-muted-text">Partner</span>${payerName ? ` <span class="fee-muted-text">(${escapeHtml(payerName)})</span>` : ""}`;
+                tdFee.textContent = payerName ? `Partnertarif (${payerName})` : "Partnertarif";
             } else tdFee.textContent = getFeeModelNameById(m.feeModelId);
 
             const tdRoles = document.createElement("td"); tdRoles.className = "col-roles-depts";
