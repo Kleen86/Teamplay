@@ -32,6 +32,36 @@
         })();
     </script>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        .modal-backdrop {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 120 !important;
+            background: rgba(15, 23, 42, 0.56) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 1rem !important;
+            overflow-y: auto !important;
+        }
+        .modal-backdrop.hidden {
+            display: none !important;
+        }
+        .modal-backdrop > .modal-card {
+            position: relative !important;
+            left: auto !important;
+            right: auto !important;
+            top: auto !important;
+            transform: none !important;
+            margin: auto !important;
+            width: 100% !important;
+            max-width: 600px !important;
+            max-height: calc(100vh - 2rem) !important;
+        }
+        body.modal-open {
+            overflow: hidden !important;
+        }
+    </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
@@ -233,6 +263,23 @@
     const PERM_STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
     const DEFAULT_ROLES = ["Admin", "Mitglied"];
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
+
+    function syncModalBodyLock() {
+        const anyOpen = Array.from(document.querySelectorAll(".modal-backdrop")).some(el => !el.classList.contains("hidden"));
+        document.body.classList.toggle("modal-open", anyOpen);
+    }
+
+    function openBackdrop(backdrop) {
+        if (!backdrop) return;
+        backdrop.classList.remove("hidden");
+        syncModalBodyLock();
+    }
+
+    function closeBackdrop(backdrop) {
+        if (!backdrop) return;
+        backdrop.classList.add("hidden");
+        syncModalBodyLock();
+    }
 
     function getThemeCacheKey(clubId) { return `clubTheme_${clubId || "default"}`; }
 
@@ -555,7 +602,7 @@
         document.getElementById("memberDetailsEmailInfo").textContent = `Verein: ${getActiveClubName()}`;
         memberDetailsForm.reset(); document.getElementById("mdJoinDate").value = new Date().toISOString().slice(0, 10);
         populateFeeModelSelect(""); syncPartnerSectionVisibility([]); setFeedback("memberDetailsFeedback", "");
-        memberDetailsModalBackdrop.classList.remove("hidden"); document.getElementById("mdLastName").focus();
+        openBackdrop(memberDetailsModalBackdrop); document.getElementById("mdLastName").focus();
     });
 
     function openMemberDetailsModal(uid) {
@@ -569,12 +616,12 @@
         document.getElementById("mdPostalCode").value = member.postalCode || ""; document.getElementById("mdCity").value = member.city || "";
         document.getElementById("mdJoinDate").value = member.joinDate || ""; document.getElementById("mdIban").value = member.iban || "";
         populateFeeModelSelect(member.feeModelId || ""); syncPartnerSectionVisibility(); setFeedback("memberDetailsFeedback", "");
-        memberDetailsModalBackdrop.classList.remove("hidden"); document.getElementById("mdLastName").focus();
+        openBackdrop(memberDetailsModalBackdrop); document.getElementById("mdLastName").focus();
     }
 
     function closeMemberDetailsModal() {
         editingMemberUid = null; isCreatingNewMember = false; selectedPartnerMembers = [];
-        memberDetailsModalBackdrop.classList.add("hidden"); memberDetailsForm.reset();
+        closeBackdrop(memberDetailsModalBackdrop); memberDetailsForm.reset();
         mdPartnerGroup.classList.add("hidden"); mdPartnerChipsList.innerHTML = ""; mdPartnerMemberSelect.innerHTML = "";
         setFeedback("memberDetailsFeedback", "");
     }
@@ -728,9 +775,9 @@
     function openRolesDeptsModal(uid) {
         const m = appState.members[uid]; if (!m) return;
         activeRolesDeptsUid = uid; rolesDeptsModalMemberInfo.textContent = getMemberDisplayLabel(uid, m);
-        setFeedback("rolesDeptsModalFeedback", ""); renderRolesDeptsModalContent(uid); rolesDeptsModalBackdrop.classList.remove("hidden");
+        setFeedback("rolesDeptsModalFeedback", ""); renderRolesDeptsModalContent(uid); openBackdrop(rolesDeptsModalBackdrop);
     }
-    function closeRolesDeptsModal() { activeRolesDeptsUid = null; rolesDeptsModalBackdrop.classList.add("hidden"); rolesDeptsModalTableBody.innerHTML = ""; renderMembers(); }
+    function closeRolesDeptsModal() { activeRolesDeptsUid = null; closeBackdrop(rolesDeptsModalBackdrop); rolesDeptsModalTableBody.innerHTML = ""; renderMembers(); }
     document.getElementById("closeRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
     document.getElementById("doneRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
     rolesDeptsModalBackdrop.addEventListener("click", e => { if (e.target === rolesDeptsModalBackdrop) closeRolesDeptsModal(); });
@@ -790,12 +837,15 @@
     const feeModelYearlyInput = document.getElementById("feeModelYearly");
     const feeModelPartnerTariffInput = document.getElementById("feeModelPartnerTariff");
 
+    function closeFeeModelModal() { closeBackdrop(feeModelModalBackdrop); }
+
     feeModelMonthlyInput.addEventListener("input", () => { if (isSyncingFeeAmounts) return; isSyncingFeeAmounts = true; feeModelYearlyInput.value = feeModelMonthlyInput.value === "" ? "" : roundTwo(Number(feeModelMonthlyInput.value) * 12).toFixed(2); isSyncingFeeAmounts = false; });
     feeModelYearlyInput.addEventListener("input", () => { if (isSyncingFeeAmounts) return; isSyncingFeeAmounts = true; feeModelMonthlyInput.value = feeModelYearlyInput.value === "" ? "" : roundTwo(Number(feeModelYearlyInput.value) / 12).toFixed(2); isSyncingFeeAmounts = false; });
 
-    document.getElementById("openFeeModelModalBtn").addEventListener("click", () => { feeModelForm.reset(); feeModelPartnerTariffInput.checked = false; setFeedback("feeModelFormFeedback", ""); feeModelModalBackdrop.classList.remove("hidden"); });
-    document.getElementById("closeFeeModelModalBtn").addEventListener("click", () => feeModelModalBackdrop.classList.add("hidden"));
-    document.getElementById("cancelFeeModelModalBtn").addEventListener("click", () => feeModelModalBackdrop.classList.add("hidden"));
+    document.getElementById("openFeeModelModalBtn").addEventListener("click", () => { feeModelForm.reset(); feeModelPartnerTariffInput.checked = false; setFeedback("feeModelFormFeedback", ""); openBackdrop(feeModelModalBackdrop); });
+    document.getElementById("closeFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
+    document.getElementById("cancelFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
+    feeModelModalBackdrop.addEventListener("click", e => { if (e.target === feeModelModalBackdrop) closeFeeModelModal(); });
 
     feeModelForm.addEventListener("submit", e => {
         e.preventDefault();
@@ -807,7 +857,7 @@
         if (Number.isNaN(monthlyAmount)) monthlyAmount = roundTwo(yearlyAmount / 12);
         appState.feeModels.push({ id: `fee_${Date.now()}`, name, monthlyAmount: roundTwo(monthlyAmount), yearlyAmount: roundTwo(yearlyAmount), partnerTariff: Boolean(feeModelPartnerTariffInput.checked), createdAt: Date.now() });
         appState.feeModels.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
-        saveState(); renderFeeModels(); feeModelModalBackdrop.classList.add("hidden");
+        saveState(); renderFeeModels(); closeFeeModelModal();
         setFeedback("feeModelsFeedback", `Beitragsmodell „${name}“ gespeichert.`);
     });
 
@@ -824,6 +874,14 @@
             tdAct.appendChild(delBtn); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
+
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+            closeMemberDetailsModal();
+            closeRolesDeptsModal();
+            closeFeeModelModal();
+        }
+    });
 
     switchTab("beitragsmodelle");
 </script>
