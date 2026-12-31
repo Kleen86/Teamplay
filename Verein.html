@@ -266,6 +266,21 @@
         { icon: "🤸", label: "Turnen" }, { icon: "🏸", label: "Badminton" }, { icon: "🚴", label: "Radsport" }
     ];
 
+    const KNOWN_SPORT_LABELS = {
+        allgemein: { icon: "🏅", name: "Allgemein" },
+        fussball: { icon: "⚽", name: "Fußball" },
+        tischtennis: { icon: "🏓", name: "Tischtennis" },
+        basketball: { icon: "🏀", name: "Basketball" },
+        volleyball: { icon: "🏐", name: "Volleyball" },
+        tennis: { icon: "🎾", name: "Tennis" },
+        handball: { icon: "🤾", name: "Handball" },
+        leichtathletik: { icon: "🏃", name: "Leichtathletik" },
+        schwimmen: { icon: "🏊", name: "Schwimmen" },
+        turnen: { icon: "🤸", name: "Turnen" },
+        badminton: { icon: "🏸", name: "Badminton" },
+        radsport: { icon: "🚴", name: "Radsport" }
+    };
+
     const CLUB_THEMES = [
         { key: "blue", label: "Blau", dark: "#08437d", main: "#0b5ba8", light: "#1d70b8", soft: "#eef5fc" },
         { key: "yellow", label: "Gelb", dark: "#854d0e", main: "#ca8a04", light: "#eab308", soft: "#fefce8" },
@@ -952,16 +967,33 @@
 
     function resolveDepartmentLabel(deptMap, id) {
         const raw = String(id || "").trim();
-        if (!raw) return DEFAULT_DEPARTMENT_NAME;
+        if (!raw) return `${DEFAULT_DEPARTMENT_ICON} ${DEFAULT_DEPARTMENT_NAME}`;
+
         const direct = deptMap.get(raw);
-        if (direct) return `${direct.icon} ${direct.name}`;
-        const slug = slugifyDeptId(raw);
+        if (direct) return `${direct.icon || DEFAULT_DEPARTMENT_ICON} ${direct.name}`;
+
+        const normalizedRaw = slugifyDeptId(raw);
+        const bySlug = deptMap.get(normalizedRaw);
+        if (bySlug) return `${bySlug.icon || DEFAULT_DEPARTMENT_ICON} ${bySlug.name}`;
+
         for (const d of deptMap.values()) {
-            if (d.id === slug || slugifyDeptId(d.name) === slug || slugifyDeptId(d.name) === raw.toLowerCase()) {
-                return `${d.icon} ${d.name}`;
+            const dSlug = slugifyDeptId(d.name);
+            if (
+                d.id === normalizedRaw ||
+                dSlug === normalizedRaw ||
+                normalizedRaw.startsWith(`${d.id}_`) ||
+                normalizedRaw.startsWith(`${dSlug}_`)
+            ) {
+                return `${d.icon || DEFAULT_DEPARTMENT_ICON} ${d.name}`;
             }
         }
-        return raw.replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+
+        const rootToken = normalizedRaw.split("_")[0];
+        const known = KNOWN_SPORT_LABELS[normalizedRaw] || KNOWN_SPORT_LABELS[rootToken];
+        if (known) return `${known.icon} ${known.name}`;
+
+        const cleanedRoot = (rootToken || raw).replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+        return `${DEFAULT_DEPARTMENT_ICON} ${cleanedRoot}`;
     }
 
     function renderClubDocuments() {
@@ -1004,7 +1036,10 @@
             const remoteTheme = club.theme || club.settings?.theme;
             if (remoteTheme && VALID_THEMES.has(remoteTheme)) { appState.theme = remoteTheme; applyClubTheme(remoteTheme, clubId); }
             if (club.departments && typeof club.departments === "object") {
-                appState.departments = sanitizeDepartmentList(Array.isArray(club.departments) ? club.departments : Object.values(club.departments));
+                const rawDepts = Array.isArray(club.departments)
+                    ? club.departments
+                    : Object.entries(club.departments).map(([k, v]) => (v && typeof v === "object" ? { id: v.id || k, ...v } : { id: k, name: String(v) }));
+                appState.departments = sanitizeDepartmentList(rawDepts);
             }
             if (Array.isArray(club.halls)) appState.halls = club.halls;
             else if (club.halls && typeof club.halls === "object") appState.halls = Object.values(club.halls).filter(Boolean);
