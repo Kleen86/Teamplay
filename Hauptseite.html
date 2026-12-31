@@ -1002,7 +1002,7 @@
             const fDoc = frame.contentDocument;
             if (!fDoc) return;
             const h = Math.max(fDoc.body?.scrollHeight || 0, fDoc.documentElement?.scrollHeight || 0);
-            if (h > 200) frame.style.height = `${h + 28}px`;
+            if (h > 200) frame.style.height = `${h + 24}px`;
         } catch (_) {}
     }
 
@@ -1032,9 +1032,11 @@
     function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, readOnly = false) {
         const pageCfg = SUBMENU_PAGES[pageKey];
         const slot = document.getElementById("embeddedPageSlot");
+        const scrollBody = document.getElementById("mgmtScrollBody");
         if (!slot || !pageCfg) return;
 
         hideHostTabsBar();
+        if (scrollBody) scrollBody.classList.add("is-embedded");
         currentFramePageKey = pageKey;
         const clubId = getActiveClubId();
         if (clubId) sessionStorage.setItem("activeClubId", clubId);
@@ -1088,16 +1090,16 @@
                             main, .mgmt-scroll-body, .page-stack, .container {
                                 max-width: 100% !important;
                                 width: 100% !important;
-                                padding: 0 0.85rem 1.15rem !important;
+                                padding: 0 !important;
                                 margin: 0 !important;
                             }
-                            .mgmt-tabs-bar, .tabs, .tab-bar, .view-tabs, .sub-tabs, [role="tablist"] {
+                            .mgmt-tabs-bar, .cal-tabs-bar {
                                 position: sticky !important;
                                 top: 0 !important;
-                                margin: 0 -0.85rem 0.75rem -0.85rem !important;
+                                margin: 0 !important;
                                 border-radius: 0 !important;
-                                width: calc(100% + 1.7rem) !important;
-                                z-index: 20 !important;
+                                width: 100% !important;
+                                z-index: 30 !important;
                             }
                             ${readOnly ? `
                                 button[type="submit"], .btn-primary, .btn-danger, #openSpecialTrainingBtn,
