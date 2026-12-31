@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="blue">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,6 +20,12 @@
 </head>
 <body data-theme="blue" class="theme-blue">
 
+<nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="kassenbuch">Kassenbuch</button>
+    </div>
+</nav>
+
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
         <section id="tabPanelKassenbuch">
@@ -27,28 +33,50 @@
                 <div class="cashbook-header">
                     <div>
                         <h2 style="margin:0;">Kassenbuch</h2>
-                        <p class="admin-note" style="margin:0.2rem 0 0;">Buchungen erfassen, zeitlich abgrenzen, Rechnungsbelege ablegen und per Klick im Dokumentenfenster öffnen.</p>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Buchungen erfassen, zeitlich abgrenzen, Rechnungsbelege ablegen und per Klick im Dokumentenfenster öffnen.
+                        </p>
                     </div>
                     <button type="button" class="btn btn-primary" id="openCashbookModalBtn">+ Kassenbuchung anlegen</button>
                 </div>
 
                 <div class="cashbook-filter-bar" aria-label="Zeitliche Abgrenzung">
-                    <div class="cashbook-filter-field"><label for="cbFilterFrom">Von</label><input type="date" id="cbFilterFrom"></div>
-                    <div class="cashbook-filter-field"><label for="cbFilterTo">Bis</label><input type="date" id="cbFilterTo"></div>
+                    <div class="cashbook-filter-field">
+                        <label for="cbFilterFrom">Von</label>
+                        <input type="date" id="cbFilterFrom">
+                    </div>
+                    <div class="cashbook-filter-field">
+                        <label for="cbFilterTo">Bis</label>
+                        <input type="date" id="cbFilterTo">
+                    </div>
                     <button type="button" class="btn" id="cbResetFilterBtn">Alle Zeiträume</button>
                     <div id="cbFilterStatus" style="font-size:0.76rem; color:var(--text-muted); margin-left:auto;"></div>
                 </div>
 
                 <div class="cashbook-summary">
-                    <div class="cashbook-kpi"><div class="cashbook-kpi-label">Buchungen</div><div class="cashbook-kpi-value" id="cashbookCount">0</div></div>
-                    <div class="cashbook-kpi"><div class="cashbook-kpi-label">Gesamtsumme</div><div class="cashbook-kpi-value" id="cashbookTotal">0,00 €</div></div>
+                    <div class="cashbook-kpi">
+                        <div class="cashbook-kpi-label">Buchungen</div>
+                        <div class="cashbook-kpi-value" id="cashbookCount">0</div>
+                    </div>
+                    <div class="cashbook-kpi">
+                        <div class="cashbook-kpi-label">Gesamtsumme</div>
+                        <div class="cashbook-kpi-value" id="cashbookTotal">0,00 €</div>
+                    </div>
                 </div>
 
                 <div class="profile-feedback" id="cashbookFeedback"></div>
 
                 <div class="table-wrap">
                     <table class="cashbook-table" id="cashbookTable">
-                        <thead><tr><th>Bezeichnung</th><th>Rechnungsdatum</th><th class="num">Betrag (€)</th><th class="center">Dokument</th><th class="center">Aktion</th></tr></thead>
+                        <thead>
+                            <tr>
+                                <th>Bezeichnung</th>
+                                <th>Rechnungsdatum</th>
+                                <th class="num">Betrag (€)</th>
+                                <th class="center">Dokument</th>
+                                <th class="center">Aktion</th>
+                            </tr>
+                        </thead>
                         <tbody id="cashbookTableBody"></tbody>
                     </table>
                 </div>
@@ -57,26 +85,43 @@
     </div>
 </main>
 
+<!-- Modal: Kassenbuchung anlegen -->
 <div class="modal-backdrop hidden" id="cashbookModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cashbookModalTitle">
     <div class="modal-card">
-        <div class="modal-header"><h3 id="cashbookModalTitle">Kassenbuchung anlegen</h3><button type="button" class="btn" id="closeCashbookModalBtn" style="padding:0.2rem 0.5rem;">✕</button></div>
+        <div class="modal-header">
+            <h3 id="cashbookModalTitle">Kassenbuchung anlegen</h3>
+            <button type="button" class="btn" id="closeCashbookModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
         <form id="cashbookForm" class="modal-body">
-            <div class="field-group"><label for="cbDescription">Bezeichnung der Buchung</label><input type="text" id="cbDescription" placeholder="z. B. Rechnung Sportgeräte" required></div>
+            <div class="field-group">
+                <label for="cbDescription">Bezeichnung der Buchung</label>
+                <input type="text" id="cbDescription" placeholder="z. B. Rechnung Sportgeräte" required>
+            </div>
             <div class="form-grid-2">
-                <div class="field-group"><label for="cbDate">Datum der Rechnung</label><input type="date" id="cbDate" required></div>
-                <div class="field-group"><label for="cbAmount">Rechnungsbetrag (€)</label><input type="number" id="cbAmount" step="0.01" placeholder="z. B. -129.90 oder 250.00" required></div>
+                <div class="field-group">
+                    <label for="cbDate">Datum der Rechnung</label>
+                    <input type="date" id="cbDate" required>
+                </div>
+                <div class="field-group">
+                    <label for="cbAmount">Rechnungsbetrag (€)</label>
+                    <input type="number" id="cbAmount" step="0.01" placeholder="z. B. 129.90 oder -45.00" required>
+                </div>
             </div>
             <div class="doc-drop-box">
-                <label for="cbDocInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Dokumentenablage (PDF / Bild)</label>
-                <input type="file" id="cbDocInput" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx">
-                <div id="cbDocInfo" class="export-hint">Kein Dokument ausgewählt.</div>
+                <label for="cbDocFileInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Rechnung / Dokument (PDF oder Bild, optional, max. 2 MB)</label>
+                <input type="file" id="cbDocFileInput" accept="application/pdf,image/*">
+                <div id="cbDocFileInfo" style="font-size:0.8rem; color:var(--text-muted);">Keine Datei ausgewählt.</div>
             </div>
-            <div class="profile-feedback" id="cbFormFeedback"></div>
+            <div class="profile-feedback" id="cashbookFormFeedback"></div>
         </form>
-        <div class="modal-footer"><button type="button" class="btn" id="cancelCashbookModalBtn">Abbrechen</button><button type="submit" form="cashbookForm" class="btn btn-primary" id="saveCashbookEntryBtn">Speichern</button></div>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelCashbookModalBtn">Abbrechen</button>
+            <button type="submit" form="cashbookForm" class="btn btn-primary" id="saveCashbookBtn">Buchung speichern</button>
+        </div>
     </div>
 </div>
 
+<!-- Vorschau-Modal für PDFs & Bilder -->
 <div class="modal-overlay" id="docPreviewModal">
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
@@ -89,99 +134,315 @@
 </div>
 
 <script>
-    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
-    const THEME_CLASSES = Array.from(VALID_THEMES).map(t => `theme-${t}`);
-    function applyThemeImmediate(themeKey) {
-        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
-        document.documentElement.dataset.theme = safe; document.body.dataset.theme = safe;
-        document.documentElement.classList.remove(...THEME_CLASSES); document.body.classList.remove(...THEME_CLASSES);
-        document.documentElement.classList.add(`theme-${safe}`); document.body.classList.add(`theme-${safe}`);
+    const PDFJS_SOURCES = [
+        { script: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" },
+        { script: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js" }
+    ];
+    let pdfJsLoadPromise = null;
+
+    function configurePdfJsWorker(workerUrl) {
+        if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions && workerUrl) window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
     }
-    function readActiveTheme() {
-        try { return localStorage.getItem("clubTheme_global") || localStorage.getItem("teamplay_club_theme_default") || "blue"; } catch (_) { return "blue"; }
-    }
-    applyThemeImmediate(readActiveTheme());
-    window.addEventListener("storage", e => { if (e.key === "clubTheme_global" || e.key?.startsWith("teamplay_club_theme_")) applyThemeImmediate(e.newValue); });
-    if (window.pdfjsLib?.GlobalWorkerOptions) window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-
-    const STORAGE_KEY = "mitglieder_verwaltung_local_v1", MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
-    function loadState() { try { const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); return { ...p, cashbook: Array.isArray(p.cashbook) ? p.cashbook : [] }; } catch { return { cashbook: [] }; } }
-    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {} }
-
-    let appState = loadState(), cbFilterFrom = "", cbFilterTo = "", pendingDocPayload = null, activePreviewBlobUrl = null, previewToken = 0;
-    function setFeedback(id, msg, err = false) { const el = document.getElementById(id); if (el) { el.classList.toggle("error", err); el.textContent = msg; } }
-    function escapeHtml(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-    function formatEur(v) { return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(Number(v) || 0); }
-    function formatDateDe(iso) { if (!iso) return "–"; const p = String(iso).split("-"); return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : iso; }
-
-    const cashbookModalBackdrop = document.getElementById("cashbookModalBackdrop"), cashbookForm = document.getElementById("cashbookForm"), cbDocInput = document.getElementById("cbDocInput"), cbDocInfo = document.getElementById("cbDocInfo");
-    document.getElementById("cbFilterFrom").addEventListener("change", e => { cbFilterFrom = e.target.value || ""; renderCashbook(); });
-    document.getElementById("cbFilterTo").addEventListener("change", e => { cbFilterTo = e.target.value || ""; renderCashbook(); });
-    document.getElementById("cbResetFilterBtn").addEventListener("click", () => { document.getElementById("cbFilterFrom").value = ""; document.getElementById("cbFilterTo").value = ""; cbFilterFrom = ""; cbFilterTo = ""; renderCashbook(); });
-    document.getElementById("openCashbookModalBtn").addEventListener("click", () => { pendingDocPayload = null; cashbookForm.reset(); document.getElementById("cbDate").value = new Date().toISOString().slice(0, 10); cbDocInfo.textContent = "Kein Dokument ausgewählt."; setFeedback("cbFormFeedback", ""); cashbookModalBackdrop.classList.remove("hidden"); });
-    document.getElementById("closeCashbookModalBtn").addEventListener("click", () => cashbookModalBackdrop.classList.add("hidden"));
-    document.getElementById("cancelCashbookModalBtn").addEventListener("click", () => cashbookModalBackdrop.classList.add("hidden"));
-
-    cbDocInput.addEventListener("change", e => {
-        const file = e.target.files?.[0]; if (!file) { pendingDocPayload = null; return; }
-        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"), isImage = file.type.startsWith("image/");
-        if ((isPdf || isImage) && file.size <= MAX_INLINE_DOC_BYTES) {
-            const reader = new FileReader(); reader.onload = () => { pendingDocPayload = { name: file.name, mimeType: file.type, size: file.size, isPdf, isImage, dataUrl: reader.result }; cbDocInfo.textContent = `Ausgewählt: ${file.name}`; }; reader.readAsDataURL(file);
-        } else { pendingDocPayload = { name: file.name, mimeType: file.type, size: file.size, isPdf, isImage, dataUrl: "" }; cbDocInfo.textContent = `Ausgewählt: ${file.name} (nur Metadaten)`; }
-    });
-
-    cashbookForm.addEventListener("submit", e => {
-        e.preventDefault();
-        const description = document.getElementById("cbDescription").value.trim(), invoiceDate = document.getElementById("cbDate").value, amount = Number(document.getElementById("cbAmount").value);
-        if (!description || !invoiceDate || Number.isNaN(amount)) return;
-        appState.cashbook.push({ id: `cb_${Date.now()}`, description, invoiceDate, amount, document: pendingDocPayload || null });
-        saveState(); renderCashbook(); cashbookModalBackdrop.classList.add("hidden"); setFeedback("cashbookFeedback", `Buchung „${description}“ gespeichert.`);
-    });
-
-    function renderCashbook() {
-        appState = loadState();
-        const tbody = document.getElementById("cashbookTableBody");
-        const effFrom = (cbFilterFrom && cbFilterTo && cbFilterFrom > cbFilterTo) ? cbFilterTo : cbFilterFrom;
-        const effTo = (cbFilterFrom && cbFilterTo && cbFilterFrom > cbFilterTo) ? cbFilterFrom : cbFilterTo;
-        const rows = appState.cashbook.filter(e => (!effFrom || (e.invoiceDate || "") >= effFrom) && (!effTo || (e.invoiceDate || "") <= effTo)).sort((a, b) => String(b.invoiceDate || "").localeCompare(String(a.invoiceDate || "")));
-        document.getElementById("cashbookCount").textContent = String(rows.length);
-        document.getElementById("cashbookTotal").textContent = formatEur(rows.reduce((s, x) => s + (Number(x.amount) || 0), 0));
-        document.getElementById("cbFilterStatus").textContent = (!cbFilterFrom && !cbFilterTo) ? `Alle ${appState.cashbook.length} Buchungen` : `${rows.length} von ${appState.cashbook.length} Buchungen`;
-        tbody.innerHTML = "";
-        if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted);">Keine Kassenbuchungen vorhanden.</td></tr>'; return; }
-        rows.forEach(entry => {
-            const tr = document.createElement("tr"), amt = Number(entry.amount) || 0;
-            tr.innerHTML = `<td>${escapeHtml(entry.description || "–")}</td><td>${formatDateDe(entry.invoiceDate)}</td><td class="num" style="font-weight:600;color:${amt < 0 ? "var(--danger-hover)" : "var(--success-bg)"}">${formatEur(amt)}</td><td class="center"></td><td class="center"></td>`;
-            if (entry.document) { const isPdf = entry.document.isPdf || String(entry.document.mimeType || "").includes("pdf"); const b = document.createElement("button"); b.type = "button"; b.className = "doc-icon-btn" + (isPdf ? " pdf" : ""); b.textContent = isPdf ? "📄 PDF" : "📎 Beleg"; b.onclick = () => openDocumentViewer(entry); tr.children[3].appendChild(b); } else tr.children[3].textContent = "–";
-            const del = document.createElement("button"); del.type = "button"; del.className = "btn team-move-btn"; del.textContent = "✕"; del.onclick = () => { if (confirm("Buchung löschen?")) { appState.cashbook = appState.cashbook.filter(x => x.id !== entry.id); saveState(); renderCashbook(); } };
-            tr.children[4].appendChild(del); tbody.appendChild(tr);
+    function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector(`script[data-pdfjs-src="${src}"]`);
+            if (existing) {
+                if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") return resolve();
+                existing.addEventListener("load", () => resolve(), { once: true });
+                existing.addEventListener("error", () => reject(new Error(`Script-Fehler: ${src}`)), { once: true });
+                return;
+            }
+            const s = document.createElement("script");
+            s.src = src; s.async = true; s.dataset.pdfjsSrc = src;
+            s.onload = () => resolve(); s.onerror = () => reject(new Error(`Script-Fehler: ${src}`));
+            document.head.appendChild(s);
         });
     }
+    async function ensurePdfJsLoaded() {
+        if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") { configurePdfJsWorker(PDFJS_SOURCES[0].worker); return window.pdfjsLib; }
+        if (pdfJsLoadPromise) return pdfJsLoadPromise;
+        pdfJsLoadPromise = (async () => {
+            for (const src of PDFJS_SOURCES) {
+                try {
+                    await loadScriptOnce(src.script);
+                    if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") { configurePdfJsWorker(src.worker); return window.pdfjsLib; }
+                } catch (err) { console.warn("PDF.js Quelle fehlgeschlagen:", err); }
+            }
+            throw new Error("PDF.js nicht geladen.");
+        })().finally(() => { if (!window.pdfjsLib || typeof window.pdfjsLib.getDocument !== "function") pdfJsLoadPromise = null; });
+        return pdfJsLoadPromise;
+    }
+    ensurePdfJsLoaded().catch(() => {});
 
-    const docPreviewModal = document.getElementById("docPreviewModal"), docPreviewTitle = document.getElementById("docPreviewTitle"), docPreviewBody = document.getElementById("docPreviewBody"), previewDownloadBtn = document.getElementById("previewDownloadBtn");
-    function closeDocPreview() { previewToken++; docPreviewModal.classList.remove("open"); docPreviewBody.innerHTML = ""; previewDownloadBtn.classList.add("hidden"); if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
+    const STORAGE_KEY = "gesamtverein_kassenbuch_v1";
+    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
+    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
+
+    function loadEntries() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+    }
+    function saveEntries(entries) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch (err) { console.warn(err); }
+    }
+    function getActiveClubId() {
+        const params = new URLSearchParams(window.location.search);
+        return params.get("club") || sessionStorage.getItem("activeClubId") || "";
+    }
+    function notifyHostHeight() {
+        try {
+            if (window.parent && window.parent !== window) {
+                const h = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
+                window.parent.postMessage({ type: "teamplay:frameHeight", height: h }, "*");
+            }
+        } catch (_) {}
+    }
+
+    let cashbookEntries = loadEntries();
+    let activePreviewBlobUrl = null;
+    let previewToken = 0;
+
+    function formatEur(val) { return new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(Number(val) || 0); }
+    function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
+    function escapeHtml(str) { return String(str || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function setFeedback(elId, msg, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle("error", isError);
+        el.textContent = msg;
+    }
+
+    const docPreviewModal = document.getElementById("docPreviewModal");
+    const docPreviewTitle = document.getElementById("docPreviewTitle");
+    const docPreviewBody = document.getElementById("docPreviewBody");
+    const previewDownloadBtn = document.getElementById("previewDownloadBtn");
+
+    function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
+    function closeDocPreview() {
+        previewToken++; docPreviewModal.classList.remove("open"); docPreviewBody.innerHTML = "";
+        docPreviewBody.classList.remove("pdf-mode"); previewDownloadBtn.classList.add("hidden");
+        previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download");
+        clearPreviewBlobUrl();
+    }
     document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
-    function openDocumentViewer(entry) {
-        const doc = entry?.document; if (!doc) return;
-        const title = doc.name || entry.description || "Beleg";
-        if (!doc.dataUrl) { closeDocPreview(); docPreviewTitle.textContent = title; docPreviewBody.innerHTML = '<div style="padding:1rem;color:var(--text-muted);">Keine eingebettete Vorschau hinterlegt.</div>'; docPreviewModal.classList.add("open"); return; }
-        if (doc.isImage || String(doc.mimeType || "").startsWith("image/")) { closeDocPreview(); docPreviewTitle.textContent = title; docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`; previewDownloadBtn.href = doc.dataUrl; previewDownloadBtn.download = title; previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open"); }
-        else if (doc.isPdf || String(doc.mimeType || "").includes("pdf")) {
-            fetch(doc.dataUrl).then(r => r.blob()).then(async blob => {
-                closeDocPreview(); const token = ++previewToken; activePreviewBlobUrl = URL.createObjectURL(blob);
-                docPreviewTitle.textContent = title; previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = title; previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
-                const pdfDoc = await window.pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
-                for (let p = 1; p <= pdfDoc.numPages; p++) {
-                    if (token !== previewToken) return;
-                    const page = await pdfDoc.getPage(p), vp = page.getViewport({ scale: 1.5 }), c = document.createElement("canvas");
-                    c.className = "preview-pdf-page"; c.width = vp.width; c.height = vp.height; await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
-                    docPreviewBody.appendChild(c);
-                }
-            });
+    docPreviewModal.addEventListener("click", e => { if (e.target === docPreviewModal) closeDocPreview(); });
+
+    async function openPdfBlobPreviewModal(title, blob, filename) {
+        closeDocPreview();
+        const token = ++previewToken;
+        clearPreviewBlobUrl();
+        activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title; docPreviewBody.classList.add("pdf-mode");
+        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename;
+        previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+        try {
+            const pdfjsLib = await ensurePdfJsLoaded();
+            const pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+            if (token !== previewToken) return;
+            docPreviewBody.innerHTML = "";
+            for (let p = 1; p <= pdfDoc.numPages; p++) {
+                const page = await pdfDoc.getPage(p);
+                if (token !== previewToken) return;
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement("canvas");
+                canvas.className = "preview-pdf-page"; canvas.width = viewport.width; canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                const wrap = document.createElement("div"); wrap.className = "preview-pdf-page-wrap";
+                wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`;
+                wrap.appendChild(canvas); docPreviewBody.appendChild(wrap);
+            }
+        } catch {
+            docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
         }
     }
 
+    function openEntryDocPreview(entry) {
+        if (!entry?.docDataUrl) return;
+        const mime = entry.docMimeType || "";
+        const title = entry.description || entry.docFileName || "Beleg";
+        if (mime.startsWith("image/")) {
+            closeDocPreview();
+            docPreviewTitle.textContent = title;
+            docPreviewBody.innerHTML = `<img src="${entry.docDataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = entry.docDataUrl;
+            previewDownloadBtn.download = entry.docFileName || "beleg";
+            previewDownloadBtn.classList.remove("hidden");
+            docPreviewModal.classList.add("open");
+        } else if (mime === "application/pdf") {
+            fetch(entry.docDataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, entry.docFileName || "beleg.pdf"));
+        } else {
+            const a = document.createElement("a");
+            a.href = entry.docDataUrl; a.download = entry.docFileName || "beleg"; a.click();
+        }
+    }
+
+    const cbFilterFrom = document.getElementById("cbFilterFrom");
+    const cbFilterTo = document.getElementById("cbFilterTo");
+    const cbResetFilterBtn = document.getElementById("cbResetFilterBtn");
+    const cbFilterStatus = document.getElementById("cbFilterStatus");
+
+    function renderCashbook() {
+        const tbody = document.getElementById("cashbookTableBody");
+        const countEl = document.getElementById("cashbookCount");
+        const totalEl = document.getElementById("cashbookTotal");
+        const fromVal = cbFilterFrom.value || "";
+        const toVal = cbFilterTo.value || "";
+
+        const filtered = cashbookEntries.filter(e => {
+            if (fromVal && e.date < fromVal) return false;
+            if (toVal && e.date > toVal) return false;
+            return true;
+        }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+
+        countEl.textContent = String(filtered.length);
+        const sum = filtered.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+        totalEl.textContent = formatEur(sum);
+        cbFilterStatus.textContent = (fromVal || toVal)
+            ? `Filter aktiv: ${fromVal ? formatDateDE(fromVal) : "Anfang"} – ${toVal ? formatDateDE(toVal) : "Heute"}`
+            : "";
+
+        tbody.innerHTML = "";
+        if (!filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted);">Keine Buchungen im gewählten Zeitraum vorhanden.</td></tr>';
+            setTimeout(notifyHostHeight, 60);
+            return;
+        }
+
+        filtered.forEach(entry => {
+            const tr = document.createElement("tr");
+            const tdDesc = document.createElement("td"); tdDesc.textContent = entry.description || "–";
+            const tdDate = document.createElement("td"); tdDate.textContent = formatDateDE(entry.date);
+            const tdAmount = document.createElement("td"); tdAmount.className = "num"; tdAmount.style.fontWeight = "700";
+            tdAmount.textContent = formatEur(entry.amount);
+            tdAmount.style.color = Number(entry.amount) < 0 ? "var(--danger-hover)" : "var(--success-bg)";
+
+            const tdDoc = document.createElement("td"); tdDoc.className = "center";
+            if (entry.docDataUrl) {
+                const docBtn = document.createElement("button");
+                docBtn.type = "button";
+                const isPdf = (entry.docMimeType || "") === "application/pdf";
+                docBtn.className = "doc-icon-btn" + (isPdf ? " pdf" : "");
+                docBtn.textContent = isPdf ? "PDF" : "Bild";
+                docBtn.addEventListener("click", () => openEntryDocPreview(entry));
+                tdDoc.appendChild(docBtn);
+            } else {
+                tdDoc.textContent = "–";
+            }
+
+            const tdAct = document.createElement("td"); tdAct.className = "center";
+            const delBtn = document.createElement("button");
+            delBtn.type = "button"; delBtn.className = "btn btn-danger"; delBtn.style.padding = "0.24rem 0.5rem"; delBtn.textContent = "✕";
+            delBtn.addEventListener("click", async () => {
+                if (!confirm(`Buchung „${entry.description}“ wirklich löschen?`)) return;
+                cashbookEntries = cashbookEntries.filter(x => x.id !== entry.id);
+                saveEntries(cashbookEntries);
+                const clubId = getActiveClubId();
+                if (clubId) {
+                    try { await fetch(`${DB_URL}/clubs/${clubId}/cashbook/${entry.id}.json`, { method: "DELETE" }); } catch {}
+                }
+                renderCashbook();
+                setFeedback("cashbookFeedback", "Buchung gelöscht.");
+            });
+            tdAct.appendChild(delBtn);
+
+            tr.append(tdDesc, tdDate, tdAmount, tdDoc, tdAct);
+            tbody.appendChild(tr);
+        });
+        setTimeout(notifyHostHeight, 60);
+    }
+
+    cbFilterFrom.addEventListener("change", renderCashbook);
+    cbFilterTo.addEventListener("change", renderCashbook);
+    cbResetFilterBtn.addEventListener("click", () => { cbFilterFrom.value = ""; cbFilterTo.value = ""; renderCashbook(); });
+
+    const cashbookModalBackdrop = document.getElementById("cashbookModalBackdrop");
+    const cashbookForm = document.getElementById("cashbookForm");
+    const cbDocFileInput = document.getElementById("cbDocFileInput");
+    const cbDocFileInfo = document.getElementById("cbDocFileInfo");
+
+    document.getElementById("openCashbookModalBtn").addEventListener("click", () => {
+        cashbookForm.reset();
+        document.getElementById("cbDate").value = new Date().toISOString().slice(0, 10);
+        cbDocFileInfo.textContent = "Keine Datei ausgewählt.";
+        setFeedback("cashbookFormFeedback", "");
+        cashbookModalBackdrop.classList.remove("hidden");
+    });
+    document.getElementById("closeCashbookModalBtn").addEventListener("click", () => cashbookModalBackdrop.classList.add("hidden"));
+    document.getElementById("cancelCashbookModalBtn").addEventListener("click", () => cashbookModalBackdrop.classList.add("hidden"));
+    cbDocFileInput.addEventListener("change", () => {
+        const f = cbDocFileInput.files?.[0];
+        cbDocFileInfo.textContent = f ? `${f.name} (${Math.round(f.size / 1024)} KB)` : "Keine Datei ausgewählt.";
+    });
+
+    cashbookForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const description = document.getElementById("cbDescription").value.trim();
+        const date = document.getElementById("cbDate").value;
+        const amount = Number(document.getElementById("cbAmount").value);
+        if (!description || !date || Number.isNaN(amount)) {
+            setFeedback("cashbookFormFeedback", "Bitte alle Pflichtfelder korrekt ausfüllen.", true);
+            return;
+        }
+        const file = cbDocFileInput.files?.[0] || null;
+        if (file && file.size > MAX_INLINE_DOC_BYTES) {
+            setFeedback("cashbookFormFeedback", "Die Datei ist größer als 2 MB.", true);
+            return;
+        }
+
+        const saveEntryObj = async (docDataUrl = "", docFileName = "", docMimeType = "") => {
+            const entry = {
+                id: `cb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                description, date, amount,
+                docDataUrl, docFileName, docMimeType,
+                createdAt: Date.now()
+            };
+            cashbookEntries.push(entry);
+            saveEntries(cashbookEntries);
+            const clubId = getActiveClubId();
+            if (clubId) {
+                try {
+                    await fetch(`${DB_URL}/clubs/${clubId}/cashbook/${entry.id}.json`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(entry)
+                    });
+                } catch {}
+            }
+            cashbookModalBackdrop.classList.add("hidden");
+            renderCashbook();
+            setFeedback("cashbookFeedback", `Buchung „${description}“ gespeichert.`);
+        };
+
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = () => saveEntryObj(String(reader.result || ""), file.name, file.type || "application/octet-stream");
+            reader.readAsDataURL(file);
+        } else {
+            await saveEntryObj();
+        }
+    });
+
+    async function syncCashbookFromFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            const res = await fetch(`${DB_URL}/clubs/${clubId}/cashbook.json`, { cache: "no-store" });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && typeof data === "object") {
+                cashbookEntries = Object.values(data).filter(Boolean);
+                saveEntries(cashbookEntries);
+                renderCashbook();
+            }
+        } catch {}
+    }
+
     renderCashbook();
+    syncCashbookFromFirebase();
 </script>
 </body>
 </html>
