@@ -143,32 +143,6 @@
                         <tbody id="permissionsMatrixBody"></tbody>
                     </table>
                 </div>
-
-                <div class="perm-assignment-card">
-                    <h3 style="margin:0;">Rollenzuweisung für Mitglied (Verwaltung &amp; Sparten)</h3>
-                    <div class="perm-assignment-grid">
-                        <div class="perm-assignment-field">
-                            <label for="permMemberSelect">Mitglied aus Mitgliederliste</label>
-                            <select id="permMemberSelect"></select>
-                        </div>
-                        <div class="perm-assignment-field">
-                            <label for="permClubRoleSelect">Rolle Verwaltung (Gesamtverein)</label>
-                            <select id="permClubRoleSelect"></select>
-                        </div>
-                        <div class="perm-assignment-field">
-                            <label for="permDeptSelect">Sparte</label>
-                            <select id="permDeptSelect"></select>
-                        </div>
-                        <div class="perm-assignment-field">
-                            <label for="permDeptRoleSelect">Rolle in dieser Sparte</label>
-                            <select id="permDeptRoleSelect"></select>
-                        </div>
-                    </div>
-                    <div class="perm-modal-actions" style="justify-content:flex-start;">
-                        <button type="button" id="saveMemberRoleBtn" class="perm-btn">Zuweisung speichern</button>
-                    </div>
-                    <div class="perm-status-msg" id="permAssignmentStatus"></div>
-                </div>
             </div>
         </section>
     </div>
@@ -362,7 +336,6 @@
 
     function getRecordDeptRoles(src) {
         if (!src || typeof src !== "object") return {};
-        // Bevorzuge departmentRoles / deptRoles; veraltete lokale Maps nur als Fallback, wenn Firebase noch nicht synchronisiert wurde
         if (src.departmentRoles && typeof src.departmentRoles === "object") {
             return normalizeDeptRolesMap(src.departmentRoles);
         }
@@ -492,7 +465,6 @@
         const tokens = buildDeptCandidateTokens(deptOrId);
         if (!tokens.size) return { assigned: false, role: "" };
 
-        // Nach dem Firebase-Sync ist currentFirebaseUserRecord die maßgebliche Quelle für departmentRoles & departmentIds.
         const sources = hasFirebaseUserSyncCompleted && currentFirebaseUserRecord
             ? [currentFirebaseUserRecord]
             : [
@@ -532,38 +504,6 @@
         return Boolean(info.assigned && !isNoneOrDisabledRoleValue(info.role));
     }
 
-    function loadMembersList() {
-        const session = loadUserSession() || {};
-        const list = [];
-        const seen = new Set();
-
-        const addMember = (id, name, email = "", clubRole = "", deptRoles = {}) => {
-            const key = String(id || emailToKey(email) || name).trim();
-            if (!key || seen.has(key)) return;
-            seen.add(key);
-            list.push({ id: key, name: name || email || key, email, clubRole, deptRoles: normalizeDeptRolesMap(deptRoles) });
-        };
-
-        getAllLocalMembers().forEach((m, idx) => {
-            if (!m || typeof m !== "object") return;
-            const fullName = `${m.firstName || m.vorname || ""} ${m.lastName || m.nachname || ""}`.trim() || m.name || m.email || `Mitglied ${idx + 1}`;
-            const key = m.id || m.uid || (m.email ? emailToKey(m.email) : `member_${idx}`);
-            addMember(key, fullName, m.email || "", m.role || "", getRecordDeptRoles(m));
-        });
-
-        Object.entries(memberRolesMap || {}).forEach(([key, entry]) => {
-            if (!entry || typeof entry !== "object") return;
-            addMember(key, entry.name || entry.email || key, entry.email || "", entry.clubRole || "", getRecordDeptRoles(entry));
-        });
-
-        if (session.email || session.uid) {
-            const myKey = getCurrentUserKey();
-            addMember(myKey, session.name || session.email || "Aktueller Nutzer", session.email || "", session.role || "Mitglied", {});
-        }
-
-        return list;
-    }
-
     function resolveClubRoleForUser(userKey = getCurrentUserKey()) {
         if (currentFirebaseUserRecord && !isNoneOrDisabledRoleValue(currentFirebaseUserRecord.role)) {
             return resolveMatrixRoleName(currentFirebaseUserRecord.role);
@@ -586,7 +526,7 @@
                 return resolveMatrixRoleName(session.role || session.clubRole);
             }
         }
-        return "Kein Zugriff";
+        return "Mitglied";
     }
 
     function resolveDepartmentRoleForUser(deptId, userKey = getCurrentUserKey()) {
@@ -996,8 +936,8 @@
             const parsed = JSON.parse(raw);
             const roles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : defaultRoles;
             if (!roles.includes("Admin")) roles.unshift("Admin");
-            const activeRole = roles.includes(parsed.activeRole) ? parsed.activeRole : roles[0];
-            return { roles, activeRole, matrix: parsed.matrix || buildDefaultMatrix(roles) };
+            if (!roles.includes("Mitglied")) roles.push("Mitglied");
+            return { roles, activeRole: "Mitglied", matrix: parsed.matrix || buildDefaultMatrix(roles) };
         } catch {
             return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
         }
@@ -1074,13 +1014,12 @@
             if (userRecord && typeof userRecord === "object") {
                 currentFirebaseUserRecord = { uid: matchedUid, clubId, ...userRecord };
                 hasFirebaseUserSyncCompleted = true;
-                // Firebase ist führend – entfernte Sparten (z. B. allgemein) dürfen nicht aus alten lokalen Caches zurückkehren
                 const remoteDeptRoles = getRecordDeptRoles(userRecord);
                 const localEntry = getMemberRoleRecord(matchedUid) || {};
                 memberRolesMap[matchedUid] = {
                     name: userRecord.name || session.name || session.email || matchedUid,
                     email: userRecord.email || session.email || "",
-                    clubRole: userRecord.role || localEntry.clubRole || session.role || "",
+                    clubRole: userRecord.role || localEntry.clubRole || session.role || "Mitglied",
                     deptRoles: remoteDeptRoles
                 };
                 saveMemberRolesMap();
@@ -1171,68 +1110,6 @@
                 tbody.appendChild(tr);
             });
         });
-        populateRoleAssignmentControls();
-    }
-
-    function populateRoleAssignmentControls() {
-        const members = loadMembersList();
-        const memberSel = document.getElementById("permMemberSelect");
-        const clubRoleSel = document.getElementById("permClubRoleSelect");
-        const deptSel = document.getElementById("permDeptSelect");
-        const deptRoleSel = document.getElementById("permDeptRoleSelect");
-        if (!memberSel || !clubRoleSel || !deptSel || !deptRoleSel) return;
-
-        const prevMember = memberSel.value;
-        memberSel.innerHTML = members.map(m => `<option value="${escapeAttr(m.id)}">${escapeHtml(m.name)}</option>`).join("");
-        if (prevMember && members.some(m => m.id === prevMember)) memberSel.value = prevMember;
-
-        const roleOpts = permState.roles.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join("");
-        clubRoleSel.innerHTML = roleOpts;
-        deptRoleSel.innerHTML = `<option value="">– Nicht zugeteilt –</option>${roleOpts}`;
-
-        const prevDept = deptSel.value;
-        deptSel.innerHTML = loadedDepartments.map(d => `<option value="${escapeAttr(d.id)}">${escapeHtml(d.name)}</option>`).join("");
-        if (prevDept && loadedDepartments.some(d => d.id === prevDept)) deptSel.value = prevDept;
-
-        syncAssignmentSelectionFromMember();
-    }
-
-    function syncAssignmentSelectionFromMember() {
-        const memberId = document.getElementById("permMemberSelect")?.value;
-        const deptId = document.getElementById("permDeptSelect")?.value;
-        if (!memberId) return;
-        const entry = memberRolesMap[memberId] || {};
-        const clubRoleSel = document.getElementById("permClubRoleSelect");
-        const deptRoleSel = document.getElementById("permDeptRoleSelect");
-        if (clubRoleSel) clubRoleSel.value = resolveMatrixRoleName(entry.clubRole || "Mitglied");
-        if (deptRoleSel) {
-            const rawDeptRole = entry.deptRoles?.[deptId];
-            deptRoleSel.value = isNoneOrDisabledRoleValue(rawDeptRole) ? "" : resolveMatrixRoleName(rawDeptRole);
-        }
-    }
-
-    async function persistMemberRoleToFirebase(memberId, clubRole, deptRoles, previousDeptRoles = {}) {
-        const clubId = getActiveClubId();
-        if (!clubId || !memberId) return;
-        const cleanDeptRoles = normalizeDeptRolesMap(deptRoles);
-        const patchDeptRoles = { ...cleanDeptRoles };
-        Object.keys(previousDeptRoles || {}).forEach(prevKey => {
-            if (!Object.prototype.hasOwnProperty.call(cleanDeptRoles, prevKey)) {
-                patchDeptRoles[prevKey] = null;
-            }
-        });
-        const departmentIds = Object.keys(cleanDeptRoles);
-        try {
-            await fetch(`${DB_URL}/clubs/${clubId}/users/${encodeURIComponent(memberId)}.json`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    role: clubRole,
-                    departmentRoles: patchDeptRoles,
-                    departmentIds
-                })
-            });
-        } catch {}
     }
 
     function resizeEmbedFrame(frame) {
@@ -1269,6 +1146,106 @@
         return match || document.getElementById("pageEmbedFrame");
     }
 
+    function getDeptNameByIdOrSlug(rawVal) {
+        const meta = findDepartmentMeta(rawVal);
+        return meta?.name || humanizeDeptKey(rawVal);
+    }
+
+    function applyFrameMinimalPatches(frame, topPx = 72) {
+        try {
+            const fDoc = frame?.contentDocument;
+            if (!fDoc?.head || !fDoc?.body) return;
+
+            if (!fDoc.querySelector('style[data-host-minimal-patches="1"]')) {
+                const st = fDoc.createElement("style");
+                st.setAttribute("data-host-minimal-patches", "1");
+                st.textContent = `
+                    .roles-dept-col,
+                    .role-dept-row,
+                    [data-role-dept-field],
+                    [data-field="department"],
+                    [data-field="deptId"],
+                    #roleDeptSelect,
+                    #deptSelectInRolesModal,
+                    .perm-dept-row,
+                    .member-roles-modal .dept-row,
+                    .member-roles-modal select[name*="dept"],
+                    .member-roles-modal label[for*="dept"] {
+                        display: none !important;
+                    }
+                    .doc-assignment-filename,
+                    .document-assignment-filename,
+                    [data-doc-filename],
+                    [data-assignment-filename] {
+                        display: none !important;
+                    }
+                    .modal-backdrop.is-open,
+                    .modal-overlay.is-open,
+                    [class*="modal"][class*="backdrop"].is-open,
+                    [class*="modal"][class*="overlay"].is-open {
+                        position: fixed !important;
+                        top: 0 !important;
+                        left: 0 !important;
+                        right: 0 !important;
+                        bottom: 0 !important;
+                        align-items: flex-start !important;
+                        padding-top: var(--host-fixed-modal-top, 72px) !important;
+                        overflow-y: auto !important;
+                    }
+                `;
+                fDoc.head.appendChild(st);
+            }
+
+            const clampedTop = Math.max(16, Math.min(180, Math.round(Number(topPx) || 72)));
+            fDoc.documentElement.style.setProperty("--host-fixed-modal-top", `${clampedTop}px`);
+
+            // Entfernt den Hinweis zur Ablage neuer Sparten
+            fDoc.querySelectorAll("p, small, span, div, li").forEach(el => {
+                if (el.children.length > 0) return;
+                const txt = (el.textContent || "").trim();
+                if (txt.includes("Neue Sparten werden unter /clubs/")) {
+                    el.remove();
+                }
+            });
+
+            // Button "Umbenennen" in der Spartenanlage auf Stiftsymbol ändern
+            fDoc.querySelectorAll("button, a").forEach(btn => {
+                const txt = (btn.textContent || "").trim();
+                if (txt === "Umbenennen") {
+                    btn.textContent = "✏️";
+                    btn.setAttribute("aria-label", "Umbenennen");
+                    btn.setAttribute("title", "Umbenennen");
+                }
+            });
+
+            // Im Reiter Dokumente: Sparten-ID auf Namen mappen & Dateinamen aus der Zuordnung entfernen
+            fDoc.querySelectorAll("select option").forEach(opt => {
+                const val = (opt.value || "").trim();
+                const lbl = (opt.textContent || "").trim();
+                const meta = findDepartmentMeta(val || lbl);
+                if (meta && (lbl === val || lbl === meta.id)) {
+                    opt.textContent = meta.name;
+                }
+            });
+            fDoc.querySelectorAll("[data-dept-id], .doc-dept-label, .dept-badge, .doc-assignment-row").forEach(el => {
+                const rawId = el.getAttribute("data-dept-id") || (el.textContent || "").trim();
+                const meta = findDepartmentMeta(rawId);
+                if (meta && (el.textContent || "").trim() === meta.id) {
+                    el.textContent = meta.name;
+                }
+            });
+            fDoc.querySelectorAll(".doc-assignment-box, .doc-assignment-card, .doc-assign-panel").forEach(box => {
+                box.querySelectorAll("strong, span, small, p").forEach(node => {
+                    if (node.children.length > 0) return;
+                    const t = (node.textContent || "").trim();
+                    if (/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|webp|txt|csv)$/i.test(t)) {
+                        node.remove();
+                    }
+                });
+            });
+        } catch (_) {}
+    }
+
     function sendHostViewportToFrame(frame) {
         if (!frame?.contentWindow) return;
         const headerEl = document.getElementById("mainHeader");
@@ -1277,9 +1254,12 @@
         const scrollTop = window.scrollY || window.pageYOffset || 0;
         const viewportHeight = window.innerHeight || 800;
         const safeTop = Math.max(16, headerBottom + 12);
-        const topPx = Math.max(safeTop, -rect.top + safeTop);
+        // Deckeln statt endlos addieren, damit das Modalfenster nicht nach unten wegläuft
+        const topPx = Math.max(safeTop, Math.min(180, safeTop));
         const visibleBottom = Math.min(viewportHeight - 16, rect.bottom);
         const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
+
+        applyFrameMinimalPatches(frame, topPx);
 
         frame.contentWindow.postMessage({
             type: "teamplay:hostViewport",
@@ -1288,13 +1268,17 @@
             frameTop: rect.top,
             headerBottom,
             topPx: Math.round(topPx),
-            maxHeightPx: Math.round(availableHeight)
+            maxHeightPx: Math.round(availableHeight),
+            hideDeptInRolesModal: true,
+            hideDocAssignmentFilename: true,
+            departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name]))
         }, "*");
 
         frame.contentWindow.postMessage({
             type: "teamplay:modalOffset",
             topPx: Math.round(topPx),
-            maxHeightPx: Math.round(availableHeight)
+            maxHeightPx: Math.round(availableHeight),
+            hideDeptInRolesModal: true
         }, "*");
     }
 
@@ -1318,7 +1302,6 @@
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
         applyUserSessionFromLogin();
-        populateRoleAssignmentControls();
         if (!skipMatrixRender && !document.getElementById("permissionsSection")?.classList.contains("hidden")) {
             renderPermissionsMatrix();
         }
@@ -1359,7 +1342,9 @@
                 scheduleRolesRefresh({ forceFrameReload: false });
             }
         } else if (data.type === "teamplay:requestModalPosition" || data.type === "teamplay:requestModalOffset") {
-            if (frame) sendHostViewportToFrame(frame);
+            if (frame) {
+                sendHostViewportToFrame(frame);
+            }
         } else if (data.type === "teamplay:rolesUpdated") {
             lastLocalRoleWriteTs = Date.now();
             scheduleRolesRefresh({ forceFrameReload: false });
@@ -1403,12 +1388,17 @@
         const existingFrame = document.getElementById("pageEmbedFrame");
 
         if (isSamePage && existingFrame && currentFrameSignature === signature && !forceReload) {
+            applyFrameMinimalPatches(existingFrame);
             existingFrame.contentWindow?.postMessage({
                 type: "teamplay:rolesSynced",
                 clubId,
                 deptId,
                 pageKey,
                 role: effectiveRole,
+                defaultClubRole: "Mitglied",
+                hideDeptInRolesModal: true,
+                hideDocAssignmentFilename: true,
+                departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
                 readOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
@@ -1428,6 +1418,7 @@
             `embed=1`,
             `readonly=${readOnly ? "1" : "0"}`,
             `role=${encodeURIComponent(effectiveRole)}`,
+            `hideDeptModal=1`,
             `_ts=${Date.now()}`
         ];
         if (clubId) queryParts.push(`club=${encodeURIComponent(clubId)}`);
@@ -1501,11 +1492,12 @@
                         `;
                         fDoc.head?.appendChild(hideStyle);
                     }
+                    applyFrameMinimalPatches(frame);
 
                     attachFrameResizeObserver(frame);
                     resizeEmbedFrame(frame);
-                    setTimeout(() => resizeEmbedFrame(frame), 200);
-                    setTimeout(() => resizeEmbedFrame(frame), 700);
+                    setTimeout(() => { applyFrameMinimalPatches(frame); resizeEmbedFrame(frame); }, 200);
+                    setTimeout(() => { applyFrameMinimalPatches(frame); resizeEmbedFrame(frame); }, 700);
                 }
             } catch (_) {}
             sendHostViewportToFrame(frame);
@@ -1515,6 +1507,10 @@
                 deptId,
                 pageKey,
                 role: effectiveRole,
+                defaultClubRole: "Mitglied",
+                hideDeptInRolesModal: true,
+                hideDocAssignmentFilename: true,
+                departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
                 readOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
@@ -1645,7 +1641,6 @@
         renderDepartmentSidebarMenus();
         applyUserSessionFromLogin();
         syncMatrixWithMenu();
-        populateRoleAssignmentControls();
         if (!activeChildModalOpen) {
             enforcePermissions(false);
         }
@@ -1696,7 +1691,7 @@
     document.getElementById("resetMatrixBtn").addEventListener("click", () => {
         if (!confirm("Rollen- und Rechtematrix auf Standard zurücksetzen?")) return;
         const roles = ["Admin", "Mitglied"];
-        permState = { roles, activeRole: "Admin", matrix: buildDefaultMatrix(roles) };
+        permState = { roles, activeRole: "Mitglied", matrix: buildDefaultMatrix(roles) };
         savePermState();
         renderPermissionsMatrix();
         enforcePermissions(false);
@@ -1730,7 +1725,7 @@
                     if (rowObj && typeof rowObj === "object") delete rowObj[roleToDelete];
                 });
             });
-            if (permState.activeRole === roleToDelete) permState.activeRole = "Admin";
+            if (permState.activeRole === roleToDelete) permState.activeRole = "Mitglied";
             savePermState();
             renderPermissionsMatrix();
             cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
@@ -1745,46 +1740,6 @@
         const { area, key, role } = cb.dataset;
         permState.matrix[area][key][role] = cb.checked;
         savePermState();
-        cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
-        renderDepartmentSidebarMenus();
-        enforcePermissions(false);
-    });
-
-    document.getElementById("permMemberSelect").addEventListener("change", syncAssignmentSelectionFromMember);
-    document.getElementById("permDeptSelect").addEventListener("change", syncAssignmentSelectionFromMember);
-
-    document.getElementById("saveMemberRoleBtn").addEventListener("click", async () => {
-        const memberId = document.getElementById("permMemberSelect").value;
-        const clubRole = document.getElementById("permClubRoleSelect").value;
-        const deptId = document.getElementById("permDeptSelect").value;
-        const deptRole = document.getElementById("permDeptRoleSelect").value;
-        const members = loadMembersList();
-        const mObj = members.find(m => m.id === memberId) || {};
-        const prevEntry = memberRolesMap[memberId] || {};
-        const previousDeptRoles = normalizeDeptRolesMap(prevEntry.deptRoles || {});
-
-        const nextDeptRoles = { ...previousDeptRoles };
-        if (deptId) {
-            if (isNoneOrDisabledRoleValue(deptRole)) {
-                delete nextDeptRoles[deptId];
-            } else {
-                nextDeptRoles[deptId] = deptRole;
-            }
-        }
-
-        memberRolesMap[memberId] = {
-            name: mObj.name || memberId,
-            email: mObj.email || "",
-            clubRole,
-            deptRoles: nextDeptRoles
-        };
-        saveMemberRolesMap();
-        await persistMemberRoleToFirebase(memberId, clubRole, nextDeptRoles, previousDeptRoles);
-
-        document.getElementById("permAssignmentStatus").textContent = deptId
-            ? `Gespeichert: ${mObj.name || memberId} → Verwaltung: ${clubRole}, Sparte: ${deptRole || "nicht zugeteilt"}.`
-            : `Gespeichert: ${mObj.name || memberId} → Verwaltung: ${clubRole}.`;
-
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
         enforcePermissions(false);
