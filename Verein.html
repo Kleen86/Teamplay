@@ -13,6 +13,7 @@
                 const session = rawSession ? JSON.parse(rawSession) : null;
                 const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
                 const keys = [
+                    "clubTheme_global",
                     clubId ? `clubTheme_${clubId}` : "",
                     clubId ? `teamplay_club_theme_${clubId}` : "",
                     "teamplay_club_theme_default",
@@ -39,146 +40,8 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
-    <style>
-        .menu-group { display: flex; flex-direction: column; margin-bottom: 0.35rem; }
-        .menu-main-btn {
-            width: 100%; display: flex; align-items: center; justify-content: space-between;
-            gap: 0.5rem; padding: 0.62rem 0.85rem; border: none; border-radius: 8px;
-            background: var(--crest-gradient); color: #ffffff; font-size: 0.9rem;
-            font-weight: 700; text-align: left; cursor: pointer; transition: background 0.15s ease;
-        }
-        .menu-main-btn:hover { background: var(--crest-gradient-hover); }
-        .hidden { display: none !important; }
-
-        .theme-picker-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-            gap: 0.6rem;
-            margin-top: 0.55rem;
-        }
-        .theme-choice-btn {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            padding: 0.6rem 0.75rem;
-            border-radius: 10px;
-            border: 2px solid var(--crest-border);
-            background: var(--crest-soft);
-            color: var(--crest-dark);
-            font-weight: 800;
-            font-size: 0.88rem;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            text-align: left;
-        }
-        .theme-choice-btn:hover:not(:disabled) {
-            border-color: var(--crest-primary);
-            transform: translateY(-1px);
-        }
-        .theme-choice-btn.active {
-            border-color: var(--crest-dark);
-            box-shadow: 0 0 0 3px var(--crest-badge-bg);
-            background: #ffffff;
-        }
-        .theme-swatch {
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            border: 2px solid #ffffff;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-        }
-
-        #scheduleTargetMode { width: auto; min-width: 105px; max-width: 155px; }
-        .dept-create-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; position: relative; }
-        .icon-picker-btn {
-            width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--crest-border);
-            background: var(--crest-soft); font-size: 1.2rem; cursor: pointer;
-            display: inline-flex; align-items: center; justify-content: center;
-        }
-        .icon-picker-popover {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
-            gap: 0.35rem; padding: 0.6rem; margin-top: 0.5rem;
-            border: 1px solid var(--crest-border); border-radius: 10px;
-            background: #ffffff; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-        }
-        .icon-choice-btn {
-            height: 36px; border: 1px solid transparent; border-radius: 7px;
-            background: var(--crest-soft); font-size: 1.1rem; cursor: pointer;
-        }
-        .icon-choice-btn.selected, .icon-choice-btn:hover { border-color: var(--crest-primary); background: var(--crest-soft); }
-        .schedule-form-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 0.6rem; align-items: end; margin-top: 0.65rem;
-        }
-        .schedule-form-grid .field-group { display: flex; flex-direction: column; gap: 0.25rem; }
-        .schedule-form-grid label { font-size: 0.8rem; font-weight: 700; color: var(--crest-dark); }
-        .schedule-form-grid input, .schedule-form-grid select {
-            padding: 0.48rem 0.6rem; border: 1px solid var(--crest-border);
-            border-radius: 8px; background: var(--crest-soft);
-        }
-        .schedule-custom-wrap { display: flex; gap: 0.45rem; margin-top: 0.55rem; }
-        .schedule-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: flex; flex-direction: column; gap: 0.45rem; }
-        .schedule-item {
-            display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
-            padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--crest-border);
-            background: #ffffff; font-size: 0.88rem;
-        }
-        .doc-depts-grid {
-            display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; padding: 0.5rem 0.65rem;
-            border: 1px solid var(--crest-border); border-radius: 8px; background: var(--crest-soft);
-        }
-        .doc-depts-grid label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; cursor: pointer; }
-        .doc-scope-pill {
-            display: inline-block; margin-right: 0.3rem; padding: 0.12rem 0.5rem;
-            border-radius: 999px; font-size: 0.74rem; font-weight: 700;
-            background: var(--crest-soft); color: var(--crest-dark); border: 1px solid var(--crest-border);
-        }
-        .team-item.dragging { opacity: 0.55; }
-        .preview-pdf-page-wrap { margin-bottom: 0.85rem; }
-        .preview-pdf-page-label { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; }
-        .preview-pdf-page {
-            width: 100%; height: auto; display: block;
-            border: 1px solid var(--crest-border); border-radius: 6px;
-        }
-    </style>
 </head>
-<body data-theme="blue" class="theme-blue">
-
-<header>
-    <div class="header-left">
-        <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
-        <div class="header-titles">
-            <h1 id="headerTitle">Verein</h1>
-            <div class="header-subtitle-row hidden">
-                <div class="header-subtitle" id="headerSubtitle"></div>
-            </div>
-        </div>
-    </div>
-    <div class="header-right header-right--subrow">
-        <span class="role-pill role-pill--subrow" id="roleBadge">Admin</span>
-        <div class="header-logo-wrap" id="headerLogoWrap" title="Vereinswappen">
-            <img id="headerLogoImg" alt="Vereinslogo">
-            <span class="logo-fallback" id="headerLogoFallback">V</span>
-        </div>
-    </div>
-</header>
-
-<div class="sidebar-overlay" id="sidebarOverlay" style="display: none;"></div>
-<aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-        <span>Menü</span>
-        <button type="button" class="btn" id="closeSidebar" style="padding:0.2rem 0.45rem;">✕</button>
-    </div>
-    <div class="club-nav-list" id="sidebarClubList">
-        <div class="menu-group">
-            <button type="button" class="menu-main-btn" id="sidebarVereinBtn"><span>Verein</span></button>
-        </div>
-    </div>
-    <div class="sidebar-spacer"></div>
-    <div class="sidebar-user" id="sidebarUserEmail">Lokal-Modus</div>
-    <button type="button" class="btn btn-danger" id="logoutBtn" style="justify-content:center;">Logout</button>
-</aside>
+<body data-theme="blue" class="theme-blue verein-page-body">
 
 <nav class="mgmt-tabs-bar" aria-label="Vereinsbereiche">
     <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
@@ -450,6 +313,7 @@
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         applyThemeClassToDoc(targetDoc, safe);
         try {
+            localStorage.setItem("clubTheme_global", safe);
             localStorage.setItem("teamplay_active_theme", safe);
             localStorage.setItem(getThemeCacheKey(activeClubId), safe);
             if (activeClubId) localStorage.setItem(`teamplay_club_theme_${activeClubId}`, safe);
@@ -472,6 +336,15 @@
     }
 
     window.applyClubTheme = applyClubTheme;
+
+    function notifyParentHeight() {
+        try {
+            if (window.parent && window.parent !== window) {
+                const h = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+                window.parent.postMessage({ type: "teamplay:frameHeight", height: h }, "*");
+            }
+        } catch (_) {}
+    }
 
     function loadUserSession() {
         try {
@@ -496,9 +369,7 @@
 
     function getActiveClubName() {
         const session = loadUserSession();
-        const headerTitle = (document.getElementById("headerTitle")?.textContent || "").trim();
         if (session?.clubName) return String(session.clubName).trim();
-        if (headerTitle && headerTitle !== "Verein" && headerTitle !== "Gesamtverein") return headerTitle;
         return "Gesamtverein";
     }
 
@@ -561,7 +432,8 @@
         const clubId = getActiveClubId();
         let cachedTheme = "blue";
         try {
-            const k = localStorage.getItem(getThemeCacheKey(clubId))
+            const k = localStorage.getItem("clubTheme_global")
+                || localStorage.getItem(getThemeCacheKey(clubId))
                 || (clubId ? localStorage.getItem(`teamplay_club_theme_${clubId}`) : null)
                 || localStorage.getItem("teamplay_active_theme");
             if (k && VALID_THEMES.has(k)) cachedTheme = k;
@@ -650,6 +522,7 @@
     window.addEventListener("storage", (e) => {
         const clubId = getActiveClubId();
         const targetKeys = new Set([
+            "clubTheme_global",
             getThemeCacheKey(clubId),
             clubId ? `teamplay_club_theme_${clubId}` : "",
             "teamplay_club_theme_default",
@@ -662,20 +535,6 @@
         }
     });
 
-    const sidebar = document.getElementById("sidebar");
-    const sidebarOverlay = document.getElementById("sidebarOverlay");
-    function toggleSidebar(open) {
-        sidebar.classList.toggle("open", open);
-        sidebarOverlay.style.display = open ? "block" : "none";
-    }
-    document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
-    document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
-    sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
-    document.getElementById("sidebarVereinBtn")?.addEventListener("click", () => { switchTab(activeTab); toggleSidebar(false); });
-    document.getElementById("logoutBtn")?.addEventListener("click", () => {
-        toggleSidebar(false); localStorage.removeItem(USER_SESSION_KEY); sessionStorage.clear(); window.location.href = "index.html";
-    });
-
     const TAB_LABELS = {
         verwaltung: "Verwaltung", sparten: "Sparten", sportstaetten: "Sportstätten",
         trainingszeiten: "Trainingszeiten", dokumente: "Dokumente"
@@ -684,9 +543,11 @@
     function syncHeaderTabLabel() {
         const label = TAB_LABELS[activeTab] || "Verwaltung";
         document.title = `Verein – ${label}`;
-        document.getElementById("headerTitle").textContent = getActiveClubName();
-        document.getElementById("headerSubtitle").textContent = label;
-        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:tabChange", tab: activeTab, label }, "*");
+            }
+        } catch (_) {}
     }
 
     function switchTab(tab) {
@@ -704,6 +565,8 @@
         else if (activeTab === "sportstaetten") renderHalls();
         else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderTrainingSchedules(); }
         else if (activeTab === "dokumente") renderClubDocuments();
+
+        setTimeout(notifyParentHeight, 60);
     }
 
     document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab)));
@@ -747,15 +610,8 @@
     }
 
     function renderLogoAndTheme() {
-        const clubName = getActiveClubName();
         const logoUrl = appState.logoDataUrl || "";
-        const headerImg = document.getElementById("headerLogoImg");
-        const headerFallback = document.getElementById("headerLogoFallback");
         const previewImg = document.getElementById("previewLogoImg");
-        if (headerImg && headerFallback) {
-            if (logoUrl) { headerImg.src = logoUrl; headerImg.style.display = "block"; headerFallback.style.display = "none"; }
-            else { headerImg.removeAttribute("src"); headerImg.style.display = "none"; headerFallback.textContent = (clubName[0] || "V").toUpperCase(); headerFallback.style.display = "flex"; }
-        }
         if (previewImg) {
             if (logoUrl) { previewImg.src = logoUrl; previewImg.style.display = "block"; }
             else { previewImg.removeAttribute("src"); previewImg.style.display = "none"; }
@@ -949,6 +805,7 @@
             li.append(left, actions);
             listEl.appendChild(li);
         });
+        notifyParentHeight();
     }
 
     document.getElementById("createDeptForm").addEventListener("submit", async e => {
@@ -987,6 +844,7 @@
             };
             li.append(span, del); list.appendChild(li);
         });
+        notifyParentHeight();
     }
 
     document.getElementById("addHallBtn").addEventListener("click", async () => {
@@ -1039,6 +897,7 @@
             };
             li.append(info, del); list.appendChild(li);
         });
+        notifyParentHeight();
     }
 
     document.getElementById("trainingScheduleForm").addEventListener("submit", async e => {
@@ -1229,6 +1088,7 @@
             };
             actions.append(openBtn, delBtn); row.appendChild(actions); container.appendChild(row);
         });
+        notifyParentHeight();
     }
 
     async function syncClubSettingsFromFirebase() {
@@ -1263,7 +1123,6 @@
             }
             saveState();
 
-            // Aktiven Reiter nach dem Firebase-Sync sofort neu rendern
             renderLogoAndTheme();
             renderDepartmentsManageList();
             renderHalls();
