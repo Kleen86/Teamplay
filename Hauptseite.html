@@ -601,6 +601,16 @@
         return res.json();
     }
 
+    async function putFirebaseJson(path, payload) {
+        const res = await fetch(`${DB_URL}${path}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`);
+        return res.json();
+    }
+
     async function syncClubThemeFromFirebase(clubId = "") {
         const resolvedClubId = clubId || await resolveClubIdForDepartments();
         applyClubTheme(readCachedClubTheme(resolvedClubId), resolvedClubId, document);
@@ -938,21 +948,54 @@
 
     function loadPermState() {
         const defaultRoles = ["Admin", "Mitglied"];
+        return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
+    }
+
+    async function savePermState(clubId = "") {
+        const targetClubId = clubId || await resolveClubIdForDepartments();
+        if (!targetClubId) return;
+        const payload = {
+            roles: permState.roles,
+            matrix: permState.matrix
+        };
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
-            const parsed = JSON.parse(raw);
-            const roles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : defaultRoles;
-            if (!roles.includes("Admin")) roles.unshift("Admin");
-            if (!roles.includes("Mitglied")) roles.push("Mitglied");
-            return { roles, activeRole: "Mitglied", matrix: parsed.matrix || buildDefaultMatrix(roles) };
-        } catch {
-            return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
+            await putFirebaseJson(`/clubs/${targetClubId}/permissions`, payload);
+        } catch (err) {
+            console.warn("Berechtigungsmatrix konnte nicht in Firebase gespeichert werden:", err);
         }
     }
 
-    function savePermState() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(permState)); } catch {}
+    async function syncPermissionsFromFirebase(clubId = "") {
+        const targetClubId = clubId || await resolveClubIdForDepartments();
+        if (!targetClubId) return;
+        try {
+            const remote = await fetchFirebaseJson(`/clubs/${targetClubId}/permissions`);
+            if (remote && typeof remote === "object") {
+                const defaultRoles = ["Admin", "Mitglied"];
+                const roles = Array.isArray(remote.roles) && remote.roles.length
+                    ? remote.roles.map(r => String(r || "").trim()).filter(Boolean)
+                    : defaultRoles;
+                if (!roles.includes("Admin")) roles.unshift("Admin");
+                if (!roles.includes("Mitglied")) roles.push("Mitglied");
+                permState = {
+                    roles,
+                    activeRole: permState.activeRole || "Mitglied",
+                    matrix: (remote.matrix && typeof remote.matrix === "object") ? remote.matrix : buildDefaultMatrix(roles)
+                };
+                syncMatrixWithMenu();
+            } else {
+                const defaultRoles = ["Admin", "Mitglied"];
+                permState = {
+                    roles: defaultRoles,
+                    activeRole: permState.activeRole || "Mitglied",
+                    matrix: buildDefaultMatrix(defaultRoles)
+                };
+                syncMatrixWithMenu();
+                await savePermState(targetClubId);
+            }
+        } catch (err) {
+            console.warn("Berechtigungsmatrix konnte nicht aus Firebase geladen werden:", err);
+        }
     }
 
     function resolveMatrixRoleName(rawRole) {
@@ -1337,8 +1380,7 @@
     }
 
     window.addEventListener("storage", (e) => {
-        if (e.key === MEMBER_ROLES_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY || e.key === STORAGE_KEY) {
-            permState = loadPermState();
+        if (e.key === MEMBER_ROLES_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY) {
             scheduleRolesRefresh({ forceFrameReload: false });
         }
     });
@@ -1616,6 +1658,8 @@
         const deptId = btn.dataset.deptId || "";
         const scope = deptId ? "dept" : "club";
 
+        await syncPermissionsFromFirebase();
+
         const areaRole = deptId ? resolveDepartmentRoleForUser(deptId) : resolveClubRoleForUser();
         updateHeaderRoleBadge(areaRole || "Kein Zugriff");
 
@@ -1644,6 +1688,7 @@
     async function syncDepartmentsFromFirebase() {
         await syncUserRoleFromFirebase();
         const clubId = await resolveClubIdForDepartments();
+        await syncPermissionsFromFirebase(clubId);
         await syncClubThemeFromFirebase(clubId);
         await syncClubLogoFromFirebase(clubId);
         const remoteDepts = await fetchDepartmentsFromFirebase(clubId);
@@ -1687,28 +1732,28 @@
         btn.addEventListener("click", () => handleSubmenuButtonClick(btn));
     });
 
-    document.getElementById("addRoleBtn").addEventListener("click", () => {
+    document.getElementById("addRoleBtn").addEventListener("click", async () => {
         const input = document.getElementById("newRoleInput");
         const roleName = input.value.trim();
         if (!roleName || permState.roles.some(r => r.toLowerCase() === roleName.toLowerCase())) return;
         permState.roles.push(roleName);
         input.value = "";
         syncMatrixWithMenu();
-        savePermState();
+        await savePermState();
         renderPermissionsMatrix();
         enforcePermissions(false);
     });
 
-    document.getElementById("resetMatrixBtn").addEventListener("click", () => {
+    document.getElementById("resetMatrixBtn").addEventListener("click", async () => {
         if (!confirm("Rollen- und Rechtematrix auf Standard zurücksetzen?")) return;
         const roles = ["Admin", "Mitglied"];
         permState = { roles, activeRole: "Mitglied", matrix: buildDefaultMatrix(roles) };
-        savePermState();
+        await savePermState();
         renderPermissionsMatrix();
         enforcePermissions(false);
     });
 
-    document.getElementById("permissionsMatrixHead").addEventListener("click", (e) => {
+    document.getElementById("permissionsMatrixHead").addEventListener("click", async (e) => {
         const moveBtn = e.target.closest(".role-move-btn");
         if (moveBtn && !moveBtn.disabled) {
             const idx = Number(moveBtn.dataset.move);
@@ -1719,7 +1764,7 @@
             const [moved] = nextRoles.splice(idx, 1);
             nextRoles.splice(targetIdx, 0, moved);
             permState.roles = nextRoles;
-            savePermState();
+            await savePermState();
             renderPermissionsMatrix();
             return;
         }
@@ -1737,7 +1782,7 @@
                 });
             });
             if (permState.activeRole === roleToDelete) permState.activeRole = "Mitglied";
-            savePermState();
+            await savePermState();
             renderPermissionsMatrix();
             cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
             renderDepartmentSidebarMenus();
@@ -1745,12 +1790,12 @@
         }
     });
 
-    document.getElementById("permissionsMatrixBody").addEventListener("change", (e) => {
+    document.getElementById("permissionsMatrixBody").addEventListener("change", async (e) => {
         const cb = e.target;
         if (!cb.classList.contains("perm-checkbox")) return;
         const { area, key, role } = cb.dataset;
         permState.matrix[area][key][role] = cb.checked;
-        savePermState();
+        await savePermState();
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
         enforcePermissions(false);
