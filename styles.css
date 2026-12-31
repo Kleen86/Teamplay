@@ -101,26 +101,13 @@
 
 /* --- Basis --- */
 *, *::before, *::after { box-sizing: border-box; }
-html {
-    margin: 0;
-    padding: 0;
-    overflow-x: clip;
-    overflow-y: auto;
-    overscroll-behavior-y: none;
-}
-body {
-    margin: 0;
-    padding: 0;
-    min-height: auto;
-    height: auto;
-    overflow: visible;
-    display: flex;
-    flex-direction: column;
+html, body {
+    margin: 0; padding: 0; height: 100%;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg-page);
-    color: var(--text-main);
+    background: var(--bg-page); color: var(--text-main);
     -webkit-font-smoothing: antialiased;
 }
+body { display: flex; flex-direction: column; min-height: 100vh; }
 .hidden, .embed-subpanel.hidden { display: none !important; }
 
 /* --- Header --- */
@@ -264,12 +251,7 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
 }
 
 /* --- Hauptbereich & Karten --- */
-.mgmt-scroll-body {
-    flex: 1 0 auto;
-    padding: 0.75rem 1rem 1.25rem;
-    overflow: visible;
-    height: auto;
-}
+.mgmt-scroll-body { flex: 1 1 auto; padding: 0.75rem 1rem 1.25rem; overflow-y: auto; }
 .mgmt-scroll-body.is-embedded { padding: 0; }
 .page-stack { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.9rem; }
 .mgmt-scroll-body.is-embedded .page-stack { max-width: none; margin: 0; gap: 0; }
@@ -390,16 +372,10 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
 #embeddedSection, #embeddedPageSlot {
     width: 100%;
     background: transparent;
-    overflow: visible;
 }
 .page-embed-frame {
-    width: 100%;
-    height: auto;
-    border: 0;
-    display: block;
-    background: transparent;
-    border-radius: 0;
-    overflow: hidden;
+    width: 100%; min-height: 82vh; border: 0; display: block;
+    background: transparent; border-radius: 0; overflow: hidden;
 }
 .welcome-card { display: flex; flex-direction: column; gap: 0.75rem; }
 .welcome-lead { margin: 0; font-size: 0.94rem; line-height: 1.5; color: var(--text-secondary); }
