@@ -141,6 +141,10 @@
             border-radius: 7px !important;
             flex-shrink: 0;
         }
+        .modal-overlay.open {
+            align-items: flex-start;
+            padding-top: var(--modal-top-offset, 3.5rem);
+        }
     </style>
 </head>
 <body data-theme="blue" class="theme-blue">
@@ -360,6 +364,61 @@
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
     const DEFAULT_CATEGORY_NAME = "Allgemein";
     const DEFAULT_EVENT_START_TIME = "19:30";
+
+    /* --- Modal-Positionierung über Host-Frame --- */
+    let hostScrollTop = 0;
+    let hostViewportHeight = 0;
+    let hostFrameTop = 0;
+
+    function computeModalTopOffset() {
+        const rect = document.documentElement.getBoundingClientRect();
+        const frameTop = hostFrameTop || rect.top || 0;
+        const viewportH = hostViewportHeight || window.innerHeight || 800;
+        const visibleTopInFrame = Math.max(0, -frameTop + hostScrollTop);
+        const target = Math.max(24, Math.min(visibleTopInFrame + Math.min(96, viewportH * 0.12), Math.max(24, (document.body?.scrollHeight || 600) - 240)));
+        return `${Math.round(target)}px`;
+    }
+
+    function applyModalOffsetToOpenModals() {
+        const offset = computeModalTopOffset();
+        document.querySelectorAll(".modal-overlay.open").forEach(el => {
+            el.style.setProperty("--modal-top-offset", offset);
+        });
+    }
+
+    function notifyHostModalState(isOpen) {
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:modalState", open: Boolean(isOpen) }, "*");
+                if (isOpen) window.parent.postMessage({ type: "teamplay:requestModalPosition" }, "*");
+            }
+        } catch (_) {}
+    }
+
+    function openModalEl(modalEl) {
+        if (!modalEl) return;
+        modalEl.style.setProperty("--modal-top-offset", computeModalTopOffset());
+        modalEl.classList.add("open");
+        notifyHostModalState(true);
+    }
+
+    function closeModalEl(modalEl) {
+        if (!modalEl) return;
+        modalEl.classList.remove("open");
+        const anyOpen = Boolean(document.querySelector(".modal-overlay.open"));
+        notifyHostModalState(anyOpen);
+    }
+
+    window.addEventListener("message", (event) => {
+        const data = event?.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
+            if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
+            if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
+            if (typeof data.frameTop === "number") hostFrameTop = data.frameTop;
+            applyModalOffsetToOpenModals();
+        }
+    });
 
     const CLUB_THEMES = [
         { key: "blue", label: "Blau" },
@@ -1023,11 +1082,12 @@
             teamCategoryNewLabel.textContent = "Kategorie anlegen";
             teamCategoryNewGroup.classList.remove("hidden");
         }
-        teamModal.classList.add("open");
+        openModalEl(teamModal);
         teamNameInput.focus();
     }
     document.getElementById("openTeamModalBtn").addEventListener("click", openTeamModal);
-    document.getElementById("closeTeamModal").addEventListener("click", () => teamModal.classList.remove("open"));
+    document.getElementById("closeTeamModal").addEventListener("click", () => closeModalEl(teamModal));
+    teamModal.addEventListener("click", e => { if (e.target === teamModal) closeModalEl(teamModal); });
     teamCategorySelect.addEventListener("change", () => {
         const isNew = teamCategorySelect.value === "__new__";
         teamCategoryNewLabel.textContent = "Neue Kategorie anlegen";
@@ -1059,7 +1119,7 @@
         renderTeams();
         renderMembers();
         setFeedback("teamsFeedback", `Mannschaft „${name}“ in Kategorie „${category}“ angelegt.`);
-        teamModal.classList.remove("open");
+        closeModalEl(teamModal);
     });
 
     function weekdayOrderIndex(weekday) { const wd = Number(weekday); return (!Number.isInteger(wd) || wd < 0 || wd > 6) ? 99 : (wd + 6) % 7; }
@@ -1166,10 +1226,11 @@
         if (!canManageDepartmentPermissions()) return;
         setFeedback("matchTimeModalFeedback", "");
         populateMatchTrainingSelect(selectedWeekday, selectedCategory);
-        matchTimeModal.classList.add("open");
+        openModalEl(matchTimeModal);
     }
     document.getElementById("openMatchTimeModalBtn").addEventListener("click", () => openMatchTimeModal(null, null));
-    document.getElementById("closeMatchTimeModal").addEventListener("click", () => matchTimeModal.classList.remove("open"));
+    document.getElementById("closeMatchTimeModal").addEventListener("click", () => closeModalEl(matchTimeModal));
+    matchTimeModal.addEventListener("click", e => { if (e.target === matchTimeModal) closeModalEl(matchTimeModal); });
     const syncMatchTimeInputFromSelection = () => {
         const wd = Number(matchTrainingSelect.selectedOptions?.[0]?.dataset?.weekday);
         const cat = matchCategorySelect.value || DEFAULT_CATEGORY_NAME;
@@ -1196,7 +1257,14 @@
         matchTimesList = parseMatchTimesSnapshot(await dbGet(`/clubs/${clubId}/departments/${activeDepartmentId}/matchTimes`).catch(() => ({})));
         renderMatchTimesList();
         setFeedback("matchTimesFeedback", `Heimspielstart für ${weekdayNames[weekday]} (${category}) auf ${startTime} Uhr gespeichert.`);
-        matchTimeModal.classList.remove("open");
+        closeModalEl(matchTimeModal);
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeModalEl(teamModal);
+            closeModalEl(matchTimeModal);
+        }
     });
 
     function switchAdminSubTab(subTab) {
