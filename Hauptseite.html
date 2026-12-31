@@ -21,6 +21,21 @@
             align-items: flex-start;
             padding-top: var(--host-modal-top-offset, 4.5rem);
         }
+        #embeddedPageSlot,
+        #embeddedSection {
+            max-width: 100%;
+            min-width: 0;
+            overflow-x: clip;
+        }
+        .page-embed-frame {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            border: 0;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body data-theme="blue" class="theme-blue">
@@ -215,6 +230,7 @@
 
     let embedResizeObserver = null;
     let currentFramePageKey = "";
+    let currentFrameDeptId = "";
     let activeChildModalOpen = false;
 
     const cfg = {
@@ -1016,8 +1032,12 @@
         try {
             const fDoc = frame.contentDocument;
             if (!fDoc) return;
-            const h = Math.max(fDoc.body?.scrollHeight || 0, fDoc.documentElement?.scrollHeight || 0);
-            if (h > 200) frame.style.height = `${h + 24}px`;
+            const h = Math.max(
+                fDoc.body?.scrollHeight || 0,
+                fDoc.documentElement?.scrollHeight || 0,
+                fDoc.body?.offsetHeight || 0
+            );
+            if (h > 120) frame.style.height = `${h + 24}px`;
         } catch (_) {}
     }
 
@@ -1098,7 +1118,7 @@
         const frame = findFrameForMessageSource(event.source);
 
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
-            if (frame && data.height > 200) frame.style.height = `${data.height + 24}px`;
+            if (frame && data.height > 120) frame.style.height = `${data.height + 24}px`;
         } else if (data.type === "teamplay:modalState") {
             activeChildModalOpen = Boolean(data.open);
             if (activeChildModalOpen && frame) {
@@ -1109,7 +1129,7 @@
         }
     });
 
-    function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, readOnly = false) {
+    function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, readOnly = false, forceReload = true) {
         const pageCfg = SUBMENU_PAGES[pageKey];
         const slot = document.getElementById("embeddedPageSlot");
         const scrollBody = document.getElementById("mgmtScrollBody");
@@ -1117,26 +1137,41 @@
 
         hideHostTabsBar();
         if (scrollBody) scrollBody.classList.add("is-embedded");
+        const deptId = deptContext?.deptId || "";
+        const isSamePage = currentFramePageKey === pageKey && currentFrameDeptId === deptId;
+        const existingFrame = document.getElementById("pageEmbedFrame");
+
         currentFramePageKey = pageKey;
+        currentFrameDeptId = deptId;
         activeChildModalOpen = false;
         const clubId = getActiveClubId();
         if (clubId) sessionStorage.setItem("activeClubId", clubId);
-        if (deptContext?.deptId) sessionStorage.setItem("activeDeptId", deptContext.deptId);
+        if (deptId) sessionStorage.setItem("activeDeptId", deptId);
 
         const queryParts = [`embed=1`, `readonly=${readOnly ? "1" : "0"}`, `_ts=${Date.now()}`];
         if (clubId) queryParts.push(`club=${encodeURIComponent(clubId)}`);
-        if (deptContext?.deptId) queryParts.push(`dept=${encodeURIComponent(deptContext.deptId)}`);
+        if (deptId) queryParts.push(`dept=${encodeURIComponent(deptId)}`);
         const requestUrl = `${pageCfg.url}?${queryParts.join("&")}`;
 
         document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
         window.__activeDepartmentContext = deptContext;
+
+        if (isSamePage && existingFrame && !forceReload) {
+            existingFrame.contentWindow?.location?.reload();
+            return;
+        }
+
+        if (embedResizeObserver) {
+            embedResizeObserver.disconnect();
+            embedResizeObserver = null;
+        }
 
         slot.innerHTML = `
             <iframe
                 id="pageEmbedFrame"
                 class="page-embed-frame"
                 data-page-key="${escapeAttr(pageKey)}"
-                data-dept-id="${escapeAttr(deptContext?.deptId || "")}"
+                data-dept-id="${escapeAttr(deptId)}"
                 src="${escapeAttr(requestUrl)}"
                 title="${escapeAttr(fallbackTitle || pageCfg.title)}"
                 style="display:block;width:100%;border:0;margin:0;padding:0;"
@@ -1166,13 +1201,14 @@
                             html, body {
                                 padding: 0 !important;
                                 margin: 0 !important;
+                                max-width: 100% !important;
+                                overflow-x: clip !important;
                                 background: transparent !important;
                             }
-                            main, .mgmt-scroll-body, .page-stack, .container {
+                            #clubViewWrapper {
                                 max-width: 100% !important;
                                 width: 100% !important;
-                                padding: 0 !important;
-                                margin: 0 !important;
+                                box-sizing: border-box !important;
                             }
                             .mgmt-tabs-bar, .cal-tabs-bar {
                                 position: sticky !important;
@@ -1192,15 +1228,15 @@
 
                     attachFrameResizeObserver(frame);
                     resizeEmbedFrame(frame);
-                    setTimeout(() => resizeEmbedFrame(frame), 250);
-                    setTimeout(() => resizeEmbedFrame(frame), 900);
+                    setTimeout(() => resizeEmbedFrame(frame), 200);
+                    setTimeout(() => resizeEmbedFrame(frame), 700);
                 }
             } catch (_) {}
             sendHostViewportToFrame(frame);
             frame.contentWindow?.postMessage({
                 type: "teamplay:refresh",
                 clubId,
-                deptId: deptContext?.deptId || "",
+                deptId,
                 pageKey,
                 readOnly,
                 theme: currentClubTheme
@@ -1209,7 +1245,7 @@
         syncHostHeaderNow();
     }
 
-    function enforcePermissions() {
+    function enforcePermissions(forceFrameReload = true) {
         hideHostTabsBar();
 
         const activeBtn = document.querySelector(".submenu-btn.is-active");
@@ -1265,7 +1301,7 @@
             const readOnly = !canEditInScope(effectiveRole, activeBaseKey, scope);
             setDeptMgmtHeaderMode(false);
             embSec.classList.remove("hidden");
-            loadSubmenuPage(activeBaseKey, section, deptContext, readOnly);
+            loadSubmenuPage(activeBaseKey, section, deptContext, readOnly, forceFrameReload);
         }
     }
 
@@ -1277,7 +1313,7 @@
         btn.classList.add("is-active");
         activeMenuSelection = { permKey: key, baseKey, deptId };
         setHeaderTabSubtitle(btn.dataset.section || "");
-        enforcePermissions();
+        enforcePermissions(true);
         toggleSidebar(false);
     }
 
@@ -1292,7 +1328,7 @@
         renderDepartmentSidebarMenus();
         syncMatrixWithMenu();
         renderPermissionsMatrix();
-        enforcePermissions();
+        enforcePermissions(false);
     }
 
     window.syncDepartmentsFromFirebase = syncDepartmentsFromFirebase;
@@ -1342,7 +1378,7 @@
         permState = { roles, activeRole: "Admin", matrix: buildDefaultMatrix(roles) };
         savePermState();
         renderPermissionsMatrix();
-        enforcePermissions();
+        enforcePermissions(false);
     });
 
     document.getElementById("permissionsMatrixBody").addEventListener("change", (e) => {
@@ -1353,7 +1389,7 @@
         savePermState();
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
-        enforcePermissions();
+        enforcePermissions(false);
     });
 
     document.getElementById("permMemberSelect").addEventListener("change", syncAssignmentSelectionFromMember);
@@ -1384,7 +1420,7 @@
 
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
-        enforcePermissions();
+        enforcePermissions(false);
     });
 
     const memberRolesModalBackdrop = document.getElementById("memberRolesModal");
@@ -1427,7 +1463,7 @@
         populateRoleAssignmentControls();
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
-        enforcePermissions();
+        enforcePermissions(false);
     });
 
     const initialClubId = getActiveClubId();
@@ -1437,7 +1473,7 @@
     applyUserSessionFromLogin();
     applyHeaderLogo(readCachedClubLogo(initialClubId));
     renderPermissionsMatrix();
-    enforcePermissions();
+    enforcePermissions(true);
     syncHostHeaderNow();
     syncDepartmentsFromFirebase();
 </script>
