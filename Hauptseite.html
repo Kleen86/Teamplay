@@ -17,6 +17,12 @@
     </script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        html,
+        body {
+            overflow-x: clip;
+            overflow-y: auto;
+            height: auto;
+        }
         .perm-modal-backdrop.is-open {
             align-items: flex-start;
             padding-top: var(--host-modal-top-offset, 4.5rem);
@@ -25,16 +31,17 @@
         #embeddedSection {
             max-width: 100%;
             min-width: 0;
-            overflow-x: clip;
+            overflow: visible;
         }
         .page-embed-frame {
             display: block;
             width: 100%;
             max-width: 100%;
+            min-height: 75vh;
             border: 0;
             margin: 0;
             padding: 0;
-            overflow: hidden;
+            overflow: auto;
         }
     </style>
 </head>
@@ -189,6 +196,7 @@
     window.__activeDepartmentContext = null;
 
     let embedResizeObserver = null;
+    let embedMutationObserver = null;
     let currentFramePageKey = "";
     let currentFrameDeptId = "";
     let currentFrameSignature = "";
@@ -1122,21 +1130,37 @@
                 fDoc.documentElement?.scrollHeight || 0,
                 fDoc.body?.offsetHeight || 0
             );
-            if (h > 120) frame.style.height = `${h + 24}px`;
+            if (h > 120) {
+                frame.style.height = `${h + 24}px`;
+            }
         } catch (_) {}
     }
 
-    function attachFrameResizeObserver(frame) {
+    function disconnectFrameObservers() {
         if (embedResizeObserver) {
             embedResizeObserver.disconnect();
             embedResizeObserver = null;
         }
+        if (embedMutationObserver) {
+            embedMutationObserver.disconnect();
+            embedMutationObserver = null;
+        }
+    }
+
+    function attachFrameResizeObserver(frame) {
+        disconnectFrameObservers();
         try {
             const fDoc = frame?.contentDocument;
             const fWin = frame?.contentWindow;
-            if (!fDoc?.body || !fWin?.ResizeObserver) return;
-            embedResizeObserver = new fWin.ResizeObserver(() => resizeEmbedFrame(frame));
-            embedResizeObserver.observe(fDoc.body);
+            if (!fDoc?.body) return;
+            if (fWin?.ResizeObserver) {
+                embedResizeObserver = new fWin.ResizeObserver(() => resizeEmbedFrame(frame));
+                embedResizeObserver.observe(fDoc.body);
+            }
+            if (fWin?.MutationObserver) {
+                embedMutationObserver = new fWin.MutationObserver(() => resizeEmbedFrame(frame));
+                embedMutationObserver.observe(fDoc.body, { childList: true, subtree: true, attributes: true });
+            }
         } catch (_) {}
     }
 
@@ -1144,11 +1168,6 @@
         const frames = Array.from(document.querySelectorAll("iframe"));
         const match = frames.find(f => f.contentWindow && f.contentWindow === sourceWin);
         return match || document.getElementById("pageEmbedFrame");
-    }
-
-    function getDeptNameByIdOrSlug(rawVal) {
-        const meta = findDepartmentMeta(rawVal);
-        return meta?.name || humanizeDeptKey(rawVal);
     }
 
     function applyFrameMinimalPatches(frame, topPx = 72) {
@@ -1199,7 +1218,6 @@
             const clampedTop = Math.max(16, Math.min(180, Math.round(Number(topPx) || 72)));
             fDoc.documentElement.style.setProperty("--host-fixed-modal-top", `${clampedTop}px`);
 
-            // Entfernt den Hinweis zur Ablage neuer Sparten
             fDoc.querySelectorAll("p, small, span, div, li").forEach(el => {
                 if (el.children.length > 0) return;
                 const txt = (el.textContent || "").trim();
@@ -1208,7 +1226,6 @@
                 }
             });
 
-            // Button "Umbenennen" in der Spartenanlage auf Stiftsymbol ändern
             fDoc.querySelectorAll("button, a").forEach(btn => {
                 const txt = (btn.textContent || "").trim();
                 if (txt === "Umbenennen") {
@@ -1218,7 +1235,6 @@
                 }
             });
 
-            // Im Reiter Dokumente: Sparten-ID auf Namen mappen & Dateinamen aus der Zuordnung entfernen
             fDoc.querySelectorAll("select option").forEach(opt => {
                 const val = (opt.value || "").trim();
                 const lbl = (opt.textContent || "").trim();
@@ -1254,7 +1270,6 @@
         const scrollTop = window.scrollY || window.pageYOffset || 0;
         const viewportHeight = window.innerHeight || 800;
         const safeTop = Math.max(16, headerBottom + 12);
-        // Deckeln statt endlos addieren, damit das Modalfenster nicht nach unten wegläuft
         const topPx = Math.max(safeTop, Math.min(180, safeTop));
         const visibleBottom = Math.min(viewportHeight - 16, rect.bottom);
         const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
@@ -1290,8 +1305,9 @@
     }, { passive: true });
 
     window.addEventListener("resize", () => {
-        if (activeChildModalOpen) {
-            const frame = document.getElementById("pageEmbedFrame");
+        const frame = document.getElementById("pageEmbedFrame");
+        if (frame) resizeEmbedFrame(frame);
+        if (activeChildModalOpen && frame) {
             sendHostViewportToFrame(frame);
         }
     }, { passive: true });
@@ -1353,10 +1369,7 @@
 
     function clearEmbeddedFrame() {
         const slot = document.getElementById("embeddedPageSlot");
-        if (embedResizeObserver) {
-            embedResizeObserver.disconnect();
-            embedResizeObserver = null;
-        }
+        disconnectFrameObservers();
         currentFramePageKey = "";
         currentFrameDeptId = "";
         currentFrameSignature = "";
@@ -1389,6 +1402,7 @@
 
         if (isSamePage && existingFrame && currentFrameSignature === signature && !forceReload) {
             applyFrameMinimalPatches(existingFrame);
+            resizeEmbedFrame(existingFrame);
             existingFrame.contentWindow?.postMessage({
                 type: "teamplay:rolesSynced",
                 clubId,
@@ -1428,10 +1442,7 @@
         document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
         window.__activeDepartmentContext = deptContext ? { ...deptContext, deptRole: effectiveRole } : null;
 
-        if (embedResizeObserver) {
-            embedResizeObserver.disconnect();
-            embedResizeObserver = null;
-        }
+        disconnectFrameObservers();
 
         slot.innerHTML = `
             <iframe
@@ -1441,7 +1452,7 @@
                 data-dept-id="${escapeAttr(deptId)}"
                 src="${escapeAttr(requestUrl)}"
                 title="${escapeAttr(fallbackTitle || pageCfg.title)}"
-                style="display:block;width:100%;border:0;margin:0;padding:0;"
+                style="display:block;width:100%;min-height:75vh;border:0;margin:0;padding:0;overflow:auto;"
             ></iframe>
         `;
 
