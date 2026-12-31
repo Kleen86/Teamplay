@@ -219,24 +219,25 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
     border-top: 1px solid var(--crest-border); word-break: break-word;
 }
 
-/* --- Sub-Tabs Bar & abgerundete Reiter --- */
+/* --- Sub-Tabs Bar & abgerundete Reiter (einheitlich für Hauptseite & Embeds) --- */
 .mgmt-tabs-bar {
-    position: relative; z-index: 20; margin-top: 0;
-    background: var(--bg-surface);
-    border-top: 1px solid var(--crest-border);
+    position: sticky; top: 58px; z-index: 30; margin-top: 0;
+    background: var(--bg-page);
     border-bottom: 1px solid var(--crest-border);
-    padding: 0.35rem 1rem;
-    box-shadow: 0 2px 8px rgba(8, 67, 125, 0.06);
+    padding: 0.55rem 1rem;
 }
 .mgmt-tabs-scroll {
-    display: flex; align-items: center; gap: 0.5rem; overflow-x: auto;
-    max-width: 1280px; margin: 0 auto; padding: 0.1rem 0;
+    display: flex; align-items: center; gap: 0.55rem; overflow-x: auto;
+    max-width: 1280px; margin: 0 auto; padding: 0.05rem 0;
+    scrollbar-width: none;
 }
+.mgmt-tabs-scroll::-webkit-scrollbar { display: none; }
 .mgmt-tab-btn {
     border: 1px solid var(--crest-border); border-radius: 999px;
-    background: var(--bg-surface); color: var(--text-secondary);
-    padding: 0.42rem 0.95rem; font-size: 0.86rem; font-weight: 600;
-    cursor: pointer; white-space: nowrap;
+    background: var(--bg-surface); color: var(--crest-dark);
+    padding: 0.48rem 1.05rem; font-size: 0.88rem; font-weight: 700;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    box-shadow: 0 1px 4px rgba(8, 67, 125, 0.06);
     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .mgmt-tab-btn:hover { background: var(--crest-soft); color: var(--crest-dark); border-color: var(--crest-primary); }
@@ -244,9 +245,14 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
     background: var(--crest-gradient); color: #ffffff;
     border-color: var(--crest-dark); font-weight: 700; box-shadow: var(--shadow-sm);
 }
+@media (max-width: 640px) {
+    .mgmt-tabs-bar { padding: 0.5rem 0.75rem; }
+    .mgmt-tab-btn { padding: 0.44rem 0.88rem; font-size: 0.84rem; }
+}
 
 /* --- Hauptbereich & Karten --- */
-.mgmt-scroll-body { flex: 1 1 auto; padding: 0.6rem 1rem 1rem; overflow-y: auto; }
+.mgmt-scroll-body { flex: 1 1 auto; padding: 0.75rem 1rem 1.25rem; overflow-y: auto; }
+.mgmt-scroll-body.is-embedded { padding: 0.5rem 0 1rem; }
 .page-stack { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.9rem; }
 .panel-card {
     background: var(--bg-surface); border: 1px solid var(--crest-border);
@@ -362,9 +368,13 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
 .preview-pdf-page { width: 100%; height: auto; display: block; border: 1px solid var(--crest-border); border-radius: var(--radius-sm); }
 
 /* --- Hauptseite: Embed, Willkommen & Rollen/Rechte --- */
+#embeddedSection, #embeddedPageSlot {
+    width: 100%;
+    background: transparent;
+}
 .page-embed-frame {
     width: 100%; min-height: 82vh; border: 0; display: block;
-    background: transparent; border-radius: var(--radius-xl);
+    background: transparent; border-radius: 0; overflow: hidden;
 }
 .welcome-card { display: flex; flex-direction: column; gap: 0.75rem; }
 .welcome-lead { margin: 0; font-size: 0.94rem; line-height: 1.5; color: var(--text-secondary); }
