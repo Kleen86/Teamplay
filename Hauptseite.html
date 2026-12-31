@@ -223,7 +223,7 @@
     let lastLocalRoleWriteTs = 0;
 
     const cfg = {
-        activeRole: "Admin",
+        activeRole: "Mitglied",
         hideLocked: true,
         clubNav: [
             {
@@ -359,6 +359,18 @@
         return out;
     }
 
+    function getRecordDeptRoles(src) {
+        if (!src || typeof src !== "object") return {};
+        return normalizeDeptRolesMap({
+            ...(src.departments || {}),
+            ...(src.assignedDepartments || {}),
+            ...(src.sparten || {}),
+            ...(src.memberDeptRoles || {}),
+            ...(src.deptRoles || {}),
+            ...(src.departmentRoles || {})
+        });
+    }
+
     function loadMemberRolesMap() {
         try {
             const raw = localStorage.getItem(MEMBER_ROLES_STORAGE_KEY);
@@ -369,7 +381,7 @@
                 if (!entry || typeof entry !== "object") return;
                 cleaned[key] = {
                     ...entry,
-                    deptRoles: normalizeDeptRolesMap(entry.deptRoles)
+                    deptRoles: getRecordDeptRoles(entry)
                 };
             });
             return cleaned;
@@ -437,10 +449,10 @@
 
     function hasExplicitAssignmentRecord() {
         return getMatchingMemberRoleRecords().length > 0 || Boolean(currentFirebaseUserRecord && (
-            currentFirebaseUserRecord.deptRoles ||
             currentFirebaseUserRecord.departmentRoles ||
+            currentFirebaseUserRecord.deptRoles ||
+            currentFirebaseUserRecord.departmentIds ||
             currentFirebaseUserRecord.departments ||
-            currentFirebaseUserRecord.assignedDepartments ||
             currentFirebaseUserRecord.role
         ));
     }
@@ -474,68 +486,43 @@
         const tokens = buildDeptCandidateTokens(deptOrId);
         if (!tokens.size) return { assigned: false, role: "" };
 
+        // WICHTIG: Kein Fallback auf user.role ("Admin") – Spartenrollen kommen nur aus departmentRoles / deptRoles!
         const sources = [
+            currentFirebaseUserRecord,
             ...getMatchingMemberRoleRecords(),
             getMemberRoleRecord(userKey),
-            currentFirebaseUserRecord,
             findLocalMemberEntryForCurrentUser()
         ].filter(Boolean);
 
         let foundExplicitDisable = false;
+        let listedInDepartmentIds = false;
 
         for (const src of sources) {
-            const deptRoles = src.deptRoles || src.departmentRoles || src.memberDeptRoles;
-            if (deptRoles && typeof deptRoles === "object") {
-                for (const [k, val] of Object.entries(deptRoles)) {
-                    const keyLower = String(k || "").trim().toLowerCase();
-                    const keySlug = slugKey(k);
-                    if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
-                        if (isNoneOrDisabledRoleValue(val)) {
-                            foundExplicitDisable = true;
-                        } else {
-                            return { assigned: true, role: typeof val === "string" ? val.trim() : "Mitglied" };
-                        }
+            const deptRoles = getRecordDeptRoles(src);
+            for (const [k, val] of Object.entries(deptRoles)) {
+                const keyLower = String(k || "").trim().toLowerCase();
+                const keySlug = slugKey(k);
+                if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
+                    if (isNoneOrDisabledRoleValue(val)) {
+                        foundExplicitDisable = true;
+                    } else {
+                        return { assigned: true, role: typeof val === "string" ? val.trim() : "Mitglied" };
                     }
                 }
             }
 
-            const assignedDepts = src.departments ?? src.assignedDepartments ?? src.sparten;
-            if (Array.isArray(assignedDepts)) {
-                for (const item of assignedDepts) {
-                    if (typeof item === "string") {
-                        const t = item.trim().toLowerCase();
-                        if (tokens.has(t) || tokens.has(slugKey(t))) {
-                            const roleVal = src.clubRole || src.role || "Mitglied";
-                            if (!isNoneOrDisabledRoleValue(roleVal)) {
-                                return { assigned: true, role: String(roleVal).trim() };
-                            }
-                        }
-                    } else if (item && typeof item === "object") {
-                        const id = String(item.id || item.deptId || item.key || item.slug || item.name || "").trim().toLowerCase();
-                        if ((tokens.has(id) || tokens.has(slugKey(id))) && item.enabled !== false && item.assigned !== false) {
-                            const roleVal = item.role || src.clubRole || src.role || "Mitglied";
-                            if (!isNoneOrDisabledRoleValue(roleVal)) {
-                                return { assigned: true, role: String(roleVal).trim() };
-                            }
-                        }
-                    }
-                }
-            } else if (assignedDepts && typeof assignedDepts === "object") {
-                for (const [k, val] of Object.entries(assignedDepts)) {
-                    const keyLower = String(k || "").trim().toLowerCase();
-                    const keySlug = slugKey(k);
-                    if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
-                        if (isNoneOrDisabledRoleValue(val)) {
-                            foundExplicitDisable = true;
-                        } else {
-                            return { assigned: true, role: typeof val === "string" ? val.trim() : (src.clubRole || src.role || "Mitglied") };
-                        }
-                    }
-                }
+            const deptIds = src.departmentIds;
+            if (Array.isArray(deptIds)) {
+                const hit = deptIds.some(item => {
+                    const t = String(item || "").trim().toLowerCase();
+                    return t && (tokens.has(t) || tokens.has(slugKey(t)));
+                });
+                if (hit) listedInDepartmentIds = true;
             }
         }
 
         if (foundExplicitDisable) return { assigned: false, role: "" };
+        if (listedInDepartmentIds) return { assigned: true, role: "Mitglied" };
         return { assigned: false, role: "" };
     }
 
@@ -560,12 +547,12 @@
             if (!m || typeof m !== "object") return;
             const fullName = `${m.firstName || m.vorname || ""} ${m.lastName || m.nachname || ""}`.trim() || m.name || m.email || `Mitglied ${idx + 1}`;
             const key = m.id || m.uid || (m.email ? emailToKey(m.email) : `member_${idx}`);
-            addMember(key, fullName, m.email || "", m.role || "", m.deptRoles || {});
+            addMember(key, fullName, m.email || "", m.role || "", getRecordDeptRoles(m));
         });
 
         Object.entries(memberRolesMap || {}).forEach(([key, entry]) => {
             if (!entry || typeof entry !== "object") return;
-            addMember(key, entry.name || entry.email || key, entry.email || "", entry.clubRole || "", entry.deptRoles || {});
+            addMember(key, entry.name || entry.email || key, entry.email || "", entry.clubRole || "", getRecordDeptRoles(entry));
         });
 
         if (session.email || session.uid) {
@@ -579,18 +566,18 @@
     function resolveClubRoleForUser(userKey = getCurrentUserKey()) {
         const records = getMatchingMemberRoleRecords();
         for (const rec of records) {
-            const rawClub = rec?.clubRole ?? rec?.role ?? rec?.deptRoles?.verwaltung ?? rec?.deptRoles?.club;
+            const rawClub = rec?.clubRole ?? rec?.role;
             if (!isNoneOrDisabledRoleValue(rawClub)) {
                 return resolveMatrixRoleName(rawClub);
             }
         }
-        const localMember = findLocalMemberEntryForCurrentUser();
-        const rawLocal = localMember?.clubRole ?? localMember?.role ?? localMember?.deptRoles?.verwaltung;
-        if (!isNoneOrDisabledRoleValue(rawLocal)) {
-            return resolveMatrixRoleName(rawLocal);
-        }
         if (currentFirebaseUserRecord && !isNoneOrDisabledRoleValue(currentFirebaseUserRecord.role)) {
             return resolveMatrixRoleName(currentFirebaseUserRecord.role);
+        }
+        const localMember = findLocalMemberEntryForCurrentUser();
+        const rawLocal = localMember?.clubRole ?? localMember?.role;
+        if (!isNoneOrDisabledRoleValue(rawLocal)) {
+            return resolveMatrixRoleName(rawLocal);
         }
         if (!hasExplicitAssignmentRecord()) {
             const session = loadUserSession() || {};
@@ -1004,14 +991,14 @@
         const defaultRoles = ["Admin", "Mitglied"];
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return { roles: defaultRoles, activeRole: "Admin", matrix: buildDefaultMatrix(defaultRoles) };
+            if (!raw) return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
             const parsed = JSON.parse(raw);
             const roles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : defaultRoles;
             if (!roles.includes("Admin")) roles.unshift("Admin");
             const activeRole = roles.includes(parsed.activeRole) ? parsed.activeRole : roles[0];
             return { roles, activeRole, matrix: parsed.matrix || buildDefaultMatrix(roles) };
         } catch {
-            return { roles: defaultRoles, activeRole: "Admin", matrix: buildDefaultMatrix(defaultRoles) };
+            return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
         }
     }
 
@@ -1086,7 +1073,7 @@
             if (userRecord && typeof userRecord === "object") {
                 currentFirebaseUserRecord = { uid: matchedUid, clubId, ...userRecord };
                 const localEntry = getMemberRoleRecord(matchedUid) || {};
-                const remoteDeptRoles = userRecord.deptRoles || userRecord.departmentRoles || userRecord.memberDeptRoles || {};
+                const remoteDeptRoles = getRecordDeptRoles(userRecord);
                 const mergedDeptRoles = normalizeDeptRolesMap({
                     ...remoteDeptRoles,
                     ...(localEntry.deptRoles || {})
@@ -1132,12 +1119,9 @@
         if (role === "Admin") return true;
         const m = permState.matrix || {};
         const effectiveKey = normalizeMatrixPermKey(fallbackKey || permKey);
-        const inAdmin = !!m.admin?.[effectiveKey]?.[role];
-        const inEdit = !!m.sparte_edit?.[effectiveKey]?.[role];
-        const inRead = !!m.sparte_read?.[effectiveKey]?.[role];
-        if (scope === "club") return inAdmin;
-        if (scope === "dept") return inEdit || inRead;
-        return inAdmin || inEdit || inRead;
+        if (scope === "club") return !!m.admin?.[effectiveKey]?.[role];
+        if (scope === "dept") return !!m.sparte_edit?.[effectiveKey]?.[role] || !!m.sparte_read?.[effectiveKey]?.[role];
+        return !!m.admin?.[effectiveKey]?.[role] || !!m.sparte_edit?.[effectiveKey]?.[role] || !!m.sparte_read?.[effectiveKey]?.[role];
     }
 
     function canEditInScope(roleName, permKey, scope = "club") {
@@ -1232,11 +1216,17 @@
     async function persistMemberRoleToFirebase(memberId, clubRole, deptRoles) {
         const clubId = getActiveClubId();
         if (!clubId || !memberId) return;
+        const cleanDeptRoles = normalizeDeptRolesMap(deptRoles);
+        const departmentIds = Object.keys(cleanDeptRoles);
         try {
             await fetch(`${DB_URL}/clubs/${clubId}/users/${encodeURIComponent(memberId)}.json`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ role: clubRole, deptRoles: normalizeDeptRolesMap(deptRoles) })
+                body: JSON.stringify({
+                    role: clubRole,
+                    departmentRoles: cleanDeptRoles,
+                    departmentIds
+                })
             });
         } catch {}
     }
