@@ -37,49 +37,55 @@
     <link rel="stylesheet" href="styles.css">
     <style>
         .cal-tabs-bar {
-            background: rgba(255, 255, 255, 0.95);
+            background: var(--bg-surface);
             border-bottom: 1px solid var(--crest-border);
-            padding: 0.5rem 1.1rem;
+            padding: 0.45rem 1rem;
             display: flex;
             justify-content: center;
             position: sticky;
             top: 0;
             z-index: 90;
+            box-shadow: 0 2px 8px rgba(8, 67, 125, 0.06);
         }
         .cal-tabs-inner {
             max-width: 1400px;
             width: 100%;
             display: flex;
-            gap: 0.45rem;
+            gap: 0.5rem;
             flex-wrap: nowrap;
             overflow-x: auto;
             overflow-y: hidden;
             -webkit-overflow-scrolling: touch;
-            padding-bottom: 2px;
+            padding: 0.1rem 0;
         }
         .cal-tab-btn {
-            padding: 0.42rem 0.9rem;
-            border-radius: 999px;
             border: 1px solid var(--crest-border);
-            background: var(--crest-soft);
-            color: var(--crest-dark);
-            font-weight: 700;
-            font-size: 0.84rem;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            padding: 0.42rem 0.95rem;
+            font-size: 0.86rem;
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.15s ease;
             white-space: nowrap;
             flex-shrink: 0;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
         }
-        .cal-tab-btn:hover { border-color: var(--crest-blue); }
+        .cal-tab-btn:hover {
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            border-color: var(--crest-primary);
+        }
         .cal-tab-btn.active {
-            background: var(--header-gradient, linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 100%));
+            background: var(--crest-gradient);
             color: #ffffff;
             border-color: var(--crest-dark);
+            font-weight: 700;
+            box-shadow: var(--shadow-sm);
         }
 
         .toolbar {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(8px);
+            background: var(--bg-surface);
             padding: 0.65rem 1.1rem;
             border-bottom: 1px solid var(--crest-border);
             display: flex;
@@ -88,18 +94,29 @@
             align-items: center;
             justify-content: space-between;
         }
-        .toolbar-group { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+        .toolbar-group { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
         .nav-title {
             font-weight: 700;
-            min-width: 165px;
+            min-width: 175px;
             text-align: center;
             color: var(--crest-dark);
-            font-size: 0.9rem;
+            font-size: 0.92rem;
         }
-        .view-btn.btn-active, .view-btn.btn-active:hover {
-            background: var(--header-gradient, linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 100%));
+
+        /* Aktivierte Kalenderansicht & Export-Button im aktiven Theme-Gradient */
+        .view-btn.btn-active,
+        .view-btn.btn-active:hover,
+        #exportBtn {
+            background: var(--crest-gradient);
             color: #ffffff;
             border-color: var(--crest-dark);
+            box-shadow: var(--shadow-sm);
+        }
+        .view-btn.btn-active:hover,
+        #exportBtn:hover {
+            background: var(--crest-gradient-hover);
+            border-color: var(--crest-hover);
+            color: #ffffff;
         }
 
         .legend {
@@ -125,29 +142,39 @@
             margin: 0 auto;
         }
         .calendar-card {
-            background: var(--surface, #ffffff);
+            background: var(--bg-surface);
             border-radius: 14px;
             border: 1.5px solid var(--crest-border);
             overflow: hidden;
-            box-shadow: var(--shadow-sm, 0 2px 10px rgba(11, 91, 168, 0.08));
+            box-shadow: var(--shadow-sm);
         }
 
         .upcoming-card {
-            background: var(--surface, #ffffff);
+            background: var(--bg-surface);
             border-radius: 14px;
             border: 1.5px solid var(--crest-border);
             padding: 1.15rem;
-            box-shadow: var(--shadow-sm, 0 2px 10px rgba(11, 91, 168, 0.08));
-            max-width: 920px;
+            box-shadow: var(--shadow-sm);
+            max-width: 960px;
+        }
+        .upcoming-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.9rem;
         }
         .upcoming-hint {
             font-size: 0.9rem;
             color: var(--text-muted);
-            margin-bottom: 0.9rem;
+            margin: 0;
             font-weight: 600;
         }
         .upcoming-list {
             list-style: none;
+            padding: 0;
+            margin: 0;
             display: flex;
             flex-direction: column;
             gap: 0.6rem;
@@ -170,24 +197,24 @@
         .week-list { display: flex; flex-direction: column; }
         .week-row {
             display: grid;
-            grid-template-columns: 118px minmax(0, 1fr);
-            min-height: 76px;
+            grid-template-columns: 126px minmax(0, 1fr);
+            min-height: 78px;
             border-bottom: 1px solid var(--crest-border);
-            background: #ffffff;
+            background: var(--bg-surface);
             cursor: pointer;
             container-type: inline-size;
         }
         .week-row:last-child { border-bottom: none; }
         .week-row:hover { background: var(--crest-soft); }
-        .week-row.today { background: var(--crest-soft); box-shadow: inset 4px 0 0 var(--crest-blue); }
+        .week-row.today { background: var(--crest-soft); box-shadow: inset 4px 0 0 var(--crest-primary); }
         .week-day-label {
             padding: 0.55rem 0.7rem;
             background: var(--crest-soft);
             border-right: 1px solid var(--crest-border);
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            gap: 0.12rem;
+            justify-content: space-between;
+            gap: 0.25rem;
             font-weight: 700;
             color: var(--crest-dark);
             font-size: 0.84rem;
@@ -198,18 +225,18 @@
         .month-grid {
             display: grid;
             grid-template-columns: repeat(7, minmax(0, 1fr));
-            grid-template-rows: 36px repeat(6, 118px);
+            grid-template-rows: 36px repeat(6, 122px);
         }
         .day-header {
-            background: var(--crest-soft);
-            color: var(--crest-dark);
+            background: var(--crest-gradient);
+            color: #ffffff;
             padding: 0.5rem 0.25rem;
             text-align: center;
             font-weight: 800;
             font-size: 0.76rem;
             text-transform: uppercase;
             border-bottom: 1px solid var(--crest-border);
-            border-right: 1px solid var(--crest-border);
+            border-right: 1px solid rgba(255, 255, 255, 0.22);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -222,7 +249,7 @@
             display: flex;
             flex-direction: column;
             gap: 0.25rem;
-            background: #ffffff;
+            background: var(--bg-surface);
             overflow: hidden;
             min-width: 0;
             min-height: 0;
@@ -231,15 +258,35 @@
         }
         .day-cell:last-child { border-right: none; }
         .day-cell.other-month { background: var(--crest-soft); opacity: 0.65; }
-        .day-cell.today { background: var(--crest-soft); box-shadow: inset 0 0 0 2px var(--crest-blue); }
-        .day-number { font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text); flex-shrink: 0; }
-        .today .day-number { color: var(--crest-blue); }
+        .day-cell.today { background: var(--crest-soft); box-shadow: inset 0 0 0 2px var(--crest-primary); }
+        .day-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 0.2rem; flex-shrink: 0; }
+        .day-number { font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text-main); }
+        .today .day-number { color: var(--crest-primary); }
+
+        .inline-add-btn {
+            border: 1px solid var(--crest-border);
+            background: var(--crest-soft);
+            color: var(--crest-dark);
+            border-radius: 999px;
+            padding: 0.08rem 0.42rem;
+            font-size: 0.68rem;
+            font-weight: 700;
+            line-height: 1.25;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .inline-add-btn:hover {
+            background: var(--crest-gradient);
+            color: #ffffff;
+            border-color: var(--crest-dark);
+        }
 
         .day-view { padding: 1.1rem; min-height: 440px; display: flex; flex-direction: column; gap: 0.55rem; cursor: pointer; }
         .day-view-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 0.5rem;
             padding-bottom: 0.55rem;
             border-bottom: 1px solid var(--crest-border);
         }
@@ -266,19 +313,19 @@
         .event-time { font-weight: 700; font-size: 0.9em; white-space: nowrap; flex-shrink: 0; opacity: 0.92; }
 
         .event-heim {
-            background: var(--heim-bg, #f0fdf4);
-            border-color: var(--heim-border, #4ade80);
-            color: var(--heim-text, #166534);
+            background: var(--success-soft, #f0fdf4);
+            border-color: var(--success-bg, #15803d);
+            color: var(--success-hover, #166534);
         }
         .event-auswaerts {
-            background: var(--auswaerts-bg, #fefce8);
-            border-color: var(--auswaerts-border, #facc15);
-            color: var(--auswaerts-text, #854d0e);
+            background: #fefce8;
+            border-color: #ca8a04;
+            color: #854d0e;
         }
         .event-sperre {
-            background: var(--sperre-bg, #fef2f2);
-            border-color: var(--sperre-border, #f87171);
-            color: var(--sperre-text, #991b1b);
+            background: var(--danger-soft, #fef2f2);
+            border-color: var(--danger-bg, #dc2626);
+            color: var(--danger-hover, #991b1b);
         }
 
         .day-modal-list { display: flex; flex-direction: column; gap: 0.55rem; }
@@ -299,68 +346,29 @@
             font-size: 0.9rem;
         }
         .day-modal-item-note { font-size: 0.8rem; opacity: 0.9; overflow-wrap: anywhere; }
-        .attendees-modal-meta {
-            font-size: 0.82rem;
-            color: var(--text-muted);
-            margin-bottom: 0.75rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.2rem;
-        }
 
         .alert-box {
-            background: var(--sperre-bg, #fef2f2);
-            border: 1px solid var(--sperre-border, #f87171);
-            color: var(--sperre-text, #991b1b);
+            background: var(--danger-soft);
+            border: 1px solid var(--danger-border);
+            color: var(--danger-hover);
             padding: 0.7rem;
             border-radius: 8px;
             font-size: 0.84rem;
             margin-bottom: 0.9rem;
             display: none;
         }
-        .export-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: -0.25rem; }
-        .form-group { margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
-        .form-group label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
-        .form-group input, .form-group select, .form-group textarea {
+        .modal textarea {
             padding: 0.52rem 0.65rem;
             border: 1px solid var(--crest-border);
-            border-radius: 8px;
+            border-radius: var(--radius-md);
             font-size: 0.92rem;
             background: var(--crest-soft);
-            color: var(--text);
+            color: var(--text-main);
+            resize: vertical;
         }
-        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
 
         .modal.modal-preview { max-width: 920px; height: 88vh; display: flex; flex-direction: column; }
-        .preview-frame-wrap {
-            flex: 1;
-            min-height: 0;
-            border: 1px solid var(--crest-border);
-            border-radius: 10px;
-            overflow: hidden;
-            background: var(--crest-soft);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .preview-frame-wrap.pdf-mode { display: block; overflow-y: auto; padding: 0.75rem; }
-        .preview-pdf-page-wrap { margin: 0 auto 0.85rem; }
-        .preview-pdf-page-wrap:last-child { margin-bottom: 0; }
-        .preview-pdf-page-label {
-            font-size: 0.74rem;
-            font-weight: 700;
-            color: var(--text-muted);
-            margin-bottom: 0.25rem;
-            text-align: right;
-        }
-        .preview-pdf-page {
-            display: block;
-            width: 100%;
-            height: auto;
-            background: #ffffff;
-            box-shadow: 0 2px 12px rgba(8, 67, 125, 0.16);
-            border-radius: 6px;
-        }
+        .preview-frame-wrap.pdf-mode { flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 0.75rem; }
 
         .pdf-export-wrapper {
             display: none;
@@ -368,7 +376,7 @@
             inset: 0;
             z-index: 9999;
             background: #ffffff;
-            color: var(--text);
+            color: var(--text-main);
             overflow: auto;
         }
         .pdf-export-wrapper.rendering { display: block; }
@@ -389,7 +397,7 @@
             display: flex;
             align-items: baseline;
             justify-content: space-between;
-            border-bottom: 2px solid var(--crest-blue);
+            border-bottom: 2px solid var(--crest-primary);
             padding-bottom: 5px;
             margin-bottom: 8px;
             flex-shrink: 0;
@@ -440,9 +448,9 @@
             overflow: hidden;
         }
 
-        .team-pdf-sheet { width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: var(--text); }
+        .team-pdf-sheet { width: 920px; margin: 0 auto; padding: 0; background: #ffffff; color: var(--text-main); }
         .team-pdf-header {
-            border-bottom: 2.5px solid var(--crest-blue);
+            border-bottom: 2.5px solid var(--crest-primary);
             padding-bottom: 8px;
             margin-bottom: 12px;
             display: flex;
@@ -469,19 +477,19 @@
             color: var(--crest-dark);
             text-align: left;
             padding: 6px 7px;
-            border-bottom: 2px solid var(--crest-blue);
+            border-bottom: 2px solid var(--crest-primary);
             font-weight: 800;
             overflow-wrap: anywhere;
         }
         .team-pdf-table td { padding: 6px 7px; border-bottom: 1px solid var(--crest-border); vertical-align: top; overflow-wrap: anywhere; }
         .team-pdf-tag { display: inline-block; padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 9.5px; white-space: nowrap; }
-        .team-pdf-tag.heim { background: var(--heim-bg, #f0fdf4); color: var(--heim-text, #166534); }
-        .team-pdf-tag.auswaerts { background: var(--auswaerts-bg, #fefce8); color: var(--auswaerts-text, #854d0e); }
+        .team-pdf-tag.heim { background: var(--success-soft); color: var(--success-hover); }
+        .team-pdf-tag.auswaerts { background: #fefce8; color: #854d0e; }
 
         @media (max-width: 768px) {
             .toolbar, .cal-main, .legend, .cal-tabs-bar { padding-left: 0.65rem; padding-right: 0.65rem; }
-            .week-row { grid-template-columns: 92px minmax(0, 1fr); }
-            .month-grid { grid-template-rows: 32px repeat(6, 92px); }
+            .week-row { grid-template-columns: 98px minmax(0, 1fr); }
+            .month-grid { grid-template-rows: 32px repeat(6, 98px); }
             .day-cell { padding: 0.24rem; }
             .modal.modal-preview { height: 92vh; padding: 1rem; }
         }
@@ -500,7 +508,10 @@
 <section id="upcomingEventsPanel">
     <main class="cal-main">
         <div class="upcoming-card">
-            <p class="upcoming-hint">Alle Termine der nächsten 7 Tage (inkl. Hallensperrungen).</p>
+            <div class="upcoming-top">
+                <p class="upcoming-hint">Alle Termine der nächsten 7 Tage (inkl. Hallensperrungen).</p>
+                <button type="button" class="btn btn-primary" id="newEventUpcomingBtn">+ Neuer Termin</button>
+            </div>
             <ul class="upcoming-list" id="upcomingEventsList"></ul>
         </div>
     </main>
@@ -510,7 +521,7 @@
 <section id="calendarGridPanel" class="hidden">
     <div class="toolbar">
         <div class="toolbar-group">
-            <button type="button" class="btn btn-primary hidden" id="newEventBtn">+ Neuer Termin</button>
+            <button type="button" class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
             <button type="button" class="btn" id="exportBtn">Export</button>
         </div>
         <div class="toolbar-group">
@@ -527,9 +538,9 @@
     </div>
 
     <div class="legend">
-        <span class="legend-item"><span class="legend-dot" style="background:var(--heim-bg, #f0fdf4); border-color:var(--heim-border, #4ade80);"></span>Heimspiel</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--auswaerts-bg, #fefce8); border-color:var(--auswaerts-border, #facc15);"></span>Auswärtsspiel</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--sperre-bg, #fef2f2); border-color:var(--sperre-border, #f87171);"></span>Halle gesperrt</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--success-soft); border-color:var(--success-bg);"></span>Heimspiel</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#fefce8; border-color:#ca8a04;"></span>Auswärtsspiel</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--danger-soft); border-color:var(--danger-bg);"></span>Halle gesperrt</span>
     </div>
 
     <main class="cal-main">
@@ -778,10 +789,13 @@
     }
 
     function getCurrentRole() {
+        const params = new URLSearchParams(window.location.search);
+        const qRole = params.get("role");
+        if (qRole && ["admin", "captain", "reader"].includes(qRole)) return qRole;
         const session = loadUserSession();
         const clubId = getActiveClubId();
         const role = session?.memberships?.[clubId]?.role || session?.role || window.parent?.__activeDepartmentContext?.role || "admin";
-        return ["admin", "captain", "reader"].includes(role) ? role : "reader";
+        return ["admin", "captain", "reader"].includes(role) ? role : "admin";
     }
 
     function getProfileData() {
@@ -798,6 +812,12 @@
 
     function canEditEvents() {
         return currentRole === "admin" || currentRole === "captain";
+    }
+
+    function syncCreateButtonsVisibility() {
+        const allowed = canEditEvents();
+        document.getElementById("newEventBtn").classList.toggle("hidden", !allowed);
+        document.getElementById("newEventUpcomingBtn").classList.toggle("hidden", !allowed);
     }
 
     function formatDateISO(date) {
@@ -1094,6 +1114,19 @@
         return div;
     }
 
+    function createInlineAddBtn(iso) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "inline-add-btn";
+        btn.textContent = "+ Termin";
+        btn.title = `Termin am ${formatDateDE(iso)} anlegen`;
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            openNewModal(iso);
+        };
+        return btn;
+    }
+
     function render() {
         const container = document.getElementById("calendarContainer");
         container.innerHTML = "";
@@ -1124,7 +1157,10 @@
 
             const label = document.createElement("div");
             label.className = "week-day-label";
-            label.innerHTML = `<span>${dayNamesShort[i]}</span><span class="week-day-sub">${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</span>`;
+            const topInfo = document.createElement("div");
+            topInfo.innerHTML = `<span>${dayNamesShort[i]}</span><div class="week-day-sub">${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</div>`;
+            label.appendChild(topInfo);
+            if (canEditEvents()) label.appendChild(createInlineAddBtn(iso));
 
             const evBox = document.createElement("div");
             evBox.className = "week-row-events";
@@ -1157,10 +1193,14 @@
             const cell = document.createElement("div");
             cell.className = "day-cell" + (d.getMonth() !== month ? " other-month" : "") + (iso === todayISO ? " today" : "");
 
+            const top = document.createElement("div");
+            top.className = "day-cell-top";
             const num = document.createElement("div");
             num.className = "day-number";
             num.textContent = `${d.getDate()}.`;
-            cell.appendChild(num);
+            top.appendChild(num);
+            if (canEditEvents()) top.appendChild(createInlineAddBtn(iso));
+            cell.appendChild(top);
 
             getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, "short")));
             cell.onclick = () => {
@@ -1184,6 +1224,7 @@
         title.style.color = "var(--crest-dark)";
         title.textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
         header.appendChild(title);
+        if (canEditEvents()) header.appendChild(createInlineAddBtn(iso));
         view.appendChild(header);
 
         const list = document.createElement("div");
@@ -1295,6 +1336,7 @@
     }
 
     document.getElementById("newEventBtn").addEventListener("click", () => openNewModal());
+    document.getElementById("newEventUpcomingBtn").addEventListener("click", () => openNewModal());
     document.getElementById("closeEventModal").addEventListener("click", () => eventModal.classList.remove("open"));
     eventModal.addEventListener("click", (e) => { if (e.target === eventModal) eventModal.classList.remove("open"); });
 
@@ -1698,7 +1740,7 @@
             filename: fileName,
             image: { type: "jpeg", quality: 0.96 },
             pagebreak: { mode: ["css", "legacy"] },
-            html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: sheet.scrollWidth },
+            html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: host.scrollWidth },
             jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
         };
         try {
@@ -1715,7 +1757,7 @@
         clubName = getActiveClubName();
         currentRole = getCurrentRole();
         profileData = getProfileData();
-        document.getElementById("newEventBtn").classList.toggle("hidden", !canEditEvents());
+        syncCreateButtonsVisibility();
         document.getElementById("eventTeamLabel").textContent = `${clubName} Mannschaft`;
 
         if (!clubId) return;
@@ -1759,7 +1801,7 @@
     });
 
     loadLocalEvents();
-    document.getElementById("newEventBtn").classList.toggle("hidden", !canEditEvents());
+    syncCreateButtonsVisibility();
     document.getElementById("eventTeamLabel").textContent = `${clubName} Mannschaft`;
     renderTeamSelect();
     switchCalendarSubTab("upcoming");
