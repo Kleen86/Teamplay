@@ -220,19 +220,19 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
 }
 
 /* --- Sub-Tabs Bar & abgerundete Reiter (einheitlich für Hauptseite & Embeds) --- */
-.mgmt-tabs-bar {
-    position: sticky; top: 58px; z-index: 30; margin-top: 0;
+.mgmt-tabs-bar, .cal-tabs-bar {
+    position: sticky; top: 0; z-index: 30; margin: 0;
     background: var(--bg-page);
     border-bottom: 1px solid var(--crest-border);
     padding: 0.55rem 1rem;
 }
-.mgmt-tabs-scroll {
+.mgmt-tabs-scroll, .cal-tabs-inner {
     display: flex; align-items: center; gap: 0.55rem; overflow-x: auto;
     max-width: 1280px; margin: 0 auto; padding: 0.05rem 0;
     scrollbar-width: none;
 }
-.mgmt-tabs-scroll::-webkit-scrollbar { display: none; }
-.mgmt-tab-btn {
+.mgmt-tabs-scroll::-webkit-scrollbar, .cal-tabs-inner::-webkit-scrollbar { display: none; }
+.mgmt-tab-btn, .cal-tab-btn {
     border: 1px solid var(--crest-border); border-radius: 999px;
     background: var(--bg-surface); color: var(--crest-dark);
     padding: 0.48rem 1.05rem; font-size: 0.88rem; font-weight: 700;
@@ -240,20 +240,21 @@ body.dept-mgmt-only-tab .header-subtitle-row, body.dept-mgmt-only-tab #headerTit
     box-shadow: 0 1px 4px rgba(8, 67, 125, 0.06);
     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.mgmt-tab-btn:hover { background: var(--crest-soft); color: var(--crest-dark); border-color: var(--crest-primary); }
-.mgmt-tab-btn.active {
+.mgmt-tab-btn:hover, .cal-tab-btn:hover { background: var(--crest-soft); color: var(--crest-dark); border-color: var(--crest-primary); }
+.mgmt-tab-btn.active, .cal-tab-btn.active {
     background: var(--crest-gradient); color: #ffffff;
     border-color: var(--crest-dark); font-weight: 700; box-shadow: var(--shadow-sm);
 }
 @media (max-width: 640px) {
-    .mgmt-tabs-bar { padding: 0.5rem 0.75rem; }
-    .mgmt-tab-btn { padding: 0.44rem 0.88rem; font-size: 0.84rem; }
+    .mgmt-tabs-bar, .cal-tabs-bar { padding: 0.5rem 0.75rem; }
+    .mgmt-tab-btn, .cal-tab-btn { padding: 0.44rem 0.88rem; font-size: 0.84rem; }
 }
 
 /* --- Hauptbereich & Karten --- */
 .mgmt-scroll-body { flex: 1 1 auto; padding: 0.75rem 1rem 1.25rem; overflow-y: auto; }
-.mgmt-scroll-body.is-embedded { padding: 0.5rem 0 1rem; }
+.mgmt-scroll-body.is-embedded { padding: 0; }
 .page-stack { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.9rem; }
+.mgmt-scroll-body.is-embedded .page-stack { max-width: none; margin: 0; gap: 0; }
 .panel-card {
     background: var(--bg-surface); border: 1px solid var(--crest-border);
     border-radius: var(--radius-xl); padding: 1.05rem 1.15rem; box-shadow: var(--shadow-sm);
