@@ -257,10 +257,6 @@
             padding: 0.18rem 0.34rem !important;
             min-width: 22px;
         }
-        #clubViewWrapper .hall-calendar-title {
-            font-size: calc(1rem - 2pt) !important;
-            line-height: 1.25;
-        }
         .hall-day-row {
             display: flex !important;
             flex-direction: row !important;
@@ -279,20 +275,14 @@
             border-radius: 0 !important;
             flex: 0 0 auto !important;
             width: fit-content !important;
-            min-width: 68px !important;
-            padding: 0.7rem 0.4rem !important;
+            min-width: 74px !important;
+            padding: 0.75rem 0.45rem !important;
             display: flex !important;
             flex-direction: column !important;
             align-items: center !important;
             justify-content: center !important;
             text-align: center !important;
             white-space: nowrap !important;
-            font-size: calc(0.85rem - 2pt) !important;
-            line-height: 1.25 !important;
-        }
-        .hall-day-label .hall-day-sub {
-            font-size: calc(0.75rem - 2pt) !important;
-            line-height: 1.2 !important;
         }
         .hall-day-row > .hall-day-sessions {
             flex: 1 1 auto !important;
@@ -301,36 +291,6 @@
             display: flex !important;
             flex-direction: column !important;
             gap: 0.65rem !important;
-        }
-        .training-attendees-preview {
-            margin-top: 0.45rem;
-            padding-top: 0.4rem;
-            border-top: 1px dashed var(--crest-border, #c6d8ec);
-            font-size: 0.76rem;
-            line-height: 1.35;
-            color: var(--text-muted, #475569);
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.25rem 0.35rem;
-        }
-        .training-attendees-label {
-            font-weight: 700;
-            color: var(--crest-dark, #08437d);
-        }
-        .training-attendee-pill {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.08rem 0.42rem;
-            border-radius: 999px;
-            background: var(--crest-soft, #eef4fa);
-            border: 1px solid var(--crest-border, #c6d8ec);
-            color: var(--text-main, #0f172a);
-            font-size: 0.73rem;
-        }
-        .training-attendee-pill.is-self {
-            font-weight: 700;
-            border-color: var(--crest-dark, #08437d);
         }
         .doc-origin-pill {
             display: inline-flex;
@@ -912,13 +872,7 @@
     }
 
     function getCurrentUserDisplayName() {
-        const liveSession = loadUserSession();
-        return currentUser?.name
-            || liveSession?.name
-            || liveSession?.displayName
-            || currentUser?.email
-            || liveSession?.email
-            || "Mitglied";
+        return currentUser?.name || currentUser?.email || "Mitglied";
     }
 
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
@@ -926,22 +880,11 @@
         if (m) {
             const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
             if (full) return full;
-            if (m.name) return String(m.name).trim();
-            if (m.displayName) return String(m.displayName).trim();
             if (m.email) return m.email;
         }
-        if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
+        if (fallbackName) return fallbackName;
         if (uid === currentUser?.uid) return getCurrentUserDisplayName();
         return fallbackEmail || uid;
-    }
-
-    function getAttendeeEntries(attendeesObj) {
-        if (!attendeesObj || typeof attendeesObj !== "object") return [];
-        return Object.entries(attendeesObj).map(([uid, info]) => {
-            const infoObj = typeof info === "object" && info !== null ? info : {};
-            const name = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || infoObj.displayName || "");
-            return { uid, name, isSelf: uid === currentUser?.uid };
-        });
     }
 
     function getActiveDepartmentObj() {
@@ -1091,14 +1034,15 @@
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
         const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey);
         if (!s) return;
-        const entries = getAttendeeEntries(s.attendees || {});
+        const entries = Object.entries(s.attendees || {});
         attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
         attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
         attendeesModalList.innerHTML = entries.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
-        entries.forEach(entry => {
+        entries.forEach(([uid, info]) => {
             const chip = document.createElement("span");
             chip.className = "attendee-chip";
-            chip.textContent = entry.name;
+            const infoObj = typeof info === "object" && info !== null ? info : {};
+            chip.textContent = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || "");
             attendeesModalList.appendChild(chip);
         });
     }
@@ -1232,7 +1176,6 @@
                     left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ""}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? " special" : ""}">${s.isSpecial ? "Sondertraining" : "Regeltraining"}</span>`;
 
                     const attendeesObj = s.attendees || {};
-                    const attendeeEntries = getAttendeeEntries(attendeesObj);
                     const isJoined = Boolean(attendeesObj[currentUser.uid]);
                     const actions = document.createElement("div");
                     actions.className = "training-actions";
@@ -1246,7 +1189,7 @@
                     const listBtn = document.createElement("button");
                     listBtn.type = "button";
                     listBtn.className = "btn training-btn-compact";
-                    listBtn.textContent = `Teilnehmer (${attendeeEntries.length})`;
+                    listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`;
                     listBtn.onclick = () => openAttendeesModal(s.key);
 
                     const delBtn = document.createElement("button");
@@ -1259,24 +1202,6 @@
                     actions.append(joinBtn, listBtn, delBtn);
                     top.append(left, actions);
                     card.appendChild(top);
-
-                    if (attendeeEntries.length) {
-                        const preview = document.createElement("div");
-                        preview.className = "training-attendees-preview";
-                        const label = document.createElement("span");
-                        label.className = "training-attendees-label";
-                        label.textContent = "Teilnehmer:";
-                        preview.appendChild(label);
-
-                        attendeeEntries.forEach(entry => {
-                            const pill = document.createElement("span");
-                            pill.className = "training-attendee-pill" + (entry.isSelf ? " is-self" : "");
-                            pill.textContent = entry.name;
-                            preview.appendChild(pill);
-                        });
-                        card.appendChild(preview);
-                    }
-
                     cell.appendChild(card);
                 });
 
