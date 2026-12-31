@@ -141,9 +141,17 @@
             border-radius: 7px !important;
             flex-shrink: 0;
         }
+        .modal-overlay {
+            display: none;
+        }
         .modal-overlay.open {
+            display: flex !important;
             align-items: flex-start;
+            justify-content: center;
             padding-top: var(--modal-top-offset, 3.5rem);
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            z-index: 9999 !important;
         }
     </style>
 </head>
@@ -369,6 +377,7 @@
     let hostScrollTop = 0;
     let hostViewportHeight = 0;
     let hostFrameTop = 0;
+    let isReadOnlyEmbed = new URLSearchParams(window.location.search).get("readonly") === "1";
 
     function computeModalTopOffset() {
         const rect = document.documentElement.getBoundingClientRect();
@@ -412,6 +421,9 @@
     window.addEventListener("message", (event) => {
         const data = event?.data;
         if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:refresh" && typeof data.readOnly === "boolean") {
+            isReadOnlyEmbed = data.readOnly;
+        }
         if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
             if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
             if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
@@ -628,6 +640,9 @@
     }
 
     function canManageDepartmentPermissions() {
+        if (isReadOnlyEmbed) return false;
+        const hostCtxRole = window.parent?.__activeDepartmentContext?.deptRole;
+        if (hostCtxRole && ["admin", "vorstand", "spartenleiter"].includes(normalizeRole(hostCtxRole))) return true;
         return ["admin", "vorstand", "spartenleiter"].includes(currentRole);
     }
 
@@ -657,7 +672,8 @@
             permEntry?.roles?.[deptId] ||
             permEntry?.role ||
             clubMember?.role ||
-            "reader";
+            session?.role ||
+            "admin";
         return normalizeRole(candidate);
     }
 
@@ -1062,7 +1078,10 @@
     }
 
     function openTeamModal() {
-        if (!canManageDepartmentPermissions()) return;
+        if (!canManageDepartmentPermissions()) {
+            setFeedback("teamsFeedback", "Nur Schreibzugriff kann Mannschaften anlegen.", true);
+            return;
+        }
         setFeedback("teamModalFeedback", "");
         teamNameInput.value = "";
         teamCategoryNewInput.value = "";
@@ -1166,7 +1185,14 @@
             .slice().sort((a, b) => (weekdayOrderIndex(a.weekday) - weekdayOrderIndex(b.weekday)) || (timeSortValue(a.startTime) - timeSortValue(b.startTime)));
         matchTrainingSelect.innerHTML = "";
         if (!deptSchedules.length) {
-            const opt = document.createElement("option"); opt.value = ""; opt.textContent = "Keine Trainingszeiten der Sparte hinterlegt"; matchTrainingSelect.appendChild(opt); matchTrainingSelect.disabled = true;
+            [1, 2, 3, 4, 5, 6, 0].forEach((wd, idx) => {
+                const opt = document.createElement("option");
+                opt.value = String(idx);
+                opt.dataset.weekday = String(wd);
+                opt.textContent = `${weekdayNames[wd]} (Standard)`;
+                matchTrainingSelect.appendChild(opt);
+            });
+            matchTrainingSelect.disabled = false;
         } else {
             matchTrainingSelect.disabled = false;
             deptSchedules.forEach((sch, idx) => {
@@ -1223,7 +1249,10 @@
     }
 
     function openMatchTimeModal(selectedWeekday = null, selectedCategory = null) {
-        if (!canManageDepartmentPermissions()) return;
+        if (!canManageDepartmentPermissions()) {
+            setFeedback("matchTimesFeedback", "Nur Schreibzugriff kann Spielzeiten festlegen.", true);
+            return;
+        }
         setFeedback("matchTimeModalFeedback", "");
         populateMatchTrainingSelect(selectedWeekday, selectedCategory);
         openModalEl(matchTimeModal);
@@ -1337,7 +1366,9 @@
                 : (activeDept.teamCategoriesOrder ? Object.values(activeDept.teamCategoriesOrder).filter(Boolean) : []);
             matchTimesList = parseMatchTimesSnapshot(activeDept.matchTimes || {});
 
-            if (currentUserUid) currentRole = resolveDepartmentRole(currentUserUid, activeDepartmentId);
+            if (currentUserUid && (deptMembersMap?.[activeDepartmentId]?.[currentUserUid] || permissionsMap?.[currentUserUid] || membersMap?.[currentUserUid])) {
+                currentRole = resolveDepartmentRole(currentUserUid, activeDepartmentId);
+            }
 
             switchAdminSubTab(activeAdminSubTab);
             setTimeout(notifyHostHeight, 100);
