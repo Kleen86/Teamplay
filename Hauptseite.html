@@ -1069,7 +1069,6 @@
                 if (fDoc) {
                     applyThemeClassToDoc(fDoc, currentClubTheme);
 
-                    // Zentrales Stylesheet sicherstellen & doppelte Chrome-Elemente ausblenden
                     if (!fDoc.querySelector('link[href="styles.css"]')) {
                         const cssLink = fDoc.createElement("link");
                         cssLink.rel = "stylesheet";
