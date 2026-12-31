@@ -12,109 +12,311 @@
                 const rawSession = localStorage.getItem("teamplay_user_session") || sessionStorage.getItem("teamplay_user_session");
                 const session = rawSession ? JSON.parse(rawSession) : null;
                 const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
-                const keys = [clubId ? `teamplay_club_theme_${clubId}` : "", clubId ? `clubTheme_${clubId}` : "", "teamplay_club_theme_default", "teamplay_active_theme"].filter(Boolean);
-                for (const k of keys) { const v = localStorage.getItem(k); if (v && VALID.has(v)) { theme = v; break; } }
-                if (theme === "blue") { const vt = JSON.parse(localStorage.getItem("verein_local_v1") || "{}")?.theme; if (vt && VALID.has(vt)) theme = vt; }
+                const keys = [
+                    clubId ? `clubTheme_${clubId}` : "",
+                    clubId ? `teamplay_club_theme_${clubId}` : "",
+                    "clubTheme_global",
+                    "teamplay_club_theme_default",
+                    "teamplay_active_theme"
+                ].filter(Boolean);
+                for (const k of keys) {
+                    const v = localStorage.getItem(k);
+                    if (v && VALID.has(v)) { theme = v; break; }
+                }
             } catch (_) {}
             const all = Array.from(VALID).map(t => `theme-${t}`);
-            document.documentElement.dataset.theme = theme; document.documentElement.classList.remove(...all); document.documentElement.classList.add(`theme-${theme}`);
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.classList.remove(...all);
+            document.documentElement.classList.add(`theme-${theme}`);
             window.__initialClubTheme = theme;
         })();
     </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        .modal-overlay.open {
-            align-items: flex-start;
-            padding-top: var(--modal-top-offset, 3.5rem);
+        .btn-link-create {
+            background: linear-gradient(135deg, #072f5f 0%, #1266b8 55%, #5aa9f5 100%);
+            color: #ffffff;
+            border: 1px solid #0b4a86;
+            box-shadow: 0 2px 8px rgba(7, 47, 95, 0.22);
+        }
+        .btn-link-create:hover {
+            background: linear-gradient(135deg, #06254b 0%, #0e579f 55%, #469be8 100%);
+            color: #ffffff;
+        }
+        .links-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+        .link-card {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+        .link-card-main {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .link-card-title {
+            font-weight: 700;
+            color: var(--crest-dark, #08437d);
+            text-decoration: none;
+            overflow-wrap: anywhere;
+        }
+        .link-card-title:hover {
+            text-decoration: underline;
+        }
+        .link-card-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-shrink: 0;
+        }
+        .link-delete-btn {
+            width: 32px;
+            height: 32px;
+            padding: 0 !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            line-height: 1;
+            border-radius: 7px !important;
+            flex-shrink: 0;
+        }
+        .social-section-divider {
+            margin-top: 1.75rem;
+            padding-top: 1.35rem;
+            border-top: 1px solid var(--crest-border, #c6d8ec);
+        }
+        .social-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 0.75rem;
+        }
+        .social-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            padding: 0.8rem 0.95rem;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+        }
+        .social-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+        }
+        .social-card-link {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            min-width: 0;
+            flex: 1 1 auto;
+            text-decoration: none;
+            color: var(--text-main, #0f172a);
+        }
+        .social-icon-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+            background: var(--social-color, #0b5ba8);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+        }
+        .social-icon-badge svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+        .social-card-meta {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .social-card-platform {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: var(--crest-dark, #08437d);
+            line-height: 1.2;
+        }
+        .social-card-handle {
+            font-size: 0.8rem;
+            color: var(--text-muted, #64748b);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .training-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            flex-wrap: wrap;
+        }
+        .training-btn-compact {
+            padding: 0.18rem 0.42rem !important;
+            font-size: 0.68rem !important;
+            line-height: 1.15 !important;
+            min-height: 22px;
+            border-radius: 5px !important;
+        }
+        .training-btn-compact.btn-danger {
+            padding: 0.18rem 0.34rem !important;
+            min-width: 22px;
+        }
+        .hall-day-label {
+            background: #ffffff !important;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+        }
+        .doc-origin-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            margin-left: 0.4rem;
+            vertical-align: middle;
         }
     </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
-<main class="mgmt-scroll-body" id="mgmtScrollBody">
-    <div class="page-stack">
-        <section id="clubTrainingPanel">
-            <div class="club-page-header">
-                <div><h2 style="margin:0;">Trainingstage der nächsten 7 Tage</h2><p class="club-page-sub" id="clubRangeLabel"></p></div>
-                <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
-            </div>
-            <div class="hall-sections" id="hallSectionsContainer"></div>
-        </section>
-
-        <section id="clubPollsPanel" class="hidden">
-            <div class="club-page-header">
-                <div><h2 style="margin:0;">Umfragen</h2><p class="club-page-sub">Abgeschlossene Umfragen werden nach 3 Tagen gelöscht.</p></div>
-                <button type="button" class="btn btn-primary" id="openCreatePollBtn">+ Umfrage erstellen</button>
-            </div>
-            <div class="polls-stack"><div id="pollsListContainer" style="display:flex; flex-direction:column; gap:0.85rem;"></div></div>
-        </section>
-
-        <section id="clubBirthdaysPanel" class="hidden">
-            <div class="club-page-header"><div><h2 style="margin:0;">Nächste Geburtstage</h2></div></div>
-            <div class="birthday-card" id="birthdayCardContainer"></div>
-        </section>
-
-        <section id="clubDownloadsPanel" class="hidden">
-            <div class="club-page-header">
-                <div><h2 style="margin:0;">Downloads</h2><p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p></div>
-                <button type="button" class="btn btn-primary" id="openUploadDownloadBtn">+ Dokument hochladen</button>
-            </div>
-            <div class="downloads-stack">
-                <div class="panel-card"><h2>Verfügbare Dokumente</h2><div class="download-list" id="downloadsListContainer"></div></div>
-            </div>
-        </section>
+<nav class="mgmt-tabs-bar" aria-label="Bereiche Mein Verein">
+    <div class="mgmt-tabs-scroll" id="clubTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-club-tab="training" id="clubTabTraining">Training</button>
+        <button type="button" class="mgmt-tab-btn" data-club-tab="polls" id="clubTabPolls">Umfragen</button>
+        <button type="button" class="mgmt-tab-btn" data-club-tab="birthdays" id="clubTabBirthdays">Geburtstage</button>
+        <button type="button" class="mgmt-tab-btn" data-club-tab="downloads" id="clubTabDownloads">Downloads</button>
+        <button type="button" class="mgmt-tab-btn" data-club-tab="links" id="clubTabLinks">Links</button>
     </div>
+</nav>
+
+<main class="mgmt-scroll-body" id="clubViewWrapper">
+    <section id="clubTrainingPanel">
+        <div class="club-page-header">
+            <div>
+                <h2>Trainingstage der nächsten 7 Tage</h2>
+                <p class="club-page-sub" id="clubRangeLabel"></p>
+            </div>
+            <button type="button" class="btn btn-primary" id="openSpecialTrainingBtn">+ Sondertraining anlegen</button>
+        </div>
+        <div class="hall-sections" id="hallSectionsContainer"></div>
+    </section>
+
+    <section id="clubPollsPanel" class="hidden">
+        <div class="club-page-header">
+            <div>
+                <h2>Umfragen</h2>
+                <p class="club-page-sub">Abgeschlossene Umfragen werden nach 3 Tagen gelöscht.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="openCreatePollBtn">+ Umfrage erstellen</button>
+        </div>
+        <div class="polls-stack">
+            <div id="pollsListContainer" style="display:flex; flex-direction:column; gap:0.85rem;"></div>
+        </div>
+    </section>
+
+    <section id="clubBirthdaysPanel" class="hidden">
+        <div class="club-page-header">
+            <div>
+                <h2>Nächste Geburtstage</h2>
+            </div>
+        </div>
+        <div class="birthday-card" id="birthdayCardContainer"></div>
+    </section>
+
+    <section id="clubDownloadsPanel" class="hidden">
+        <div class="club-page-header">
+            <div>
+                <h2>Downloads</h2>
+                <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="openUploadDownloadBtn">+ Dokument hochladen</button>
+        </div>
+        <div class="downloads-stack">
+            <div class="panel-card">
+                <h2>Verfügbare Dokumente</h2>
+                <div class="download-list" id="downloadsListContainer"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="clubLinksPanel" class="hidden">
+        <div class="club-page-header">
+            <div>
+                <h2>Links</h2>
+                <p class="club-page-sub">Nützliche Webseiten und Portale der Sparte (neueste zuerst).</p>
+            </div>
+            <button type="button" class="btn btn-link-create" id="openCreateLinkBtn">+ Links anlegen</button>
+        </div>
+        <div class="links-list" id="linksListContainer"></div>
+
+        <div class="social-section-divider" id="socialMediaSection">
+            <div class="club-page-header">
+                <div>
+                    <h2>Social Media</h2>
+                    <p class="club-page-sub">Offizielle Kanäle und Profile der Sparte mit direkter Verlinkung.</p>
+                </div>
+                <button type="button" class="btn btn-primary" id="openSocialMediaModalBtn">+ Social Media anlegen</button>
+            </div>
+            <div class="social-grid" id="socialMediaListContainer"></div>
+        </div>
+    </section>
 </main>
 
+<!-- Modals -->
 <div class="modal-overlay" id="trainingModal">
     <div class="modal">
         <h2>Sondertraining anlegen</h2>
         <form id="trainingForm">
-            <div class="form-group"><label for="trainingDate">Datum</label><input type="date" id="trainingDate" required></div>
-            <div class="form-row">
-                <div class="form-group"><label for="trainingStart">Startzeit</label><input type="time" id="trainingStart" value="20:00" required></div>
-                <div class="form-group"><label for="trainingEnd">Endzeit</label><input type="time" id="trainingEnd" value="22:00" required></div>
-            </div>
-            <div class="form-group"><label for="trainingHall">Halle</label><select id="trainingHall" required></select></div>
-            <div class="form-group"><label for="trainingTitle">Bezeichnung / Hinweis (optional)</label><input type="text" id="trainingTitle" placeholder="z. B. Kadertraining, Technik"></div>
-            <div class="modal-actions"><button type="button" class="btn" id="closeTrainingModal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
-        </form>
-    </div>
-</div>
-
-<div class="modal-overlay" id="pollCreateModal">
-    <div class="modal">
-        <h2>Neue Umfrage erstellen</h2>
-        <form id="pollCreateForm">
-            <div class="form-group"><label for="pollQuestion">Frage</label><input type="text" id="pollQuestion" required></div>
-            <div class="form-row">
-                <div class="form-group"><label for="pollEndDate">Ende (Datum)</label><input type="date" id="pollEndDate" required></div>
-                <div class="form-group"><label for="pollEndTime">Ende (Uhrzeit)</label><input type="time" id="pollEndTime" value="20:00" required></div>
-            </div>
-            <label class="poll-checkbox-row" for="pollAllowMultiple"><input type="checkbox" id="pollAllowMultiple"><span>Mehrfachauswahl zulassen</span></label>
             <div class="form-group">
-                <label>Antwortmöglichkeiten</label>
-                <div class="poll-options-list" id="pollOptionsInputs"></div>
-                <div class="poll-options-toolbar">
-                    <div style="display:flex; gap:0.4rem;"><button type="button" class="btn" id="addPollOptionBtn">+ Antwortfeld</button><button type="button" class="btn" id="removePollOptionBtn">− Antwortfeld</button></div>
-                    <span class="training-meta" id="pollOptionCountLabel">3 / 20 Felder</span>
+                <label for="trainingDate">Datum</label>
+                <input type="date" id="trainingDate" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="trainingStart">Startzeit</label>
+                    <input type="time" id="trainingStart" value="20:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="trainingEnd">Endzeit</label>
+                    <input type="time" id="trainingEnd" value="22:00" required>
                 </div>
             </div>
-            <div class="profile-feedback" id="pollFeedback"></div>
-            <div class="modal-actions"><button type="button" class="btn" id="closePollCreateModal">Abbrechen</button><button type="submit" class="btn btn-primary">Umfrage veröffentlichen</button></div>
-        </form>
-    </div>
-</div>
-
-<div class="modal-overlay" id="downloadUploadModal">
-    <div class="modal">
-        <h2>Dokument hochladen</h2>
-        <form id="downloadUploadForm">
-            <div class="form-group"><label for="downloadTitle">Bezeichnung</label><input type="text" id="downloadTitle" required></div>
-            <div class="form-group"><label for="downloadExpires">Gültig bis</label><input type="date" id="downloadExpires" required></div>
-            <div class="form-group"><label for="downloadFile">Datei (max. 2 MB)</label><input type="file" id="downloadFile" required></div>
-            <div class="profile-feedback" id="downloadFeedback"></div>
-            <div class="modal-actions"><button type="button" class="btn" id="closeDownloadUploadModal">Abbrechen</button><button type="submit" class="btn btn-primary">Hochladen</button></div>
+            <div class="form-group">
+                <label for="trainingHall">Halle</label>
+                <select id="trainingHall" required></select>
+            </div>
+            <div class="form-group">
+                <label for="trainingTitle">Bezeichnung / Hinweis (optional)</label>
+                <input type="text" id="trainingTitle" placeholder="z. B. Kadertraining, Technik, Spielersatz">
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeTrainingModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
         </form>
     </div>
 </div>
@@ -124,7 +326,135 @@
         <h2 id="attendeesModalTitle">Teilnehmer</h2>
         <div class="attendees-modal-meta" id="attendeesModalMeta"></div>
         <div class="attendees-modal-list" id="attendeesModalList"></div>
-        <div class="modal-actions"><button type="button" class="btn" id="closeAttendeesModal">Schließen</button></div>
+        <div class="modal-actions">
+            <button type="button" class="btn" id="closeAttendeesModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="pollCreateModal">
+    <div class="modal">
+        <h2>Neue Umfrage erstellen</h2>
+        <form id="pollCreateForm">
+            <div class="form-group">
+                <label for="pollQuestion">Frage</label>
+                <input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pollEndDate">Ende (Datum)</label>
+                    <input type="date" id="pollEndDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="pollEndTime">Ende (Uhrzeit)</label>
+                    <input type="time" id="pollEndTime" value="20:00" required>
+                </div>
+            </div>
+            <label class="poll-checkbox-row" for="pollAllowMultiple">
+                <input type="checkbox" id="pollAllowMultiple">
+                <span>Mehrfachauswahl zulassen</span>
+            </label>
+            <div class="form-group">
+                <label>Antwortmöglichkeiten</label>
+                <div class="poll-options-list" id="pollOptionsInputs"></div>
+                <div class="poll-options-toolbar">
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <button type="button" class="btn" id="addPollOptionBtn">+ Antwortfeld</button>
+                        <button type="button" class="btn" id="removePollOptionBtn">− Antwortfeld</button>
+                    </div>
+                    <span class="training-meta" id="pollOptionCountLabel">3 / 20 Felder</span>
+                </div>
+            </div>
+            <div class="profile-feedback" id="pollFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closePollCreateModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="createPollBtn">Umfrage veröffentlichen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="downloadUploadModal">
+    <div class="modal">
+        <h2>Dokument hochladen</h2>
+        <form id="downloadUploadForm">
+            <div class="form-group">
+                <label for="downloadTitle">Bezeichnung</label>
+                <input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadExpires">Gültig bis (automatische Löschung)</label>
+                <input type="date" id="downloadExpires" required>
+            </div>
+            <div class="form-group">
+                <label for="downloadFile">Datei (max. 2 MB)</label>
+                <input type="file" id="downloadFile" required>
+            </div>
+            <div class="profile-feedback" id="downloadFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeDownloadUploadModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="uploadDownloadBtn">Hochladen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="linkCreateModal">
+    <div class="modal">
+        <h2>Link anlegen</h2>
+        <form id="linkCreateForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="linkDescriptionInput">Beschreibung</label>
+                    <input type="text" id="linkDescriptionInput" placeholder="z. B. Spielbetrieb Portal" required>
+                </div>
+                <div class="form-group">
+                    <label for="linkUrlInput">Web-URL</label>
+                    <input type="text" id="linkUrlInput" placeholder="https://beispiel.de" required>
+                </div>
+            </div>
+            <div class="profile-feedback" id="linkFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeLinkCreateModal">Abbrechen</button>
+                <button type="submit" class="btn btn-link-create" id="saveLinkBtn">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="socialMediaModal">
+    <div class="modal">
+        <h2>Social-Media-Profil anlegen</h2>
+        <form id="socialMediaForm">
+            <div class="form-group">
+                <label for="socialPlatformSelect">Plattform</label>
+                <select id="socialPlatformSelect" required>
+                    <option value="facebook">Facebook</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="youtube">YouTube</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="x">X (Twitter)</option>
+                    <option value="discord">Discord</option>
+                    <option value="threads">Threads</option>
+                    <option value="snapchat">Snapchat</option>
+                    <option value="pinterest">Pinterest</option>
+                    <option value="twitch">Twitch</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="socialPathInput">Profil-Pfad oder URL</label>
+                <input type="text" id="socialPathInput" placeholder="z. B. https://instagram.com/meinverein oder @meinverein" required>
+                <div class="export-hint" id="socialPathHint">Du kannst eine vollständige URL oder den Profilnamen/Pfad eingeben.</div>
+            </div>
+            <div class="profile-feedback" id="socialMediaFeedback"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn" id="closeSocialMediaModal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="saveSocialMediaBtn">Speichern</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -132,274 +462,1127 @@
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
         <div class="preview-frame-wrap" id="docPreviewBody"></div>
-        <div class="modal-actions"><a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a><button type="button" class="btn" id="closeDocPreviewModal">Schließen</button></div>
+        <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
     </div>
 </div>
 
 <script>
-    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app", USER_SESSION_KEY = "teamplay_user_session", VEREIN_STORAGE_KEY = "verein_local_v1", MEMBERS_STORAGE_KEY = "mitglieder_verwaltung_local_v1", CLUB_DATA_STORAGE_KEY = "mein_verein_data_v1", VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]), MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
-    const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
+    const PDFJS_SOURCES = [
+        { script: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" },
+        { script: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js" }
+    ];
+    let pdfJsLoadPromise = null;
 
-    /* --- Modal-Positionierung über Host-Frame --- */
-    let hostScrollTop = 0;
-    let hostViewportHeight = 0;
-    let hostFrameTop = 0;
-
-    function computeModalTopOffset() {
-        const rect = document.documentElement.getBoundingClientRect();
-        const frameTop = hostFrameTop || rect.top || 0;
-        const viewportH = hostViewportHeight || window.innerHeight || 800;
-        const visibleTopInFrame = Math.max(0, -frameTop + hostScrollTop);
-        const target = Math.max(24, Math.min(visibleTopInFrame + Math.min(96, viewportH * 0.12), Math.max(24, (document.body?.scrollHeight || 600) - 240)));
-        return `${Math.round(target)}px`;
+    function configurePdfJsWorker(workerUrl) {
+        if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions && workerUrl) window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
     }
-
-    function applyModalOffsetToOpenModals() {
-        const offset = computeModalTopOffset();
-        document.querySelectorAll(".modal-overlay.open").forEach(el => {
-            el.style.setProperty("--modal-top-offset", offset);
+    function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector(`script[data-pdfjs-src="${src}"]`);
+            if (existing) {
+                if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") return resolve();
+                existing.addEventListener("load", () => resolve(), { once: true });
+                existing.addEventListener("error", () => reject(new Error(`Script-Fehler: ${src}`)), { once: true });
+                return;
+            }
+            const s = document.createElement("script");
+            s.src = src; s.async = true; s.dataset.pdfjsSrc = src;
+            s.onload = () => resolve(); s.onerror = () => reject(new Error(`Script-Fehler: ${src}`));
+            document.head.appendChild(s);
         });
     }
+    async function ensurePdfJsLoaded() {
+        if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") { configurePdfJsWorker(PDFJS_SOURCES[0].worker); return window.pdfjsLib; }
+        if (pdfJsLoadPromise) return pdfJsLoadPromise;
+        pdfJsLoadPromise = (async () => {
+            for (const src of PDFJS_SOURCES) {
+                try {
+                    await loadScriptOnce(src.script);
+                    if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") { configurePdfJsWorker(src.worker); return window.pdfjsLib; }
+                } catch (err) { console.warn("PDF.js Quelle fehlgeschlagen:", err); }
+            }
+            throw new Error("PDF.js nicht geladen.");
+        })().finally(() => { if (!window.pdfjsLib || typeof window.pdfjsLib.getDocument !== "function") pdfJsLoadPromise = null; });
+        return pdfJsLoadPromise;
+    }
+    ensurePdfJsLoaded().catch(() => {});
 
-    function notifyHostModalState(isOpen) {
+    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
+    const USER_SESSION_KEY = "teamplay_user_session";
+    const STORAGE_KEY = "mein_verein_local_v1";
+    const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
+    const POLL_MIN_OPTIONS = 1;
+    const POLL_MAX_OPTIONS = 20;
+    const POLL_DEFAULT_OPTIONS = 3;
+    const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+    const DEFAULT_DEPARTMENT_ID = "allgemein";
+    const DEFAULT_DEPARTMENT_NAME = "Allgemein";
+    const DEFAULT_DEPARTMENT_ICON = "🏅";
+
+    const SOCIAL_PLATFORMS = {
+        facebook:  { label: "Facebook",  color: "#1877f2", baseUrl: "https://www.facebook.com/" },
+        whatsapp:  { label: "WhatsApp",  color: "#25d366", baseUrl: "https://chat.whatsapp.com/" },
+        instagram: { label: "Instagram", color: "#e1306c", baseUrl: "https://www.instagram.com/" },
+        telegram:  { label: "Telegram",  color: "#26a5e4", baseUrl: "https://t.me/" },
+        youtube:   { label: "YouTube",   color: "#ff0000", baseUrl: "https://www.youtube.com/" },
+        tiktok:    { label: "TikTok",    color: "#111827", baseUrl: "https://www.tiktok.com/" },
+        linkedin:  { label: "LinkedIn",  color: "#0a66c2", baseUrl: "https://www.linkedin.com/company/" },
+        x:         { label: "X (Twitter)", color: "#0f172a", baseUrl: "https://x.com/" },
+        discord:   { label: "Discord",   color: "#5865f2", baseUrl: "https://discord.gg/" },
+        threads:   { label: "Threads",   color: "#111827", baseUrl: "https://www.threads.net/" },
+        snapchat:  { label: "Snapchat",  color: "#eab308", baseUrl: "https://www.snapchat.com/add/" },
+        pinterest: { label: "Pinterest", color: "#e60023", baseUrl: "https://www.pinterest.com/" },
+        twitch:    { label: "Twitch",    color: "#9146ff", baseUrl: "https://www.twitch.tv/" }
+    };
+
+    function getSocialIconSvg(platformKey) {
+        switch (platformKey) {
+            case "facebook":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.7v3.2h2.8V22h3z"/></svg>';
+            case "instagram":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm8.2 2H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.2-3.3a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>';
+            case "whatsapp":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.1c-.2.7-1.4 1.3-1.9 1.4-.5.1-1.1.2-3.6-.8-3-1.2-4.9-4.3-5.1-4.5-.2-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.3.6.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.2.4-.3.7-.2.3.1 1.9.9 2.2 1.1.3.2.5.3.6.4.1.2.1.8-.1 1.4z"/></svg>';
+            case "telegram":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 4.6a1.2 1.2 0 0 0-1.3-.2L3.2 11.2c-.9.4-.9 1.6 0 1.9l4.3 1.4 1.6 5.1c.3.9 1.4 1.1 2 .4l2.4-2.5 4.6 3.4c.7.5 1.7.1 1.9-.8L22.3 5.8c.2-.6-.1-1-.7-1.2zM9.2 14.1l9.3-6-7.6 7.5-.3 3.1-1.4-4.6z"/></svg>';
+            case "youtube":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2A30 30 0 0 0 2 12a30 30 0 0 0 .4 4.8 2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2A30 30 0 0 0 22 12a30 30 0 0 0-.4-4.8zM10 15.3V8.7l6.2 3.3-6.2 3.3z"/></svg>';
+            case "tiktok":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3h2.8a5.2 5.2 0 0 0 2.6 3.6v2.7a7.8 7.8 0 0 1-3.1-1v7.4a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v2.9a3.4 3.4 0 1 0 2.6 3.3V3z"/></svg>';
+            case "linkedin":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 8.5H3.6V20h3.3V8.5zM5.3 3.8A1.9 1.9 0 1 0 5.3 7.6a1.9 1.9 0 0 0 0-3.8zM20.4 13.1c0-3.1-1.7-4.9-4.5-4.9-2 0-3 1.1-3.5 1.9V8.5H9.2V20h3.2v-6.1c0-1.6.3-3.1 2.3-3.1s2 1.8 2 3.2V20h3.3v-6.9z"/></svg>';
+            case "x":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 3h3.1l-6.8 7.8L22.5 21h-6.3l-4.9-6.4L5.7 21H2.6l7.3-8.4L2.2 3h6.4l4.4 5.8L18.2 3zm-1.1 16.1h1.7L7.7 4.8H5.9l11.2 14.3z"/></svg>';
+            case "discord":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.5A16.5 16.5 0 0 0 15.6 4.2l-.5 1a15.3 15.3 0 0 0-6.2 0l-.5-1A16.5 16.5 0 0 0 4.3 5.5C1.7 9.4 1 13.2 1.3 17a16.8 16.8 0 0 0 5.1 2.6l1.1-1.8a10.7 10.7 0 0 1-1.7-.8l.4-.3a12 12 0 0 0 10.4 0l.4.3a10.7 10.7 0 0 1-1.7.8l1.1 1.8a16.8 16.8 0 0 0 5.1-2.6c.4-4.4-.7-8.2-3.4-11.5zM8.6 14.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.8 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>';
+            case "threads":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2a9.8 9.8 0 0 0-9.9 9.9A9.8 9.8 0 0 0 12.2 22a9.6 9.6 0 0 0 8.2-4.4l-2-1.5a7.2 7.2 0 0 1-6.2 3.3 7.3 7.3 0 0 1-7.3-7.4 7.3 7.3 0 0 1 7.3-7.4c2.8 0 5 1.4 6 3.5h-4.7v2.3h7.2v-1.1C21.1 5.7 17.5 2 12.2 2z"/></svg>';
+            case "snapchat":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.1 0-5.1 2.2-5.1 5.2 0 .9.2 1.8.3 2.3-.4.2-1 .3-1.4.2-.5-.1-.9.2-1 .6-.1.4.2.9.7 1.1.8.3 1.5.7 1.6 1.3.1.9-.7 2.2-2.8 3-.5.2-.7.7-.5 1.1.2.4.7.6 1.2.5 1.3-.2 2.4.1 3.2.8.8.7 1.8 1 2.8 1s2-.3 2.8-1c.8-.7 1.9-1 3.2-.8.5.1 1-.1 1.2-.5.2-.4 0-.9-.5-1.1-2.1-.8-2.9-2.1-2.8-3 .1-.6.8-1 1.6-1.3.5-.2.8-.7.7-1.1-.1-.4-.5-.7-1-.6-.4.1-1 0-1.4-.2.1-.5.3-1.4.3-2.3C17.1 5.2 15.1 3 12 3z"/></svg>';
+            case "pinterest":
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.6 19.3c0-.8 0-1.8.2-2.7l1.3-5.6s-.3-.7-.3-1.7c0-1.6.9-2.8 2.1-2.8 1 0 1.5.7 1.5 1.6 0 1-.6 2.5-1 3.9-.3 1.2.6 2.2 1.8 2.2 2.1 0 3.6-2.7 3.6-6 0-2.5-1.7-4.3-4.7-4.3-3.4 0-5.5 2.5-5.5 5.3 0 1 .3 1.7.8 2.3.2.3.2.4.2.7l-.3 1.2c-.1.4-.3.5-.7.3-1.8-.7-2.7-2.6-2.7-4.6 0-3.5 2.9-7.6 8.6-7.6 4.6 0 7.7 3.3 7.7 6.9 0 4.7-2.6 8.2-6.5 8.2-1.3 0-2.5-.7-2.9-1.5l-.8 3.2c-.3 1.1-1 2.2-1.6 3A10 10 0 1 0 12 2z"/></svg>';
+            case "twitch":
+            default:
+                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 3 3 6.4v12.8h4.5V22l2.6-2.8h4l6-6V3H4.3zm14.3 9.4-3.4 3.4h-3.4L8.8 18.8v-3H5.6V5.6h13v6.8zM15 8.6h2.2v6.1H15V8.6zm-5.6 0h2.2v6.1H9.4V8.6z"/></svg>';
+        }
+    }
+
+    const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+    const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
+
+    function getThemeCacheKey(clubId) { return `clubTheme_${clubId || "default"}`; }
+
+    function applyThemeClassToDoc(doc, themeKey) {
+        if (!doc?.body || !doc?.documentElement) return;
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const allClasses = Array.from(VALID_THEMES).map(t => `theme-${t}`);
+        doc.documentElement.dataset.theme = safe;
+        doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...allClasses);
+        doc.body.classList.remove(...allClasses);
+        doc.documentElement.classList.add(`theme-${safe}`);
+        doc.body.classList.add(`theme-${safe}`);
+    }
+
+    function applyClubTheme(themeKey, activeClubId, targetDoc = document) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        applyThemeClassToDoc(targetDoc, safe);
+        try {
+            localStorage.setItem("clubTheme_global", safe);
+            localStorage.setItem("teamplay_active_theme", safe);
+            localStorage.setItem(getThemeCacheKey(activeClubId), safe);
+            if (activeClubId) localStorage.setItem(`teamplay_club_theme_${activeClubId}`, safe);
+        } catch (_) {}
         try {
             if (window.parent && window.parent !== window) {
-                window.parent.postMessage({ type: "teamplay:modalState", open: Boolean(isOpen) }, "*");
-                if (isOpen) window.parent.postMessage({ type: "teamplay:requestModalPosition" }, "*");
+                if (typeof window.parent.applyClubTheme === "function") {
+                    window.parent.applyClubTheme(safe, activeClubId, window.parent.document);
+                } else {
+                    applyThemeClassToDoc(window.parent.document, safe);
+                }
+            }
+        } catch (_) {}
+    }
+    window.applyClubTheme = applyClubTheme;
+
+    function loadUserSession() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY)
+                || sessionStorage.getItem(USER_SESSION_KEY)
+                || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
+            return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+    }
+
+    function getActiveClubId() {
+        const params = new URLSearchParams(window.location.search);
+        const qClub = params.get("club");
+        if (qClub) return String(qClub).trim();
+        const ctxClubId = window.parent?.__activeDepartmentContext?.clubId || window.__activeDepartmentContext?.clubId;
+        if (ctxClubId) return String(ctxClubId).trim();
+        const sessionClub = sessionStorage.getItem("activeClubId");
+        if (sessionClub) return String(sessionClub).trim();
+        return String(loadUserSession()?.clubId || "").trim();
+    }
+
+    function getActiveDepartmentId() {
+        const params = new URLSearchParams(window.location.search);
+        const qDept = params.get("dept");
+        if (qDept) return String(qDept).trim();
+        const ctxDeptId = window.parent?.__activeDepartmentContext?.departmentId || window.__activeDepartmentContext?.departmentId;
+        if (ctxDeptId) return String(ctxDeptId).trim();
+        return DEFAULT_DEPARTMENT_ID;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
+
+    function setFeedback(elId, msg, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle("error", isError);
+        el.textContent = msg;
+    }
+
+    async function dbGet(path) { const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" }); if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`); return res.json(); }
+    async function dbPut(path, payload) { const res = await fetch(`${DB_URL}${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`); return res.json(); }
+    async function dbDelete(path) { const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" }); if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`); }
+
+    const session = loadUserSession();
+    let currentUser = {
+        uid: session?.uid || "local_user",
+        email: session?.email || "",
+        name: session?.name || session?.displayName || session?.email || "Mitglied"
+    };
+    let activeDepartmentId = getActiveDepartmentId();
+    let activeClubSubTab = "training";
+    let theme = "blue";
+    let departments = [{ id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON }];
+    let halls = ["Sporthalle Mitte"];
+    let trainingSchedules = [];
+    let trainingSessions = [];
+    let pollsList = [];
+    let pollOptionCount = POLL_DEFAULT_OPTIONS;
+    let membersMap = {};
+    let downloadsList = [];
+    let clubDocumentsList = [];
+    let linksList = [];
+    let socialMediaList = [];
+    let activeAttendeesModalKey = null;
+    let activePollVotersModal = null;
+    let activePreviewBlobUrl = null;
+    let previewToken = 0;
+
+    function loadLocalState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch { return {}; }
+    }
+    function saveLocalState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                halls,
+                trainingSchedules,
+                trainingSessions,
+                pollsList,
+                membersMap,
+                downloadsList,
+                clubDocumentsList,
+                linksList,
+                socialMediaList
+            }));
+        } catch (_) {}
+    }
+
+    const localInit = loadLocalState();
+    if (Array.isArray(localInit.halls) && localInit.halls.length) halls = localInit.halls;
+    if (Array.isArray(localInit.trainingSchedules)) trainingSchedules = localInit.trainingSchedules;
+    if (Array.isArray(localInit.trainingSessions)) trainingSessions = localInit.trainingSessions;
+    if (Array.isArray(localInit.pollsList)) pollsList = localInit.pollsList;
+    if (localInit.membersMap && typeof localInit.membersMap === "object") membersMap = localInit.membersMap;
+    if (Array.isArray(localInit.downloadsList)) downloadsList = localInit.downloadsList;
+    if (Array.isArray(localInit.clubDocumentsList)) clubDocumentsList = localInit.clubDocumentsList;
+    if (Array.isArray(localInit.linksList)) linksList = localInit.linksList;
+    if (Array.isArray(localInit.socialMediaList)) socialMediaList = localInit.socialMediaList;
+
+    function notifyHostHeight() {
+        try {
+            if (window.parent && window.parent !== window) {
+                const h = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
+                window.parent.postMessage({ type: "teamplay:frameHeight", height: h }, "*");
             }
         } catch (_) {}
     }
 
-    function openModalEl(modalEl) {
-        if (!modalEl) return;
-        modalEl.style.setProperty("--modal-top-offset", computeModalTopOffset());
-        modalEl.classList.add("open");
-        notifyHostModalState(true);
+    function getCurrentUserDisplayName() {
+        return currentUser?.name || currentUser?.email || "Mitglied";
     }
 
-    function closeModalEl(modalEl) {
-        if (!modalEl) return;
-        modalEl.classList.remove("open");
-        const anyOpen = Boolean(document.querySelector(".modal-overlay.open"));
-        notifyHostModalState(anyOpen);
-    }
-
-    window.addEventListener("message", (event) => {
-        const data = event?.data;
-        if (!data || typeof data !== "object") return;
-        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
-            if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
-            if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
-            if (typeof data.frameTop === "number") hostFrameTop = data.frameTop;
-            applyModalOffsetToOpenModals();
+    function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
+        const m = membersMap[uid];
+        if (m) {
+            const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
+            if (full) return full;
+            if (m.email) return m.email;
         }
+        if (fallbackName) return fallbackName;
+        if (uid === currentUser?.uid) return getCurrentUserDisplayName();
+        return fallbackEmail || uid;
+    }
+
+    function getActiveDepartmentObj() {
+        return departments.find(d => d.id === activeDepartmentId) || {
+            id: DEFAULT_DEPARTMENT_ID,
+            name: DEFAULT_DEPARTMENT_NAME,
+            icon: DEFAULT_DEPARTMENT_ICON
+        };
+    }
+
+    function getDepartmentSchedules() {
+        return trainingSchedules.filter(sch => sch && (sch.departmentId || DEFAULT_DEPARTMENT_ID) === activeDepartmentId);
+    }
+
+    const CLUB_TAB_LABELS = {
+        training: "Training",
+        polls: "Umfragen",
+        birthdays: "Geburtstage",
+        downloads: "Downloads",
+        links: "Links"
+    };
+
+    function switchClubSubTab(subTab) {
+        activeClubSubTab = CLUB_TAB_LABELS[subTab] ? subTab : "training";
+        document.querySelectorAll("[data-club-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.clubTab === activeClubSubTab));
+        document.getElementById("clubTrainingPanel").classList.toggle("hidden", activeClubSubTab !== "training");
+        document.getElementById("clubPollsPanel").classList.toggle("hidden", activeClubSubTab !== "polls");
+        document.getElementById("clubBirthdaysPanel").classList.toggle("hidden", activeClubSubTab !== "birthdays");
+        document.getElementById("clubDownloadsPanel").classList.toggle("hidden", activeClubSubTab !== "downloads");
+        document.getElementById("clubLinksPanel").classList.toggle("hidden", activeClubSubTab !== "links");
+        document.title = `Mein Verein – ${CLUB_TAB_LABELS[activeClubSubTab]}`;
+
+        if (activeClubSubTab === "training") renderClubView();
+        else if (activeClubSubTab === "polls") renderPollsTab();
+        else if (activeClubSubTab === "birthdays") renderBirthdaysTab();
+        else if (activeClubSubTab === "downloads") renderDownloadsTab();
+        else if (activeClubSubTab === "links") {
+            renderLinksTab();
+            renderSocialMediaTab();
+        }
+        setTimeout(notifyHostHeight, 80);
+    }
+
+    document.querySelectorAll("[data-club-tab]").forEach(btn => {
+        btn.addEventListener("click", () => switchClubSubTab(btn.dataset.clubTab));
     });
 
-    function loadSession() { try { return JSON.parse(localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY) || (window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null) || "null"); } catch { return null; } }
-    function getActiveClubId() { return new URLSearchParams(window.location.search).get("club") || window.parent?.__activeDepartmentContext?.clubId || sessionStorage.getItem("activeClubId") || loadSession()?.clubId || ""; }
-    function getActiveDeptId() { return new URLSearchParams(window.location.search).get("dept") || window.parent?.__activeDepartmentContext?.deptId || sessionStorage.getItem("activeDeptId") || "allgemein"; }
-    function getCurrentUserLabel() { const s = loadSession(); return s?.name || s?.email || "Mitglied"; }
-    function applyThemeClassToDoc(doc, themeKey) {
-        if (!doc?.body || !doc?.documentElement) return;
-        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
-        const all = Array.from(VALID_THEMES).map(t => `theme-${t}`);
-        doc.documentElement.dataset.theme = safe; doc.body.dataset.theme = safe;
-        doc.documentElement.classList.remove(...all); doc.body.classList.remove(...all);
-        doc.documentElement.classList.add(`theme-${safe}`); doc.body.classList.add(`theme-${safe}`);
-    }
-    function resolveTheme() {
-        const clubId = getActiveClubId();
-        for (const k of [clubId ? `teamplay_club_theme_${clubId}` : "", clubId ? `clubTheme_${clubId}` : "", "clubTheme_global", "teamplay_club_theme_default", "teamplay_active_theme"].filter(Boolean)) { try { const v = localStorage.getItem(k); if (v && VALID_THEMES.has(v)) return v; } catch {} }
-        return "blue";
-    }
-    window.applyClubTheme = (t) => applyThemeClassToDoc(document, t);
-    applyThemeClassToDoc(document, resolveTheme());
-
-    function escapeHtml(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-    function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-    function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
-
-    function loadVereinData() { try { return JSON.parse(localStorage.getItem(VEREIN_STORAGE_KEY) || "{}"); } catch { return {}; } }
-    function loadClubData() {
-        const key = `${CLUB_DATA_STORAGE_KEY}_${getActiveClubId() || "default"}_${getActiveDeptId()}`;
-        try { const p = JSON.parse(localStorage.getItem(key) || "null"); if (p) return p; } catch {}
-        return { specialTrainings: [], attendance: {}, polls: [], downloads: [] };
-    }
-    function saveClubData(data) { try { localStorage.setItem(`${CLUB_DATA_STORAGE_KEY}_${getActiveClubId() || "default"}_${getActiveDeptId()}`, JSON.stringify(data)); } catch {} }
-
-    let clubData = loadClubData(), activeClubTab = "training", pollOptionCount = 3;
-    const CLUB_TAB_LABELS = { training: "Training", polls: "Umfragen", birthdays: "Geburtstage", downloads: "Downloads" };
-
-    function switchClubTab(tab) {
-        activeClubTab = CLUB_TAB_LABELS[tab] ? tab : "training";
-        document.getElementById("clubTrainingPanel").classList.toggle("hidden", activeClubTab !== "training");
-        document.getElementById("clubPollsPanel").classList.toggle("hidden", activeClubTab !== "polls");
-        document.getElementById("clubBirthdaysPanel").classList.toggle("hidden", activeClubTab !== "birthdays");
-        document.getElementById("clubDownloadsPanel").classList.toggle("hidden", activeClubTab !== "downloads");
-        if (activeClubTab === "training") renderTrainingCalendar();
-        else if (activeClubTab === "polls") renderPolls();
-        else if (activeClubTab === "birthdays") renderBirthdays();
-        else if (activeClubTab === "downloads") renderDownloads();
-    }
-    document.querySelectorAll("[data-club-tab]").forEach(btn => btn.addEventListener("click", () => switchClubTab(btn.dataset.clubTab)));
-
-    function renderTrainingCalendar() {
-        const vData = loadVereinData(), halls = Array.isArray(vData.halls) && vData.halls.length ? vData.halls : ["Sporthalle Mitte"], schedules = Array.isArray(vData.trainingSchedules) ? vData.trainingSchedules : [], deptId = getActiveDeptId();
-        const today = new Date(), days = [];
-        for (let i = 0; i < 7; i++) { const d = new Date(today); d.setDate(today.getDate() + i); days.push({ date: d, iso: formatDateISO(d), weekday: d.getDay() }); }
-        document.getElementById("clubRangeLabel").textContent = `${formatDateDE(days[0].iso)} – ${formatDateDE(days[6].iso)}`;
-        const container = document.getElementById("hallSectionsContainer"); container.innerHTML = "";
-
-        halls.forEach(hall => {
-            const card = document.createElement("div"); card.className = "hall-calendar-card";
-            card.innerHTML = `<div class="hall-calendar-header"><div class="hall-calendar-title">${escapeHtml(hall)}</div></div>`;
-            days.forEach(day => {
-                const regular = schedules.filter(s => s.hall === hall && Number(s.weekday) === day.weekday && (!s.departmentId || s.departmentId === "allgemein" || s.departmentId === deptId)).map(s => ({ id: s.id, type: "regular", startTime: s.startTime, endTime: s.endTime, label: s.targetGroup || "Regeltraining" }));
-                const special = (clubData.specialTrainings || []).filter(s => s.hall === hall && s.date === day.iso).map(s => ({ id: s.id, type: "special", startTime: s.startTime, endTime: s.endTime, label: s.title || "Sondertraining" }));
-                const sessions = [...regular, ...special].sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)));
-                const row = document.createElement("div"); row.className = "hall-day-row";
-                row.innerHTML = `<div class="hall-day-label"><span>${weekdayNames[day.weekday]}</span><span class="hall-day-sub">${formatDateDE(day.iso)}</span></div><div class="hall-day-sessions"></div>`;
-                const slot = row.querySelector(".hall-day-sessions");
-                if (!sessions.length) slot.innerHTML = '<span class="training-meta">Kein Training angesetzt.</span>';
-                else sessions.forEach(sess => {
-                    const key = `${day.iso}__${hall}__${sess.id}`, att = clubData.attendance?.[key] || { yes: [], no: [] }, user = getCurrentUserLabel();
-                    const sCard = document.createElement("div"); sCard.className = "training-session-card" + (sess.type === "special" ? " special" : "");
-                    sCard.innerHTML = `<div class="training-session-top"><div><div class="training-session-time">${escapeHtml(sess.startTime)}–${escapeHtml(sess.endTime)} Uhr · ${escapeHtml(sess.label)}</div><span class="training-badge ${sess.type === "special" ? "special" : ""}">${sess.type === "special" ? "Sondertraining" : "Regeltraining"}</span></div><div class="training-actions"></div></div>`;
-                    const act = sCard.querySelector(".training-actions");
-                    const yesBtn = document.createElement("button"); yesBtn.type = "button"; yesBtn.className = "btn btn-success training-btn-compact"; yesBtn.textContent = `Zusagen (${att.yes.length})`;
-                    yesBtn.onclick = () => { att.no = att.no.filter(x => x !== user); if (!att.yes.includes(user)) att.yes.push(user); clubData.attendance[key] = att; saveClubData(clubData); renderTrainingCalendar(); };
-                    const noBtn = document.createElement("button"); noBtn.type = "button"; noBtn.className = "btn training-btn-compact"; noBtn.dataset.role = "no"; noBtn.textContent = `Absagen (${att.no.length})`;
-                    noBtn.onclick = () => { att.yes = att.yes.filter(x => x !== user); if (!att.no.includes(user)) att.no.push(user); clubData.attendance[key] = att; saveClubData(clubData); renderTrainingCalendar(); };
-                    const viewBtn = document.createElement("button"); viewBtn.type = "button"; viewBtn.className = "btn training-btn-compact"; viewBtn.textContent = "Teilnehmer";
-                    viewBtn.onclick = () => openAttendeesModal(`${weekdayNames[day.weekday]}, ${formatDateDE(day.iso)}`, att.yes);
-                    act.append(yesBtn, noBtn, viewBtn);
-                    if (sess.type === "special") { const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger training-btn-compact"; delBtn.textContent = "✕"; delBtn.onclick = () => { clubData.specialTrainings = clubData.specialTrainings.filter(x => x.id !== sess.id); saveClubData(clubData); renderTrainingCalendar(); }; act.appendChild(delBtn); }
-                    slot.appendChild(sCard);
-                });
-                card.appendChild(row);
+    /* --- Hallen-Select für Sondertraining --- */
+    function renderHallsSelect() {
+        const trainingSelect = document.getElementById("trainingHall");
+        if (!trainingSelect) return;
+        trainingSelect.innerHTML = "";
+        if (!halls.length) {
+            const o = document.createElement("option"); o.value = ""; o.textContent = "Keine Halle angelegt";
+            trainingSelect.appendChild(o);
+        } else {
+            halls.forEach(hall => {
+                const o = document.createElement("option"); o.value = hall; o.textContent = hall;
+                trainingSelect.appendChild(o);
             });
+        }
+    }
+
+    /* --- Training --- */
+    function getSessionKey(dateStr, startTime, hall, scheduleId = "") {
+        const safeHall = encodeURIComponent(hall || "");
+        const safeStart = (startTime || "").replace(":", "");
+        return scheduleId ? `${dateStr}_${scheduleId}_${safeHall}` : `${dateStr}_${safeStart}_${safeHall}`;
+    }
+
+    function getNext7Days() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+            return { date: d, iso: formatDateISO(d) };
+        });
+    }
+
+    function buildSessionsForRange(days) {
+        const result = [];
+        const sessionByKey = new Map();
+        trainingSessions.forEach(s => { if (s?.key) sessionByKey.set(s.key, s); });
+        const deptSchedules = getDepartmentSchedules();
+
+        days.forEach(({ date, iso }) => {
+            const weekday = date.getDay();
+            deptSchedules.filter(sch => Number(sch.weekday) === weekday).forEach(sch => {
+                const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
+                const stored = sessionByKey.get(key);
+                if (stored?.cancelled) return;
+                result.push({
+                    key,
+                    date: iso,
+                    startTime: sch.startTime,
+                    endTime: sch.endTime,
+                    hall: sch.hall,
+                    departmentId: sch.departmentId || DEFAULT_DEPARTMENT_ID,
+                    departmentName: sch.departmentName || DEFAULT_DEPARTMENT_NAME,
+                    targetGroup: stored?.targetGroup || sch.targetGroup || "Alle",
+                    title: stored?.title || "",
+                    isSpecial: false,
+                    cancelled: false,
+                    sessionId: stored?.id || null,
+                    attendees: stored?.attendees || {}
+                });
+            });
+        });
+
+        const daySet = new Set(days.map(d => d.iso));
+        trainingSessions
+            .filter(s => s && s.isSpecial && !s.cancelled && daySet.has(s.date) && ((s.departmentId || activeDepartmentId) === activeDepartmentId))
+            .forEach(s => {
+                result.push({
+                    key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id),
+                    date: s.date,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    hall: s.hall,
+                    departmentId: s.departmentId || activeDepartmentId,
+                    departmentName: s.departmentName || getActiveDepartmentObj().name,
+                    targetGroup: s.targetGroup || "",
+                    title: s.title || "Sondertraining",
+                    isSpecial: true,
+                    cancelled: false,
+                    sessionId: s.id,
+                    createdBy: s.createdBy,
+                    attendees: s.attendees || {}
+                });
+            });
+        return result;
+    }
+
+    const attendeesModal = document.getElementById("attendeesModal");
+    const attendeesModalTitle = document.getElementById("attendeesModalTitle");
+    const attendeesModalMeta = document.getElementById("attendeesModalMeta");
+    const attendeesModalList = document.getElementById("attendeesModalList");
+
+    function openAttendeesModal(sessionKey) {
+        activePollVotersModal = null;
+        activeAttendeesModalKey = sessionKey;
+        renderAttendeesModal();
+        attendeesModal.classList.add("open");
+    }
+
+    function renderAttendeesModal() {
+        if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
+        const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey);
+        if (!s) return;
+        const entries = Object.entries(s.attendees || {});
+        attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
+        attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
+        attendeesModalList.innerHTML = entries.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
+        entries.forEach(([uid, info]) => {
+            const chip = document.createElement("span");
+            chip.className = "attendee-chip";
+            const infoObj = typeof info === "object" && info !== null ? info : {};
+            chip.textContent = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || "");
+            attendeesModalList.appendChild(chip);
+        });
+    }
+
+    document.getElementById("closeAttendeesModal").addEventListener("click", () => {
+        attendeesModal.classList.remove("open");
+        activeAttendeesModalKey = null;
+        activePollVotersModal = null;
+    });
+
+    async function persistTrainingSession(sessionObj) {
+        const idx = trainingSessions.findIndex(item => item?.key === sessionObj.key || (item?.id && item.id === sessionObj.id));
+        if (idx >= 0) trainingSessions[idx] = sessionObj;
+        else trainingSessions.push(sessionObj);
+        saveLocalState();
+        const clubId = getActiveClubId();
+        if (clubId) {
+            try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${sessionObj.id}`, sessionObj); } catch (_) {}
+        }
+    }
+
+    async function toggleTrainingAttendance(session) {
+        const sessionId = session.sessionId || ("ses_" + session.key.replace(/[^a-zA-Z0-9_-]/g, "_"));
+        const existing = trainingSessions.find(s => s?.id === sessionId || s?.key === session.key) || {
+            id: sessionId,
+            key: session.key,
+            date: session.date,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            hall: session.hall,
+            departmentId: activeDepartmentId,
+            departmentName: getActiveDepartmentObj().name,
+            targetGroup: session.targetGroup || "Alle",
+            title: session.title || "",
+            isSpecial: Boolean(session.isSpecial),
+            cancelled: false,
+            attendees: {}
+        };
+        const attendees = { ...(existing.attendees || {}) };
+        if (attendees[currentUser.uid]) delete attendees[currentUser.uid];
+        else attendees[currentUser.uid] = { name: getCurrentUserDisplayName(), email: currentUser.email || "", updatedAt: Date.now() };
+        await persistTrainingSession({ ...existing, attendees });
+        if (activeClubSubTab === "training") renderClubView();
+        renderAttendeesModal();
+    }
+
+    async function cancelOrDeleteTrainingSession(session) {
+        const clubId = getActiveClubId();
+        if (session.isSpecial) {
+            if (!confirm("Sondertraining wirklich löschen?")) return;
+            trainingSessions = trainingSessions.filter(s => s.id !== session.sessionId && s.key !== session.key);
+            saveLocalState();
+            if (clubId && session.sessionId) {
+                try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/trainingSessions/${session.sessionId}`); } catch (_) {}
+            }
+            renderClubView();
+            return;
+        }
+        if (!confirm(`Regeltraining am ${formatDateDE(session.date)} (${session.startTime}–${session.endTime} Uhr) als ausgefallen löschen?`)) return;
+        const sessionId = session.sessionId || ("ses_" + session.key.replace(/[^a-zA-Z0-9_-]/g, "_"));
+        await persistTrainingSession({
+            id: sessionId,
+            key: session.key,
+            date: session.date,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            hall: session.hall,
+            departmentId: activeDepartmentId,
+            departmentName: getActiveDepartmentObj().name,
+            targetGroup: session.targetGroup || "Alle",
+            title: session.title || "",
+            isSpecial: false,
+            cancelled: true,
+            cancelledAt: Date.now(),
+            cancelledBy: currentUser.uid,
+            attendees: session.attendees || {}
+        });
+        renderClubView();
+    }
+
+    function renderClubView() {
+        const container = document.getElementById("hallSectionsContainer");
+        const days = getNext7Days();
+        document.getElementById("clubRangeLabel").textContent = `${formatDateDE(days[0].iso)} – ${formatDateDE(days[6].iso)}`;
+        container.innerHTML = "";
+
+        const allSessions = buildSessionsForRange(days);
+        const hallNames = Array.from(new Set([...halls, ...allSessions.map(s => s.hall).filter(Boolean)]));
+        if (!hallNames.length) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Noch keine Sporthallen oder Trainingstage angelegt.</p></div>';
+            return;
+        }
+
+        let renderedAnyHall = false;
+        hallNames.forEach(hallName => {
+            const daysWithSessions = days
+                .map(({ date, iso }) => ({
+                    date,
+                    iso,
+                    sessions: allSessions
+                        .filter(s => s.hall === hallName && s.date === iso)
+                        .sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""))
+                }))
+                .filter(entry => entry.sessions.length > 0);
+
+            if (!daysWithSessions.length) return;
+            renderedAnyHall = true;
+
+            const hallCard = document.createElement("div");
+            hallCard.className = "hall-calendar-card";
+            hallCard.innerHTML = `<div class="hall-calendar-header"><div class="hall-calendar-title">${escapeHtml(hallName)}</div></div>`;
+
+            daysWithSessions.forEach(({ date, iso, sessions: daySessions }) => {
+                const row = document.createElement("div");
+                row.className = "hall-day-row";
+                row.innerHTML = `<div class="hall-day-label"><span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span></div>`;
+
+                const cell = document.createElement("div");
+                cell.className = "hall-day-sessions";
+
+                daySessions.forEach(s => {
+                    const card = document.createElement("div");
+                    card.className = "training-session-card" + (s.isSpecial ? " special" : "");
+                    const top = document.createElement("div");
+                    top.className = "training-session-top";
+
+                    const left = document.createElement("div");
+                    const targetText = !s.isSpecial && s.targetGroup && s.targetGroup !== "Alle" ? ` · Für: ${s.targetGroup}` : "";
+                    left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ""}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? " special" : ""}">${s.isSpecial ? "Sondertraining" : "Regeltraining"}</span>`;
+
+                    const attendeesObj = s.attendees || {};
+                    const isJoined = Boolean(attendeesObj[currentUser.uid]);
+                    const actions = document.createElement("div");
+                    actions.className = "training-actions";
+
+                    const joinBtn = document.createElement("button");
+                    joinBtn.type = "button";
+                    joinBtn.className = (isJoined ? "btn btn-danger" : "btn btn-success") + " training-btn-compact";
+                    joinBtn.textContent = isJoined ? "Abmelden" : "Teilnehmen";
+                    joinBtn.onclick = () => toggleTrainingAttendance(s);
+
+                    const listBtn = document.createElement("button");
+                    listBtn.type = "button";
+                    listBtn.className = "btn training-btn-compact";
+                    listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`;
+                    listBtn.onclick = () => openAttendeesModal(s.key);
+
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "btn btn-danger training-btn-compact";
+                    delBtn.textContent = "✕";
+                    delBtn.title = s.isSpecial ? "Sondertraining löschen" : "Trainingstermin als ausgefallen löschen";
+                    delBtn.onclick = () => cancelOrDeleteTrainingSession(s);
+
+                    actions.append(joinBtn, listBtn, delBtn);
+                    top.append(left, actions);
+                    card.appendChild(top);
+                    cell.appendChild(card);
+                });
+
+                row.appendChild(cell);
+                hallCard.appendChild(row);
+            });
+            container.appendChild(hallCard);
+        });
+
+        if (!renderedAnyHall) {
+            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">In den nächsten 7 Tagen finden in dieser Sparte keine Trainings statt.</p></div>';
+        }
+    }
+
+    /* --- Sondertraining Modal --- */
+    const trainingModal = document.getElementById("trainingModal");
+    document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => {
+        renderHallsSelect();
+        document.getElementById("trainingDate").value = formatDateISO(new Date());
+        trainingModal.classList.add("open");
+    });
+    document.getElementById("closeTrainingModal").addEventListener("click", () => trainingModal.classList.remove("open"));
+    document.getElementById("trainingForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const date = document.getElementById("trainingDate").value;
+        const startTime = document.getElementById("trainingStart").value;
+        const endTime = document.getElementById("trainingEnd").value;
+        const hall = document.getElementById("trainingHall").value;
+        const title = document.getElementById("trainingTitle").value.trim() || "Sondertraining";
+        if (!hall) { alert("Bitte zuerst eine Halle anlegen."); return; }
+        const deptObj = getActiveDepartmentObj();
+        const id = "sp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        await persistTrainingSession({
+            id,
+            key: getSessionKey(date, startTime, hall, id),
+            date,
+            startTime,
+            endTime,
+            hall,
+            departmentId: activeDepartmentId,
+            departmentName: deptObj.name,
+            title,
+            isSpecial: true,
+            cancelled: false,
+            createdBy: currentUser.uid,
+            attendees: {}
+        });
+        trainingModal.classList.remove("open");
+        document.getElementById("trainingForm").reset();
+        renderClubView();
+    });
+
+    /* --- Umfragen --- */
+    const pollCreateModal = document.getElementById("pollCreateModal");
+    function initPollDefaults() {
+        const nextWeek = new Date(Date.now() + 7 * 86400000);
+        document.getElementById("pollEndDate").value = formatDateISO(nextWeek);
+        document.getElementById("pollEndTime").value = "20:00";
+        pollOptionCount = POLL_DEFAULT_OPTIONS;
+        renderPollOptionInputs();
+    }
+    function renderPollOptionInputs() {
+        const wrap = document.getElementById("pollOptionsInputs");
+        const vals = Array.from(wrap.querySelectorAll("input")).map(i => i.value);
+        wrap.innerHTML = "";
+        for (let i = 0; i < pollOptionCount; i++) {
+            const row = document.createElement("div"); row.className = "poll-option-input-row";
+            const input = document.createElement("input"); input.type = "text"; input.placeholder = `Antwort ${i + 1}`; input.value = vals[i] || ""; if (i === 0) input.required = true;
+            row.appendChild(input); wrap.appendChild(row);
+        }
+        document.getElementById("pollOptionCountLabel").textContent = `${pollOptionCount} / ${POLL_MAX_OPTIONS} Felder`;
+        document.getElementById("addPollOptionBtn").disabled = pollOptionCount >= POLL_MAX_OPTIONS;
+        document.getElementById("removePollOptionBtn").disabled = pollOptionCount <= POLL_MIN_OPTIONS;
+    }
+    document.getElementById("addPollOptionBtn").addEventListener("click", () => { if (pollOptionCount < POLL_MAX_OPTIONS) { pollOptionCount++; renderPollOptionInputs(); } });
+    document.getElementById("removePollOptionBtn").addEventListener("click", () => { if (pollOptionCount > POLL_MIN_OPTIONS) { pollOptionCount--; renderPollOptionInputs(); } });
+    document.getElementById("openCreatePollBtn").addEventListener("click", () => { setFeedback("pollFeedback", ""); pollCreateModal.classList.add("open"); });
+    document.getElementById("closePollCreateModal").addEventListener("click", () => pollCreateModal.classList.remove("open"));
+    document.getElementById("pollCreateForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const question = document.getElementById("pollQuestion").value.trim();
+        const endsAt = new Date(`${document.getElementById("pollEndDate").value}T${document.getElementById("pollEndTime").value || "23:59"}:00`).getTime();
+        const allowMultiple = document.getElementById("pollAllowMultiple").checked;
+        const options = Array.from(document.querySelectorAll("#pollOptionsInputs input")).map(i => i.value.trim()).filter(Boolean);
+        if (!question || !options.length || Number.isNaN(endsAt)) return;
+        const id = "poll_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const poll = { id, question, options, allowMultiple, endsAt, createdAt: Date.now(), createdBy: currentUser.uid, createdByName: getCurrentUserDisplayName(), votes: {} };
+        pollsList.push(poll);
+        saveLocalState();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${id}`, poll); } catch (_) {} }
+        pollCreateModal.classList.remove("open");
+        document.getElementById("pollCreateForm").reset();
+        initPollDefaults();
+        renderPollsTab();
+    });
+
+    async function cleanupExpiredPolls() {
+        const now = Date.now();
+        const expired = pollsList.filter(p => p?.id && p.endsAt && (now - p.endsAt) > POLL_DELETE_AFTER_MS);
+        if (!expired.length) return;
+        pollsList = pollsList.filter(p => !(p?.id && p.endsAt && (now - p.endsAt) > POLL_DELETE_AFTER_MS));
+        saveLocalState();
+        const clubId = getActiveClubId();
+        if (clubId) {
+            for (const p of expired) {
+                try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${p.id}`); } catch (_) {}
+            }
+        }
+    }
+
+    function openPollVotersModal(pollId, optionIdx) {
+        activeAttendeesModalKey = null;
+        activePollVotersModal = { pollId, optionIdx };
+        renderPollVotersModal();
+        attendeesModal.classList.add("open");
+    }
+    function renderPollVotersModal() {
+        if (!activePollVotersModal || !attendeesModal.classList.contains("open")) return;
+        const poll = pollsList.find(p => p.id === activePollVotersModal.pollId);
+        if (!poll) return;
+        const voters = Object.entries(poll.votes || {})
+            .filter(([, c]) => Array.isArray(c) ? c.includes(activePollVotersModal.optionIdx) : c === activePollVotersModal.optionIdx)
+            .map(([uid]) => getMemberDisplayName(uid));
+        attendeesModalTitle.textContent = `Stimmen (${voters.length})`;
+        attendeesModalMeta.textContent = `${poll.question} · ${(poll.options || [])[activePollVotersModal.optionIdx] || ""}`;
+        attendeesModalList.innerHTML = voters.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch keine Stimmen.</span>';
+        voters.forEach(name => { const chip = document.createElement("span"); chip.className = "attendee-chip"; chip.textContent = name; attendeesModalList.appendChild(chip); });
+    }
+
+    function renderPollsTab() {
+        const container = document.getElementById("pollsListContainer"); container.innerHTML = "";
+        const now = Date.now();
+        const sorted = pollsList.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Keine Umfragen vorhanden.</p></div>'; return; }
+        sorted.forEach(poll => {
+            const isClosed = poll.endsAt && now > poll.endsAt;
+            const card = document.createElement("div"); card.className = "poll-card" + (isClosed ? " closed" : "");
+            const endStr = poll.endsAt ? new Date(poll.endsAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "";
+            card.innerHTML = `<div class="poll-card-header"><div><div class="poll-question">${escapeHtml(poll.question)}</div><div class="poll-meta">Von ${escapeHtml(poll.createdByName || "Mitglied")}${endStr ? ` · Ende: ${endStr}` : ""}</div></div><span class="poll-status-pill${isClosed ? " closed" : ""}">${isClosed ? "Beendet" : "Aktiv"}</span></div>`;
+            const votes = poll.votes || {};
+            const myVote = votes[currentUser.uid];
+            const myChoices = Array.isArray(myVote) ? myVote : (typeof myVote === "number" ? [myVote] : []);
+            const choicesWrap = document.createElement("div"); choicesWrap.className = "poll-choices";
+            (poll.options || []).forEach((optLabel, idx) => {
+                const count = Object.values(votes).reduce((acc, v) => acc + (Array.isArray(v) ? (v.includes(idx) ? 1 : 0) : (v === idx ? 1 : 0)), 0);
+                const btn = document.createElement("button"); btn.type = "button"; btn.className = "poll-choice-btn" + (myChoices.includes(idx) ? " voted" : ""); btn.disabled = isClosed;
+                const vBtn = document.createElement("button"); vBtn.type = "button"; vBtn.className = "poll-voters-btn"; vBtn.textContent = `${count} Stimmen`;
+                vBtn.onclick = e => { e.stopPropagation(); openPollVotersModal(poll.id, idx); };
+                btn.innerHTML = `<span class="poll-choice-label">${escapeHtml(optLabel)}</span>`; btn.appendChild(vBtn);
+                btn.onclick = async () => {
+                    if (isClosed) return;
+                    const nextVotes = { ...(poll.votes || {}) };
+                    if (poll.allowMultiple) {
+                        const next = myChoices.includes(idx) ? myChoices.filter(i => i !== idx) : [...myChoices, idx];
+                        if (next.length) nextVotes[currentUser.uid] = next; else delete nextVotes[currentUser.uid];
+                    } else {
+                        if (myChoices.includes(idx)) delete nextVotes[currentUser.uid]; else nextVotes[currentUser.uid] = idx;
+                    }
+                    poll.votes = nextVotes;
+                    saveLocalState();
+                    const clubId = getActiveClubId();
+                    if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}/votes`, nextVotes); } catch (_) {} }
+                    renderPollsTab();
+                };
+                choicesWrap.appendChild(btn);
+            });
+            card.appendChild(choicesWrap);
+            const footer = document.createElement("div"); footer.className = "poll-card-footer";
+            const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Umfrage löschen"; del.style.padding = "0.28rem 0.6rem";
+            del.onclick = async () => {
+                if (!confirm("Umfrage wirklich löschen?")) return;
+                pollsList = pollsList.filter(p => p.id !== poll.id);
+                saveLocalState();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}`); } catch (_) {} }
+                renderPollsTab();
+            };
+            footer.appendChild(del); card.appendChild(footer);
             container.appendChild(card);
         });
     }
 
-    const attendeesModal = document.getElementById("attendeesModal");
-    function openAttendeesModal(title, list) {
-        document.getElementById("attendeesModalTitle").textContent = title;
-        document.getElementById("attendeesModalMeta").textContent = `${list.length} Zusagen`;
-        document.getElementById("attendeesModalList").innerHTML = list.length ? list.map(n => `<span class="attendee-chip">${escapeHtml(n)}</span>`).join("") : '<span class="training-meta">Noch keine Zusagen.</span>';
-        openModalEl(attendeesModal);
-    }
-    document.getElementById("closeAttendeesModal").addEventListener("click", () => closeModalEl(attendeesModal));
-    attendeesModal.addEventListener("click", e => { if (e.target === attendeesModal) closeModalEl(attendeesModal); });
-
-    const trainingModal = document.getElementById("trainingModal");
-    document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => {
-        const halls = loadVereinData().halls || ["Sporthalle Mitte"];
-        document.getElementById("trainingHall").innerHTML = halls.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join("");
-        document.getElementById("trainingDate").value = formatDateISO(new Date());
-        openModalEl(trainingModal);
-    });
-    document.getElementById("closeTrainingModal").addEventListener("click", () => closeModalEl(trainingModal));
-    trainingModal.addEventListener("click", e => { if (e.target === trainingModal) closeModalEl(trainingModal); });
-    document.getElementById("trainingForm").addEventListener("submit", e => {
-        e.preventDefault();
-        clubData.specialTrainings.push({ id: `sp_${Date.now()}`, date: document.getElementById("trainingDate").value, startTime: document.getElementById("trainingStart").value, endTime: document.getElementById("trainingEnd").value, hall: document.getElementById("trainingHall").value, title: document.getElementById("trainingTitle").value.trim() || "Sondertraining" });
-        saveClubData(clubData); closeModalEl(trainingModal); renderTrainingCalendar();
-    });
-
-    const pollCreateModal = document.getElementById("pollCreateModal");
-    function renderPollOptionInputs() {
-        const wrap = document.getElementById("pollOptionsInputs"); wrap.innerHTML = "";
-        for (let i = 0; i < pollOptionCount; i++) { const row = document.createElement("div"); row.className = "poll-option-input-row"; row.innerHTML = `<input type="text" placeholder="Antwort ${i + 1}" ${i < 2 ? "required" : ""}>`; wrap.appendChild(row); }
-        document.getElementById("pollOptionCountLabel").textContent = `${pollOptionCount} / 20 Felder`;
-    }
-    document.getElementById("addPollOptionBtn").addEventListener("click", () => { if (pollOptionCount < 20) { pollOptionCount++; renderPollOptionInputs(); } });
-    document.getElementById("removePollOptionBtn").addEventListener("click", () => { if (pollOptionCount > 2) { pollOptionCount--; renderPollOptionInputs(); } });
-    document.getElementById("openCreatePollBtn").addEventListener("click", () => { document.getElementById("pollCreateForm").reset(); document.getElementById("pollEndDate").value = formatDateISO(new Date(Date.now() + 7 * 86400000)); pollOptionCount = 3; renderPollOptionInputs(); openModalEl(pollCreateModal); });
-    document.getElementById("closePollCreateModal").addEventListener("click", () => closeModalEl(pollCreateModal));
-    pollCreateModal.addEventListener("click", e => { if (e.target === pollCreateModal) closeModalEl(pollCreateModal); });
-    document.getElementById("pollCreateForm").addEventListener("submit", e => {
-        e.preventDefault();
-        const opts = Array.from(document.querySelectorAll("#pollOptionsInputs input")).map(i => i.value.trim()).filter(Boolean);
-        if (opts.length < 2) return;
-        clubData.polls.push({ id: `poll_${Date.now()}`, question: document.getElementById("pollQuestion").value.trim(), endAt: new Date(`${document.getElementById("pollEndDate").value}T${document.getElementById("pollEndTime").value || "20:00"}`).getTime(), allowMultiple: document.getElementById("pollAllowMultiple").checked, options: opts.map((text, idx) => ({ id: `o_${idx}`, text, voters: [] })) });
-        saveClubData(clubData); closeModalEl(pollCreateModal); renderPolls();
-    });
-
-    function renderPolls() {
-        const now = Date.now(), threeDays = 3 * 86400000;
-        clubData.polls = (clubData.polls || []).filter(p => !(p.endAt && now - p.endAt > threeDays));
-        saveClubData(clubData);
-        const container = document.getElementById("pollsListContainer"), user = getCurrentUserLabel(); container.innerHTML = "";
-        if (!clubData.polls.length) { container.innerHTML = '<div class="panel-card"><p class="admin-note">Keine Umfragen vorhanden.</p></div>'; return; }
-        clubData.polls.forEach(poll => {
-            const closed = now >= (poll.endAt || 0), card = document.createElement("div"); card.className = "poll-card" + (closed ? " closed" : "");
-            card.innerHTML = `<div class="poll-card-header"><div><div class="poll-question">${escapeHtml(poll.question)}</div><div class="poll-meta">${poll.allowMultiple ? "Mehrfachauswahl" : "Einfachauswahl"} · Ende: ${new Date(poll.endAt).toLocaleString("de-DE")}</div></div><span class="poll-status-pill ${closed ? "closed" : ""}">${closed ? "Beendet" : "Aktiv"}</span></div><div class="poll-choices"></div>`;
-            const choices = card.querySelector(".poll-choices");
-            poll.options.forEach(opt => {
-                const voters = opt.voters || [], voted = voters.includes(user), btn = document.createElement("button"); btn.type = "button"; btn.className = "poll-choice-btn" + (voted ? " voted" : ""); btn.disabled = closed;
-                btn.innerHTML = `<span>${escapeHtml(opt.text)}</span><span class="poll-voters-btn">${voters.length} Stimmen</span>`;
-                btn.onclick = () => { if (!poll.allowMultiple) poll.options.forEach(o => { o.voters = (o.voters || []).filter(v => v !== user); }); if (voted) opt.voters = voters.filter(v => v !== user); else opt.voters = [...voters, user]; saveClubData(clubData); renderPolls(); };
-                choices.appendChild(btn);
-            });
-            const footer = document.createElement("div"); footer.className = "poll-card-footer";
-            const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger training-btn-compact"; del.textContent = "Löschen";
-            del.onclick = () => { clubData.polls = clubData.polls.filter(x => x.id !== poll.id); saveClubData(clubData); renderPolls(); };
-            footer.appendChild(del); card.appendChild(footer); container.appendChild(card);
-        });
-    }
-
-    function renderBirthdays() {
+    /* --- Geburtstage --- */
+    function renderBirthdaysTab() {
         const container = document.getElementById("birthdayCardContainer");
-        let members = {}; try { members = JSON.parse(localStorage.getItem(MEMBERS_STORAGE_KEY) || "{}")?.members || {}; } catch {}
-        const today = new Date(), list = Object.values(members).filter(m => m?.birthDate).map(m => {
-            const [, mm, dd] = String(m.birthDate).split("-").map(Number); if (!mm || !dd) return null;
-            const next = new Date(today.getFullYear(), mm - 1, dd); if (next < new Date(today.getFullYear(), today.getMonth(), today.getDate())) next.setFullYear(today.getFullYear() + 1);
-            return { name: `${m.firstName || ""} ${m.lastName || ""}`.trim() || m.email, dateLabel: `${String(dd).padStart(2, "0")}.${String(mm).padStart(2, "0")}.`, diff: Math.round((next - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000) };
-        }).filter(Boolean).sort((a, b) => a.diff - b.diff).slice(0, 10);
-        container.innerHTML = list.length ? `<ul class="birthday-list">${list.map(x => `<li class="birthday-row"><span class="birthday-name">${escapeHtml(x.name)}</span><span class="birthday-date">${x.dateLabel}${x.diff === 0 ? " · Heute!" : ` · in ${x.diff} Tagen`}</span></li>`).join("")}</ul>` : '<p class="admin-note">Keine Geburtstage in den Mitgliederdaten hinterlegt.</p>';
+        const now = new Date(); const todayIso = formatDateISO(now); const todayMD = todayIso.slice(5);
+        const entries = Object.entries(membersMap || {}).map(([uid, m]) => {
+            if (!m?.birthDate) return null;
+            const [, mm, dd] = String(m.birthDate).split("-"); if (!mm || !dd) return null;
+            const md = `${mm}-${dd}`;
+            const nextDate = new Date(md < todayMD ? now.getFullYear() + 1 : now.getFullYear(), Number(mm) - 1, Number(dd));
+            const diffDays = Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+            return { uid, name: getMemberDisplayName(uid, m.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
+        }).filter(Boolean).sort((a, b) => a.diffDays - b.diffDays);
+        container.innerHTML = "";
+        if (!entries.length) { container.innerHTML = '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>'; return; }
+        const ul = document.createElement("ul"); ul.className = "birthday-list";
+        entries.slice(0, 15).forEach(item => {
+            ul.innerHTML += `<li class="birthday-row"><span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? " 🎉" : ""}</span><span class="birthday-date">${item.diffDays === 0 ? "Heute!" : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span></li>`;
+        });
+        container.appendChild(ul);
+    }
+
+    /* --- Downloads & Vorschau --- */
+    const docPreviewModal = document.getElementById("docPreviewModal");
+    const docPreviewTitle = document.getElementById("docPreviewTitle");
+    const docPreviewBody = document.getElementById("docPreviewBody");
+    const previewDownloadBtn = document.getElementById("previewDownloadBtn");
+
+    function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
+    function closeDocPreview() {
+        previewToken++; docPreviewModal.classList.remove("open"); docPreviewBody.innerHTML = ""; docPreviewBody.classList.remove("pdf-mode");
+        previewDownloadBtn.classList.add("hidden"); previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download"); clearPreviewBlobUrl();
+    }
+    document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
+    docPreviewModal.addEventListener("click", e => { if (e.target === docPreviewModal) closeDocPreview(); });
+
+    async function openPdfBlobPreviewModal(title, blob, filename) {
+        closeDocPreview(); const token = ++previewToken; clearPreviewBlobUrl(); activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title; docPreviewBody.classList.add("pdf-mode"); docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename; previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+        try {
+            const pdfjsLib = await ensurePdfJsLoaded();
+            const pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+            if (token !== previewToken) return; docPreviewBody.innerHTML = "";
+            for (let p = 1; p <= pdfDoc.numPages; p++) {
+                const page = await pdfDoc.getPage(p); if (token !== previewToken) return;
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement("canvas"); canvas.className = "preview-pdf-page"; canvas.width = viewport.width; canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                const wrap = document.createElement("div"); wrap.className = "preview-pdf-page-wrap";
+                wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`; wrap.appendChild(canvas); docPreviewBody.appendChild(wrap);
+            }
+        } catch (_) {
+            docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>';
+        }
+    }
+
+    function openDownloadPreview(item) {
+        if (!item?.dataUrl) return;
+        const mime = item.mimeType || ""; const title = item.title || item.fileName || "Dokument";
+        if (mime.startsWith("image/")) {
+            closeDocPreview(); docPreviewTitle.textContent = title; docPreviewBody.innerHTML = `<img src="${item.dataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = item.dataUrl; previewDownloadBtn.download = item.fileName || "download"; previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+        } else if (mime === "application/pdf") {
+            fetch(item.dataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, item.fileName || "dokument.pdf"));
+        } else {
+            const a = document.createElement("a"); a.href = item.dataUrl; a.download = item.fileName || "download"; a.click();
+        }
+    }
+
+    async function cleanupExpiredDownloads() {
+        const todayIso = formatDateISO(new Date());
+        const expired = downloadsList.filter(d => d?.id && d.expiresAt && d.expiresAt < todayIso);
+        if (!expired.length) return;
+        downloadsList = downloadsList.filter(d => !(d?.id && d.expiresAt && d.expiresAt < todayIso));
+        saveLocalState();
+        const clubId = getActiveClubId();
+        if (clubId) {
+            for (const d of expired) {
+                try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/downloads/${d.id}`); } catch (_) {}
+            }
+        }
     }
 
     const downloadUploadModal = document.getElementById("downloadUploadModal");
-    document.getElementById("openUploadDownloadBtn").addEventListener("click", () => { document.getElementById("downloadUploadForm").reset(); document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000)); openModalEl(downloadUploadModal); });
-    document.getElementById("closeDownloadUploadModal").addEventListener("click", () => closeModalEl(downloadUploadModal));
-    downloadUploadModal.addEventListener("click", e => { if (e.target === downloadUploadModal) closeModalEl(downloadUploadModal); });
+    document.getElementById("openUploadDownloadBtn").addEventListener("click", () => {
+        document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
+        setFeedback("downloadFeedback", "");
+        downloadUploadModal.classList.add("open");
+    });
+    document.getElementById("closeDownloadUploadModal").addEventListener("click", () => downloadUploadModal.classList.remove("open"));
     document.getElementById("downloadUploadForm").addEventListener("submit", e => {
-        e.preventDefault(); const file = document.getElementById("downloadFile").files?.[0]; if (!file || file.size > MAX_INLINE_DOC_BYTES) return;
+        e.preventDefault();
+        const file = document.getElementById("downloadFile").files?.[0]; if (!file) return;
+        if (file.size > MAX_DOWNLOAD_BYTES) { setFeedback("downloadFeedback", "Datei ist größer als 2 MB.", true); return; }
         const reader = new FileReader();
-        reader.onload = () => { clubData.downloads.push({ id: `dl_${Date.now()}`, title: document.getElementById("downloadTitle").value.trim(), fileName: file.name, mimeType: file.type, expiresAt: document.getElementById("downloadExpires").value, dataUrl: String(reader.result || "") }); saveClubData(clubData); closeModalEl(downloadUploadModal); renderDownloads(); };
+        reader.onload = async () => {
+            const id = "dl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+            const item = {
+                id, title: document.getElementById("downloadTitle").value.trim(), fileName: file.name,
+                mimeType: file.type || "application/octet-stream", size: file.size,
+                expiresAt: document.getElementById("downloadExpires").value, uploadedAt: Date.now(), dataUrl: String(reader.result || "")
+            };
+            downloadsList.push(item);
+            saveLocalState();
+            const clubId = getActiveClubId();
+            if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/downloads/${id}`, item); } catch (_) {} }
+            downloadUploadModal.classList.remove("open");
+            document.getElementById("downloadUploadForm").reset();
+            renderDownloadsTab();
+        };
         reader.readAsDataURL(file);
     });
-    function renderDownloads() {
-        const todayIso = formatDateISO(new Date()), deptId = getActiveDeptId();
-        clubData.downloads = (clubData.downloads || []).filter(d => !(d?.expiresAt && d.expiresAt < todayIso));
-        const clubDocs = (loadVereinData().clubDocuments || []).filter(d => !(d?.expiresAt && d.expiresAt < todayIso) && (d.allDepartments || (d.departmentIds || []).includes(deptId)));
-        const all = [...clubDocs.map(d => ({ ...d, isClubDoc: true })), ...clubData.downloads];
+
+    function renderDownloadsTab() {
+        cleanupExpiredDownloads();
         const container = document.getElementById("downloadsListContainer"); container.innerHTML = "";
-        if (!all.length) { container.innerHTML = '<p class="admin-note">Keine Dokumente verfügbar.</p>'; return; }
-        all.forEach(doc => {
+        const todayIso = formatDateISO(new Date());
+        const deptItems = downloadsList.filter(d => !d.expiresAt || d.expiresAt >= todayIso).map(d => ({ ...d, _origin: "department" }));
+        const centralItems = clubDocumentsList.filter(d => {
+            if (d.expiresAt && d.expiresAt < todayIso) return false;
+            if (d.allDepartments || !Array.isArray(d.departmentIds) || !d.departmentIds.length) return true;
+            return d.departmentIds.includes(activeDepartmentId);
+        }).map(d => ({ ...d, _origin: "club" }));
+        const valid = [...deptItems, ...centralItems].sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+        if (!valid.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>'; return; }
+        valid.forEach(item => {
             const row = document.createElement("div"); row.className = "download-item";
-            row.innerHTML = `<div><div class="download-title">${escapeHtml(doc.title || doc.fileName)}</div><div class="download-meta">${doc.isClubDoc ? "Zentral · " : ""}${escapeHtml(doc.fileName || "")} · Gültig bis ${formatDateDE(doc.expiresAt)}</div></div><div class="download-actions"><a class="btn btn-primary" href="${doc.dataUrl}" download="${escapeHtml(doc.fileName || "dokument")}">Download</a></div>`;
-            if (!doc.isClubDoc) { const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Löschen"; del.onclick = () => { clubData.downloads = clubData.downloads.filter(x => x.id !== doc.id); saveClubData(clubData); renderDownloads(); }; row.querySelector(".download-actions").appendChild(del); }
-            container.appendChild(row);
+            const badgeHtml = item._origin === "club" ? '<span class="doc-origin-pill">Gesamtverein</span>' : "";
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}${badgeHtml}</div><div class="download-meta">${escapeHtml(item.fileName || "")} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
+            const actions = document.createElement("div"); actions.className = "download-actions";
+            const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn btn-primary"; openBtn.textContent = "Öffnen"; openBtn.onclick = () => openDownloadPreview(item);
+            actions.appendChild(openBtn);
+            if (item._origin === "department") {
+                const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Löschen";
+                del.onclick = async () => {
+                    if (!confirm("Dokument wirklich löschen?")) return;
+                    downloadsList = downloadsList.filter(d => d.id !== item.id);
+                    saveLocalState();
+                    const clubId = getActiveClubId();
+                    if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/downloads/${item.id}`); } catch (_) {} }
+                    renderDownloadsTab();
+                };
+                actions.appendChild(del);
+            }
+            row.appendChild(actions); container.appendChild(row);
         });
     }
 
-    const docPreviewModal = document.getElementById("docPreviewModal");
-    document.getElementById("closeDocPreviewModal").addEventListener("click", () => closeModalEl(docPreviewModal));
-    docPreviewModal.addEventListener("click", e => { if (e.target === docPreviewModal) closeModalEl(docPreviewModal); });
+    /* --- Links --- */
+    const linkCreateModal = document.getElementById("linkCreateModal");
+    const linkCreateForm = document.getElementById("linkCreateForm");
+    const linkDescriptionInput = document.getElementById("linkDescriptionInput");
+    const linkUrlInput = document.getElementById("linkUrlInput");
 
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-            closeModalEl(trainingModal);
-            closeModalEl(pollCreateModal);
-            closeModalEl(downloadUploadModal);
-            closeModalEl(attendeesModal);
-            closeModalEl(docPreviewModal);
-        }
+    function normalizeWebUrl(rawUrl) {
+        const trimmed = String(rawUrl || "").trim();
+        if (!trimmed) return "";
+        const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+        try {
+            const parsed = new URL(withProtocol);
+            return (parsed.protocol === "http:" || parsed.protocol === "https:") ? parsed.toString() : "";
+        } catch (_) { return ""; }
+    }
+
+    document.getElementById("openCreateLinkBtn").addEventListener("click", () => {
+        setFeedback("linkFeedback", "");
+        linkCreateForm.reset();
+        linkCreateModal.classList.add("open");
+        linkDescriptionInput.focus();
+    });
+    document.getElementById("closeLinkCreateModal").addEventListener("click", () => linkCreateModal.classList.remove("open"));
+    linkCreateForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const description = linkDescriptionInput.value.trim();
+        const url = normalizeWebUrl(linkUrlInput.value);
+        if (!description) { setFeedback("linkFeedback", "Bitte eine Beschreibung eingeben.", true); return; }
+        if (!url) { setFeedback("linkFeedback", "Bitte eine gültige Web-URL eingeben.", true); return; }
+        const id = "lnk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const item = { id, description, url, createdAt: Date.now(), createdBy: currentUser.uid, createdByName: getCurrentUserDisplayName() };
+        linksList.push(item);
+        saveLocalState();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/links/${id}`, item); } catch (_) {} }
+        linkCreateModal.classList.remove("open");
+        linkCreateForm.reset();
+        renderLinksTab();
     });
 
-    switchClubTab("training");
+    function renderLinksTab() {
+        const container = document.getElementById("linksListContainer"); if (!container) return;
+        container.innerHTML = "";
+        const sorted = linksList.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Links angelegt.</p></div>'; return; }
+        sorted.forEach(item => {
+            const safeUrl = normalizeWebUrl(item.url);
+            const card = document.createElement("div"); card.className = "link-card";
+            const main = document.createElement("div"); main.className = "link-card-main";
+            const linkEl = document.createElement("a"); linkEl.className = "link-card-title"; linkEl.href = safeUrl || "#"; linkEl.target = "_blank"; linkEl.rel = "noopener noreferrer"; linkEl.textContent = item.description || item.url || "Link";
+            main.appendChild(linkEl); card.appendChild(main);
+
+            const actions = document.createElement("div"); actions.className = "link-card-actions";
+            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Link löschen";
+            delBtn.onclick = async () => {
+                if (!confirm(`Link „${item.description || item.url}“ wirklich löschen?`)) return;
+                linksList = linksList.filter(l => l.id !== item.id);
+                saveLocalState();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/links/${item.id}`); } catch (_) {} }
+                renderLinksTab();
+            };
+            actions.appendChild(delBtn); card.appendChild(actions);
+            container.appendChild(card);
+        });
+    }
+
+    /* --- Social Media --- */
+    const socialMediaModal = document.getElementById("socialMediaModal");
+    const socialMediaForm = document.getElementById("socialMediaForm");
+    const socialPlatformSelect = document.getElementById("socialPlatformSelect");
+    const socialPathInput = document.getElementById("socialPathInput");
+    const socialPathHint = document.getElementById("socialPathHint");
+
+    function updateSocialHint() {
+        const key = socialPlatformSelect.value;
+        const meta = SOCIAL_PLATFORMS[key] || SOCIAL_PLATFORMS.facebook;
+        if (key === "whatsapp") socialPathHint.textContent = "Einladungslink (https://chat.whatsapp.com/...) oder Code eingeben.";
+        else if (key === "telegram") socialPathHint.textContent = "Kanal-/Gruppenname (z. B. @meinverein) oder t.me-Link eingeben.";
+        else socialPathHint.textContent = `Vollständige URL oder Profilpfad eingeben (Basis: ${meta.baseUrl}).`;
+    }
+
+    function normalizeSocialProfileUrl(platformKey, rawPath) {
+        const trimmed = String(rawPath || "").trim();
+        if (!trimmed) return { url: "", handle: "" };
+        if (/^https?:\/\//i.test(trimmed)) {
+            const safe = normalizeWebUrl(trimmed);
+            try {
+                const u = new URL(safe);
+                return { url: safe, handle: `${u.hostname}${u.pathname}`.replace(/\/+$/, "") };
+            } catch (_) { return { url: safe, handle: trimmed }; }
+        }
+        const meta = SOCIAL_PLATFORMS[platformKey] || SOCIAL_PLATFORMS.facebook;
+        const cleaned = trimmed.replace(/^@+/, "").replace(/^\/+/, "");
+        if (platformKey === "whatsapp" && /^\+?[0-9\s-]{6,}$/.test(trimmed)) {
+            return { url: `https://wa.me/${trimmed.replace(/[^0-9]/g, "")}`, handle: trimmed };
+        }
+        return { url: normalizeWebUrl(`${meta.baseUrl}${cleaned}`), handle: `@${cleaned}` };
+    }
+
+    document.getElementById("openSocialMediaModalBtn").addEventListener("click", () => {
+        setFeedback("socialMediaFeedback", "");
+        socialMediaForm.reset();
+        socialPlatformSelect.value = "instagram";
+        updateSocialHint();
+        socialMediaModal.classList.add("open");
+        socialPathInput.focus();
+    });
+    document.getElementById("closeSocialMediaModal").addEventListener("click", () => socialMediaModal.classList.remove("open"));
+    socialPlatformSelect.addEventListener("change", updateSocialHint);
+
+    socialMediaForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const platform = socialPlatformSelect.value;
+        const rawPath = socialPathInput.value.trim();
+        const { url, handle } = normalizeSocialProfileUrl(platform, rawPath);
+        if (!url) { setFeedback("socialMediaFeedback", "Bitte einen gültigen Profilpfad oder eine URL eingeben.", true); return; }
+        const id = "soc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const meta = SOCIAL_PLATFORMS[platform] || { label: platform };
+        const item = { id, platform, platformLabel: meta.label, path: rawPath, handle: handle || rawPath, url, createdAt: Date.now(), createdBy: currentUser.uid, createdByName: getCurrentUserDisplayName() };
+        socialMediaList.push(item);
+        saveLocalState();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/socialMedia/${id}`, item); } catch (_) {} }
+        socialMediaModal.classList.remove("open");
+        socialMediaForm.reset();
+        renderSocialMediaTab();
+    });
+
+    function renderSocialMediaTab() {
+        const container = document.getElementById("socialMediaListContainer"); if (!container) return;
+        container.innerHTML = "";
+        const sorted = socialMediaList.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Social-Media-Profile hinterlegt.</p></div>'; return; }
+        sorted.forEach(item => {
+            const key = item.platform || "facebook";
+            const meta = SOCIAL_PLATFORMS[key] || { label: item.platformLabel || "Social Media", color: "#0b5ba8" };
+            const safeUrl = normalizeWebUrl(item.url) || "#";
+            const card = document.createElement("div"); card.className = "social-card";
+            const linkEl = document.createElement("a"); linkEl.className = "social-card-link"; linkEl.href = safeUrl; linkEl.target = "_blank"; linkEl.rel = "noopener noreferrer";
+            const badge = document.createElement("span"); badge.className = "social-icon-badge"; badge.style.setProperty("--social-color", meta.color); badge.innerHTML = getSocialIconSvg(key);
+            const textWrap = document.createElement("span"); textWrap.className = "social-card-meta";
+            textWrap.innerHTML = `<span class="social-card-platform">${escapeHtml(meta.label)}</span><span class="social-card-handle">${escapeHtml(item.handle || item.path || safeUrl)}</span>`;
+            linkEl.append(badge, textWrap); card.appendChild(linkEl);
+
+            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Profil löschen";
+            delBtn.onclick = async () => {
+                if (!confirm(`${meta.label}-Profil wirklich löschen?`)) return;
+                socialMediaList = socialMediaList.filter(s => s.id !== item.id);
+                saveLocalState();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/socialMedia/${item.id}`); } catch (_) {} }
+                renderSocialMediaTab();
+            };
+            card.appendChild(delBtn);
+            container.appendChild(card);
+        });
+    }
+
+    /* --- Firebase-Sync --- */
+    async function syncFromFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            const club = await dbGet(`/clubs/${clubId}`);
+            if (!club || typeof club !== "object") return;
+            const remoteTheme = club.theme || club.settings?.theme;
+            if (remoteTheme && VALID_THEMES.has(remoteTheme)) { theme = remoteTheme; applyClubTheme(remoteTheme, clubId); }
+            if (Array.isArray(club.halls)) halls = club.halls.filter(Boolean);
+            else if (club.halls && typeof club.halls === "object") halls = Object.values(club.halls).filter(Boolean);
+            if (club.trainingSchedules && typeof club.trainingSchedules === "object") {
+                trainingSchedules = Array.isArray(club.trainingSchedules) ? club.trainingSchedules : Object.values(club.trainingSchedules);
+            }
+            if (club.documents && typeof club.documents === "object") {
+                clubDocumentsList = Array.isArray(club.documents) ? club.documents : Object.values(club.documents);
+            }
+            if (club.members && typeof club.members === "object") membersMap = club.members;
+            if (club.departments && typeof club.departments === "object") {
+                departments = Object.entries(club.departments).map(([id, d]) => ({
+                    id, name: d?.name || id, icon: d?.icon || DEFAULT_DEPARTMENT_ICON
+                }));
+                const deptData = club.departments[activeDepartmentId];
+                if (deptData && typeof deptData === "object") {
+                    if (deptData.trainingSessions) trainingSessions = Object.values(deptData.trainingSessions);
+                    if (deptData.polls) pollsList = Object.values(deptData.polls);
+                    if (deptData.downloads) downloadsList = Object.values(deptData.downloads);
+                    if (deptData.links) linksList = Object.entries(deptData.links).map(([id, v]) => ({ id, ...(v || {}) }));
+                    if (deptData.socialMedia) socialMediaList = Object.entries(deptData.socialMedia).map(([id, v]) => ({ id, ...(v || {}) }));
+                }
+            }
+            saveLocalState();
+            renderHallsSelect();
+            switchClubSubTab(activeClubSubTab);
+            setTimeout(notifyHostHeight, 100);
+        } catch (err) { console.warn("Firebase-Sync Mein Verein fehlgeschlagen:", err); }
+    }
+
+    initPollDefaults();
+    renderHallsSelect();
+    switchClubSubTab("training");
+    syncFromFirebase();
 </script>
 </body>
 </html>
