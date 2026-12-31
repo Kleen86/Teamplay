@@ -257,6 +257,63 @@
             padding: 0.18rem 0.34rem !important;
             min-width: 22px;
         }
+        .training-attendees-preview {
+            margin-top: 0.45rem;
+            padding-top: 0.4rem;
+            border-top: 1px dashed var(--crest-border, #c6d8ec);
+            font-size: 0.76rem;
+            line-height: 1.35;
+            color: var(--text-muted, #475569);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem 0.35rem;
+        }
+        .training-attendees-label {
+            font-weight: 700;
+            color: var(--crest-dark, #08437d);
+        }
+        .training-attendee-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.08rem 0.42rem;
+            border-radius: 999px;
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            color: var(--text-main, #0f172a);
+            font-size: 0.73rem;
+        }
+        .training-attendee-pill.is-self {
+            font-weight: 700;
+            border-color: var(--crest-dark, #08437d);
+        }
+        .birthday-next-banner {
+            padding: 0.65rem 0.8rem;
+            margin-bottom: 0.75rem;
+            border-radius: 10px;
+            background: var(--crest-soft, #eef4fa);
+            border: 1px solid var(--crest-border, #c6d8ec);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem 0.75rem;
+        }
+        .birthday-next-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--crest-dark, #08437d);
+        }
+        .birthday-next-name {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: var(--text-main, #0f172a);
+        }
+        .birthday-row.is-next {
+            font-weight: 700;
+        }
         .hall-day-row {
             display: flex !important;
             flex-direction: row !important;
@@ -872,7 +929,13 @@
     }
 
     function getCurrentUserDisplayName() {
-        return currentUser?.name || currentUser?.email || "Mitglied";
+        const liveSession = loadUserSession();
+        return currentUser?.name
+            || liveSession?.name
+            || liveSession?.displayName
+            || currentUser?.email
+            || liveSession?.email
+            || "Mitglied";
     }
 
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
@@ -880,11 +943,66 @@
         if (m) {
             const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
             if (full) return full;
+            if (m.name) return String(m.name).trim();
+            if (m.displayName) return String(m.displayName).trim();
             if (m.email) return m.email;
         }
-        if (fallbackName) return fallbackName;
+        if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
         if (uid === currentUser?.uid) return getCurrentUserDisplayName();
         return fallbackEmail || uid;
+    }
+
+    function getAttendeeEntries(attendeesObj) {
+        if (!attendeesObj || typeof attendeesObj !== "object") return [];
+        return Object.entries(attendeesObj).map(([uid, info]) => {
+            const infoObj = typeof info === "object" && info !== null ? info : {};
+            const name = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || infoObj.displayName || "");
+            return { uid, name, isSelf: uid === currentUser?.uid };
+        });
+    }
+
+    function extractIdList(rawVal) {
+        if (!rawVal) return [];
+        if (Array.isArray(rawVal)) return rawVal.map(v => typeof v === "object" && v !== null ? (v.id || v.departmentId || "") : String(v || "")).map(s => s.trim()).filter(Boolean);
+        if (typeof rawVal === "object") {
+            return Object.entries(rawVal)
+                .filter(([, v]) => v !== false && v !== null)
+                .map(([k, v]) => typeof v === "object" && v !== null ? (v.id || v.departmentId || k) : (typeof v === "string" ? v : k))
+                .map(s => String(s || "").trim())
+                .filter(Boolean);
+        }
+        if (typeof rawVal === "string") return rawVal.split(",").map(s => s.trim()).filter(Boolean);
+        return [];
+    }
+
+    function isMemberInActiveDepartment(member) {
+        if (!member || typeof member !== "object") return false;
+        const candidates = [
+            ...extractIdList(member.departments),
+            ...extractIdList(member.departmentIds),
+            ...extractIdList(member.sparten),
+            ...extractIdList(member.sparteIds),
+            ...extractIdList(member.departmentId),
+            ...extractIdList(member.sparte)
+        ];
+        if (!candidates.length) return activeDepartmentId === DEFAULT_DEPARTMENT_ID;
+        const activeLower = String(activeDepartmentId || "").toLowerCase();
+        const activeObj = departments.find(d => d.id === activeDepartmentId);
+        const activeNameLower = String(activeObj?.name || "").toLowerCase();
+        return candidates.some(id => {
+            const l = id.toLowerCase();
+            return l === activeLower || (activeNameLower && l === activeNameLower);
+        });
+    }
+
+    function parseBirthDateParts(rawBirthDate) {
+        if (!rawBirthDate) return null;
+        const s = String(rawBirthDate).trim();
+        let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (m) return { month: Number(m[2]), day: Number(m[3]) };
+        m = s.match(/^(\d{1,2})\.(\d{1,2})\.(?:\d{2,4})?$/);
+        if (m) return { month: Number(m[2]), day: Number(m[1]) };
+        return null;
     }
 
     function getActiveDepartmentObj() {
@@ -1034,15 +1152,14 @@
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
         const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey);
         if (!s) return;
-        const entries = Object.entries(s.attendees || {});
+        const entries = getAttendeeEntries(s.attendees || {});
         attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
         attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
         attendeesModalList.innerHTML = entries.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
-        entries.forEach(([uid, info]) => {
+        entries.forEach(entry => {
             const chip = document.createElement("span");
             chip.className = "attendee-chip";
-            const infoObj = typeof info === "object" && info !== null ? info : {};
-            chip.textContent = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || "");
+            chip.textContent = entry.name;
             attendeesModalList.appendChild(chip);
         });
     }
@@ -1176,6 +1293,7 @@
                     left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ""}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? " special" : ""}">${s.isSpecial ? "Sondertraining" : "Regeltraining"}</span>`;
 
                     const attendeesObj = s.attendees || {};
+                    const attendeeEntries = getAttendeeEntries(attendeesObj);
                     const isJoined = Boolean(attendeesObj[currentUser.uid]);
                     const actions = document.createElement("div");
                     actions.className = "training-actions";
@@ -1189,7 +1307,7 @@
                     const listBtn = document.createElement("button");
                     listBtn.type = "button";
                     listBtn.className = "btn training-btn-compact";
-                    listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`;
+                    listBtn.textContent = `Teilnehmer (${attendeeEntries.length})`;
                     listBtn.onclick = () => openAttendeesModal(s.key);
 
                     const delBtn = document.createElement("button");
@@ -1202,6 +1320,24 @@
                     actions.append(joinBtn, listBtn, delBtn);
                     top.append(left, actions);
                     card.appendChild(top);
+
+                    if (attendeeEntries.length) {
+                        const preview = document.createElement("div");
+                        preview.className = "training-attendees-preview";
+                        const label = document.createElement("span");
+                        label.className = "training-attendees-label";
+                        label.textContent = "Teilnehmer:";
+                        preview.appendChild(label);
+
+                        attendeeEntries.forEach(entry => {
+                            const pill = document.createElement("span");
+                            pill.className = "training-attendee-pill" + (entry.isSelf ? " is-self" : "");
+                            pill.textContent = entry.name;
+                            preview.appendChild(pill);
+                        });
+                        card.appendChild(preview);
+                    }
+
                     cell.appendChild(card);
                 });
 
@@ -1388,20 +1524,42 @@
     /* --- Geburtstage --- */
     function renderBirthdaysTab() {
         const container = document.getElementById("birthdayCardContainer");
-        const now = new Date(); const todayIso = formatDateISO(now); const todayMD = todayIso.slice(5);
-        const entries = Object.entries(membersMap || {}).map(([uid, m]) => {
-            if (!m?.birthDate) return null;
-            const [, mm, dd] = String(m.birthDate).split("-"); if (!mm || !dd) return null;
-            const md = `${mm}-${dd}`;
-            const nextDate = new Date(md < todayMD ? now.getFullYear() + 1 : now.getFullYear(), Number(mm) - 1, Number(dd));
-            const diffDays = Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-            return { uid, name: getMemberDisplayName(uid, m.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
-        }).filter(Boolean).sort((a, b) => a.diffDays - b.diffDays);
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const entries = Object.entries(membersMap || {})
+            .filter(([, m]) => isMemberInActiveDepartment(m))
+            .map(([uid, m]) => {
+                const rawBirth = m?.birthDate || m?.birthday || m?.dateOfBirth || "";
+                const parts = parseBirthDateParts(rawBirth);
+                if (!parts) return null;
+                let nextDate = new Date(now.getFullYear(), parts.month - 1, parts.day);
+                if (nextDate < todayStart) nextDate = new Date(now.getFullYear() + 1, parts.month - 1, parts.day);
+                const diffDays = Math.round((nextDate - todayStart) / 86400000);
+                const dd = String(parts.day).padStart(2, "0");
+                const mm = String(parts.month).padStart(2, "0");
+                return { uid, name: getMemberDisplayName(uid, m.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.diffDays - b.diffDays || a.name.localeCompare(b.name, "de"));
+
         container.innerHTML = "";
-        if (!entries.length) { container.innerHTML = '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>'; return; }
+        if (!entries.length) {
+            container.innerHTML = '<p style="color:var(--text-muted);">Keine Geburtsdaten für Mitglieder dieser Sparte hinterlegt.</p>';
+            return;
+        }
+
+        const nextEntry = entries[0];
+        const banner = document.createElement("div");
+        banner.className = "birthday-next-banner";
+        banner.innerHTML = `<div><div class="birthday-next-label">Als nächstes Geburtstag</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${nextEntry.diffDays === 0 ? "Heute!" : `${nextEntry.displayDate} (in ${nextEntry.diffDays} ${nextEntry.diffDays === 1 ? "Tag" : "Tagen"})`}</div>`;
+        container.appendChild(banner);
+
         const ul = document.createElement("ul"); ul.className = "birthday-list";
-        entries.slice(0, 15).forEach(item => {
-            ul.innerHTML += `<li class="birthday-row"><span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? " 🎉" : ""}</span><span class="birthday-date">${item.diffDays === 0 ? "Heute!" : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span></li>`;
+        entries.slice(0, 15).forEach((item, idx) => {
+            const li = document.createElement("li");
+            li.className = "birthday-row" + (idx === 0 ? " is-next" : "");
+            li.innerHTML = `<span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? " 🎉" : ""}</span><span class="birthday-date">${item.diffDays === 0 ? "Heute!" : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span>`;
+            ul.appendChild(li);
         });
         container.appendChild(ul);
     }
@@ -1468,6 +1626,26 @@
         }
     }
 
+    function isClubDocumentForActiveDepartment(doc) {
+        if (!doc || typeof doc !== "object") return false;
+        if (doc.allDepartments === true || doc.forAllDepartments === true || doc.scope === "all") return true;
+        const deptIds = [
+            ...extractIdList(doc.departmentIds),
+            ...extractIdList(doc.departments),
+            ...extractIdList(doc.sparten),
+            ...extractIdList(doc.departmentId),
+            ...extractIdList(doc.sparte)
+        ];
+        if (!deptIds.length) return true;
+        const activeLower = String(activeDepartmentId || "").toLowerCase();
+        const activeObj = departments.find(d => d.id === activeDepartmentId);
+        const activeNameLower = String(activeObj?.name || "").toLowerCase();
+        return deptIds.some(id => {
+            const l = id.toLowerCase();
+            return l === "all" || l === "alle" || l === activeLower || (activeNameLower && l === activeNameLower);
+        });
+    }
+
     const downloadUploadModal = document.getElementById("downloadUploadModal");
     document.getElementById("openUploadDownloadBtn").addEventListener("click", () => {
         document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
@@ -1504,16 +1682,16 @@
         const todayIso = formatDateISO(new Date());
         const deptItems = downloadsList.filter(d => !d.expiresAt || d.expiresAt >= todayIso).map(d => ({ ...d, _origin: "department" }));
         const centralItems = clubDocumentsList.filter(d => {
-            if (d.expiresAt && d.expiresAt < todayIso) return false;
-            if (d.allDepartments || !Array.isArray(d.departmentIds) || !d.departmentIds.length) return true;
-            return d.departmentIds.includes(activeDepartmentId);
+            if (d?.expiresAt && d.expiresAt < todayIso) return false;
+            return isClubDocumentForActiveDepartment(d);
         }).map(d => ({ ...d, _origin: "club" }));
-        const valid = [...deptItems, ...centralItems].sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+        const valid = [...deptItems, ...centralItems].sort((a, b) => (b.uploadedAt || b.createdAt || 0) - (a.uploadedAt || a.createdAt || 0));
         if (!valid.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>'; return; }
         valid.forEach(item => {
             const row = document.createElement("div"); row.className = "download-item";
             const badgeHtml = item._origin === "club" ? '<span class="doc-origin-pill">Gesamtverein</span>' : "";
-            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}${badgeHtml}</div><div class="download-meta">${escapeHtml(item.fileName || "")} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
+            const expiryText = item.expiresAt ? ` · Gültig bis ${formatDateDE(item.expiresAt)}` : "";
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}${badgeHtml}</div><div class="download-meta">${escapeHtml(item.fileName || "")}${expiryText}</div></div>`;
             const actions = document.createElement("div"); actions.className = "download-actions";
             const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn btn-primary"; openBtn.textContent = "Öffnen"; openBtn.onclick = () => openDownloadPreview(item);
             actions.appendChild(openBtn);
@@ -1707,7 +1885,9 @@
                 trainingSchedules = Array.isArray(club.trainingSchedules) ? club.trainingSchedules : Object.values(club.trainingSchedules);
             }
             if (club.documents && typeof club.documents === "object") {
-                clubDocumentsList = Array.isArray(club.documents) ? club.documents : Object.values(club.documents);
+                clubDocumentsList = Array.isArray(club.documents)
+                    ? club.documents.filter(Boolean)
+                    : Object.entries(club.documents).map(([id, d]) => ({ id, ...(d || {}) }));
             }
             if (club.members && typeof club.members === "object") membersMap = club.members;
             if (club.departments && typeof club.departments === "object") {
