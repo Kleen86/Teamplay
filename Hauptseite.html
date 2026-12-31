@@ -16,144 +16,6 @@
         })();
     </script>
     <link rel="stylesheet" href="styles.css">
-    <style>
-        header {
-            position: relative;
-            z-index: 30;
-            margin-bottom: 0;
-            border-bottom-left-radius: 0;
-            border-bottom-right-radius: 0;
-        }
-
-        .mgmt-tabs-bar {
-            position: relative;
-            z-index: 20;
-            margin-top: 0;
-            padding-top: 0.35rem;
-            padding-bottom: 0.35rem;
-            background: var(--surface, #ffffff);
-            border-top: 1px solid var(--crest-border, #c5dcf2);
-            border-bottom: 1px solid var(--crest-border, #c5dcf2);
-            box-shadow: 0 2px 8px rgba(8, 67, 125, 0.06);
-        }
-
-        .mgmt-scroll-body {
-            padding-top: 0.5rem;
-        }
-
-        .page-embed-frame {
-            width: 100%;
-            min-height: 82vh;
-            border: 0;
-            display: block;
-            background: transparent;
-            border-radius: 12px;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        .perm-assignment-card {
-            margin-top: 1.25rem;
-            padding: 1rem;
-            border: 1px solid var(--crest-border, #c5dcf2);
-            border-radius: 12px;
-            background: var(--crest-soft, #eef5fc);
-        }
-
-        .perm-assignment-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 0.75rem;
-            margin-top: 0.75rem;
-        }
-
-        .perm-assignment-field {
-            display: flex;
-            flex-direction: column;
-            gap: 0.3rem;
-        }
-
-        .perm-assignment-field label {
-            font-size: 0.82rem;
-            font-weight: 700;
-            color: var(--text, #0c2d4e);
-        }
-
-        .perm-assignment-field select {
-            padding: 0.5rem 0.65rem;
-            border-radius: 8px;
-            border: 1px solid var(--crest-border, #c5dcf2);
-            background: #ffffff;
-            color: var(--text, #0c2d4e);
-        }
-
-        .perm-status-msg {
-            margin-top: 0.6rem;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: var(--crest-dark, #08437d);
-        }
-
-        .perm-modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(8, 25, 48, 0.55);
-            z-index: 999;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 1rem;
-        }
-
-        .perm-modal-backdrop.is-open {
-            display: flex;
-        }
-
-        .perm-modal {
-            width: 100%;
-            max-width: 560px;
-            background: #ffffff;
-            color: var(--text, #0c2d4e);
-            border-radius: 14px;
-            padding: 1.25rem;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-        }
-
-        .perm-modal-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 0.85rem;
-        }
-
-        .perm-modal-rows {
-            display: flex;
-            flex-direction: column;
-            gap: 0.65rem;
-            max-height: 55vh;
-            overflow-y: auto;
-        }
-
-        .perm-modal-row {
-            display: grid;
-            grid-template-columns: 1fr 190px;
-            gap: 0.6rem;
-            align-items: center;
-            padding: 0.55rem 0.7rem;
-            border: 1px solid var(--crest-border, #c5dcf2);
-            border-radius: 8px;
-            background: var(--bg, #f4f8fd);
-        }
-
-        .perm-modal-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 0.5rem;
-            margin-top: 1rem;
-        }
-    </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
@@ -324,7 +186,7 @@
     const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
 
     const SUBMENU_PAGES = {
-        verein: { url: "Verein.html", title: "Verein" },
+        verein: { url: "Verein.html", title: "Verein", ownTabsBar: true },
         mitglieder: { url: "Mitglieder.html", title: "Mitglieder" },
         kassenbuch: { url: "Kassenbuch.html", title: "Kassenbuch" },
         mein_verein: { url: "MeinVerein.html", title: "Mein Verein" },
@@ -1165,12 +1027,15 @@
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
             const frame = document.getElementById("pageEmbedFrame");
             if (frame && data.height > 200) frame.style.height = `${data.height + 24}px`;
+        } else if (data.type === "teamplay:tabChange" && data.label) {
+            setHeaderTabSubtitle(data.label);
         }
     });
 
     function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, readOnly = false) {
         const pageCfg = SUBMENU_PAGES[pageKey];
         const slot = document.getElementById("embeddedPageSlot");
+        const tabsBarWrap = document.getElementById("mgmtTabsBarWrap");
         if (!slot || !pageCfg) return;
 
         const clubId = getActiveClubId();
@@ -1184,6 +1049,12 @@
 
         document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
         window.__activeDepartmentContext = deptContext;
+
+        // Seiten mit eigener Reiter-Leiste (wie Verein.html) behalten ihre Leiste direkt unter dem Header
+        const keepOwnTabsBar = Boolean(pageCfg.ownTabsBar);
+        if (keepOwnTabsBar) {
+            tabsBarWrap?.classList.add("hidden");
+        }
 
         slot.innerHTML = `
             <iframe
@@ -1206,7 +1077,7 @@
                         const hideStyle = fDoc.createElement("style");
                         hideStyle.setAttribute("data-host-embed-hide", "1");
                         hideStyle.textContent = `
-                            header, .sidebar, .sidebar-overlay, .mgmt-tabs-bar { display: none !important; }
+                            header, .sidebar, .sidebar-overlay${keepOwnTabsBar ? "" : ", .mgmt-tabs-bar"} { display: none !important; }
                             body { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; }
                             main, .mgmt-scroll-body, .page-stack, .container {
                                 max-width: 100% !important; width: 100% !important;
@@ -1219,12 +1090,14 @@
                         `;
                         fDoc.head?.appendChild(hideStyle);
                     }
-                    syncTabsBarFromFrame(frame, pageKey, (targetId, tabLabel) => {
-                        const targetBtn = fDoc.querySelector(`[data-club-tab="${targetId}"]`) || fDoc.querySelector(`[data-mgmt-tab="${targetId}"]`) || fDoc.getElementById(targetId);
-                        if (targetBtn && typeof targetBtn.click === "function") targetBtn.click();
-                        if (tabLabel) setHeaderTabSubtitle(tabLabel);
-                        setTimeout(() => resizeEmbedFrame(frame), 120);
-                    });
+                    if (!keepOwnTabsBar) {
+                        syncTabsBarFromFrame(frame, pageKey, (targetId, tabLabel) => {
+                            const targetBtn = fDoc.querySelector(`[data-club-tab="${targetId}"]`) || fDoc.querySelector(`[data-mgmt-tab="${targetId}"]`) || fDoc.getElementById(targetId);
+                            if (targetBtn && typeof targetBtn.click === "function") targetBtn.click();
+                            if (tabLabel) setHeaderTabSubtitle(tabLabel);
+                            setTimeout(() => resizeEmbedFrame(frame), 120);
+                        });
+                    }
                     const activeFrameTab = fDoc.querySelector(".mgmt-tabs-bar .mgmt-tab-btn.active, [data-club-tab].active, [data-mgmt-tab].active");
                     if (activeFrameTab?.textContent?.trim()) setHeaderTabSubtitle(activeFrameTab.textContent.trim());
                     resizeEmbedFrame(frame);
@@ -1232,7 +1105,7 @@
                     setTimeout(() => resizeEmbedFrame(frame), 1000);
                 }
             } catch (_) {
-                document.getElementById("mgmtTabsBarWrap")?.classList.add("hidden");
+                tabsBarWrap?.classList.add("hidden");
             }
             frame.contentWindow?.postMessage({ type: "teamplay:refresh", clubId, deptId: deptContext?.deptId || "", pageKey, readOnly }, "*");
         });
