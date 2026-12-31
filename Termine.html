@@ -37,38 +37,41 @@
     <link rel="stylesheet" href="styles.css">
     <style>
         .cal-tabs-bar {
-            background: var(--bg-surface);
-            border-bottom: 1px solid var(--crest-border);
-            padding: 0.45rem 1rem;
-            display: flex;
-            justify-content: center;
             position: sticky;
             top: 0;
-            z-index: 90;
-            box-shadow: 0 2px 8px rgba(8, 67, 125, 0.06);
+            z-index: 30;
+            margin: 0;
+            background: var(--bg-page);
+            border-bottom: 1px solid var(--crest-border);
+            padding: 0.55rem 1rem;
         }
         .cal-tabs-inner {
-            max-width: 1400px;
+            max-width: 1280px;
             width: 100%;
+            margin: 0 auto;
             display: flex;
-            gap: 0.5rem;
+            align-items: center;
+            gap: 0.55rem;
             flex-wrap: nowrap;
             overflow-x: auto;
             overflow-y: hidden;
             -webkit-overflow-scrolling: touch;
-            padding: 0.1rem 0;
+            padding: 0.05rem 0;
+            scrollbar-width: none;
         }
+        .cal-tabs-inner::-webkit-scrollbar { display: none; }
         .cal-tab-btn {
             border: 1px solid var(--crest-border);
             border-radius: 999px;
             background: var(--bg-surface);
-            color: var(--text-secondary);
-            padding: 0.42rem 0.95rem;
-            font-size: 0.86rem;
-            font-weight: 600;
+            color: var(--crest-dark);
+            padding: 0.48rem 1.05rem;
+            font-size: 0.88rem;
+            font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
             flex-shrink: 0;
+            box-shadow: 0 1px 4px rgba(8, 67, 125, 0.06);
             transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .cal-tab-btn:hover {
@@ -124,7 +127,7 @@
             flex-wrap: wrap;
             align-items: center;
             padding: 0.55rem 1.1rem 0;
-            max-width: 1400px;
+            max-width: 1280px;
             width: 100%;
             margin: 0 auto;
             font-size: 0.78rem;
@@ -135,8 +138,8 @@
 
         .cal-main {
             flex: 1;
-            padding: 0.75rem 1.1rem 1.35rem;
-            max-width: 1400px;
+            padding: 0.75rem 1rem 1.25rem;
+            max-width: 1280px;
             width: 100%;
             margin: 0 auto;
         }
@@ -468,7 +471,9 @@
         .team-pdf-tag.auswaerts { background: #fefce8; color: #854d0e; }
 
         @media (max-width: 768px) {
-            .toolbar, .cal-main, .legend, .cal-tabs-bar { padding-left: 0.65rem; padding-right: 0.65rem; }
+            .toolbar, .cal-main, .legend { padding-left: 0.75rem; padding-right: 0.75rem; }
+            .cal-tabs-bar { padding: 0.5rem 0.75rem; }
+            .cal-tab-btn { padding: 0.44rem 0.88rem; font-size: 0.84rem; }
             .week-row { grid-template-columns: 98px minmax(0, 1fr); }
             .month-grid { grid-template-rows: 32px repeat(6, 98px); }
             .day-cell { padding: 0.24rem; }
@@ -479,9 +484,9 @@
 <body data-theme="blue" class="theme-blue">
 
 <nav class="cal-tabs-bar" aria-label="Bereiche Termine">
-    <div class="cal-tabs-inner">
-        <button type="button" class="cal-tab-btn active" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
-        <button type="button" class="cal-tab-btn" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
+    <div class="cal-tabs-inner" role="tablist">
+        <button type="button" class="cal-tab-btn active" role="tab" data-calendar-tab="upcoming" id="calendarTabUpcoming">Anstehende Termine</button>
+        <button type="button" class="cal-tab-btn" role="tab" data-calendar-tab="calendar" id="calendarTabCalendar">Kalender</button>
     </div>
 </nav>
 
@@ -933,7 +938,9 @@
     function switchCalendarSubTab(subTab) {
         activeCalendarSubTab = subTab === "calendar" ? "calendar" : "upcoming";
         document.querySelectorAll("[data-calendar-tab]").forEach((btn) => {
-            btn.classList.toggle("active", btn.dataset.calendarTab === activeCalendarSubTab);
+            const isActive = btn.dataset.calendarTab === activeCalendarSubTab;
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-selected", String(isActive));
         });
         document.getElementById("upcomingEventsPanel").classList.toggle("hidden", activeCalendarSubTab !== "upcoming");
         document.getElementById("calendarGridPanel").classList.toggle("hidden", activeCalendarSubTab !== "calendar");
