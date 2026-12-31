@@ -19,20 +19,28 @@
     <style>
         html,
         body {
+            margin: 0;
+            padding: 0;
             max-width: 100%;
             overflow-x: clip;
+            overflow-y: auto;
             overscroll-behavior-y: none;
-        }
-        .mgmt-scroll-body {
-            min-height: 0;
             height: auto;
-            overflow: visible;
-            overscroll-behavior-y: none;
         }
-        .page-stack > section.hidden,
+
+        .mgmt-scroll-body,
+        .mgmt-scroll-body.is-embedded,
+        .page-stack,
+        .perm-table-wrap {
+            overflow: visible !important;
+            max-height: none !important;
+            height: auto !important;
+        }
+
         .hidden {
             display: none !important;
         }
+
         .perm-modal-backdrop.is-open {
             align-items: flex-start;
             padding-top: var(--host-modal-top-offset, 4.5rem);
@@ -41,17 +49,17 @@
         #embeddedSection {
             max-width: 100%;
             min-width: 0;
-            overflow: hidden;
+            overflow: visible;
         }
         .page-embed-frame {
             display: block;
             width: 100%;
             max-width: 100%;
-            height: 360px;
             border: 0;
             margin: 0;
             padding: 0;
-            overflow: hidden;
+            overflow: hidden !important;
+            height: auto;
         }
     </style>
 </head>
@@ -1129,34 +1137,43 @@
         });
     }
 
-    function applyFrameHeightValue(frame, heightPx) {
-        if (!frame) return;
-        const h = Math.max(180, Math.min(4000, Math.round(Number(heightPx) || 0)));
-        if (!h) return;
-        frame.dataset.reportedHeight = String(h);
-        frame.style.height = `${h + 6}px`;
-    }
-
-    function resizeEmbedFrame(frame) {
-        if (!frame) return;
-        const reported = Number(frame.dataset.reportedHeight || 0);
-        if (reported > 120) {
-            frame.style.height = `${reported + 6}px`;
-            return;
-        }
+    function measureFrameContentHeight(frame) {
+        if (!frame) return 0;
         try {
             const fDoc = frame.contentDocument;
-            if (!fDoc) return;
-            const main = fDoc.getElementById("mgmtScrollBody") || fDoc.body;
-            const rect = main ? main.getBoundingClientRect() : null;
-            const nav = fDoc.querySelector(".mgmt-tabs-bar");
-            const navH = nav ? nav.getBoundingClientRect().height : 0;
-            const h = Math.max(
-                rect ? Math.ceil(navH + rect.height + 12) : 0,
-                fDoc.body?.offsetHeight || 0
+            if (!fDoc?.body) return 0;
+
+            const activeSection = fDoc.querySelector("section:not(.hidden), main > div, #clubViewWrapper");
+            const bodyRect = fDoc.body.getBoundingClientRect();
+            const activeRect = activeSection ? activeSection.getBoundingClientRect() : bodyRect;
+            const nav = fDoc.querySelector(".mgmt-tabs-bar, .cal-tabs-bar");
+            const navHeight = nav ? nav.getBoundingClientRect().height : 0;
+
+            const sectionBottom = Math.max(0, activeRect.bottom - bodyRect.top);
+            const computedHeight = Math.max(
+                navHeight + sectionBottom,
+                fDoc.body.scrollHeight || 0
             );
-            if (h > 120) frame.style.height = `${h + 6}px`;
-        } catch (_) {}
+            return Math.max(200, Math.ceil(computedHeight + 8));
+        } catch (_) {
+            return 0;
+        }
+    }
+
+    function resizeEmbedFrame(frame, reportedHeight = null) {
+        if (!frame) return;
+        const measured = measureFrameContentHeight(frame);
+        let nextHeight = 0;
+
+        if (typeof reportedHeight === "number" && reportedHeight > 120) {
+            nextHeight = measured > 0 ? Math.min(measured, Math.ceil(reportedHeight)) : Math.ceil(reportedHeight);
+        } else if (measured > 0) {
+            nextHeight = measured;
+        }
+
+        if (nextHeight > 120) {
+            frame.style.height = `${nextHeight}px`;
+        }
     }
 
     function attachFrameResizeObserver(frame) {
@@ -1167,13 +1184,9 @@
         try {
             const fDoc = frame?.contentDocument;
             const fWin = frame?.contentWindow;
-            const target = fDoc?.getElementById("mgmtScrollBody") || fDoc?.body;
-            if (!target || !fWin?.ResizeObserver) return;
-            embedResizeObserver = new fWin.ResizeObserver(() => {
-                delete frame.dataset.reportedHeight;
-                resizeEmbedFrame(frame);
-            });
-            embedResizeObserver.observe(target);
+            if (!fDoc?.body || !fWin?.ResizeObserver) return;
+            embedResizeObserver = new fWin.ResizeObserver(() => resizeEmbedFrame(frame));
+            embedResizeObserver.observe(fDoc.body);
         } catch (_) {}
     }
 
@@ -1197,6 +1210,11 @@
                 const st = fDoc.createElement("style");
                 st.setAttribute("data-host-minimal-patches", "1");
                 st.textContent = `
+                    html, body, .mgmt-scroll-body, .page-stack {
+                        overflow: visible !important;
+                        max-height: none !important;
+                        height: auto !important;
+                    }
                     .roles-dept-col,
                     .role-dept-row,
                     [data-role-dept-field],
@@ -1323,8 +1341,9 @@
     }, { passive: true });
 
     window.addEventListener("resize", () => {
-        if (activeChildModalOpen) {
-            const frame = document.getElementById("pageEmbedFrame");
+        const frame = document.getElementById("pageEmbedFrame");
+        if (frame) resizeEmbedFrame(frame);
+        if (activeChildModalOpen && frame) {
             sendHostViewportToFrame(frame);
         }
     }, { passive: true });
@@ -1366,7 +1385,7 @@
         const frame = findFrameForMessageSource(event.source);
 
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
-            applyFrameHeightValue(frame, data.height);
+            if (frame && data.height > 120) resizeEmbedFrame(frame, data.height);
         } else if (data.type === "teamplay:modalState") {
             activeChildModalOpen = Boolean(data.open);
             if (activeChildModalOpen && frame) {
@@ -1422,6 +1441,7 @@
 
         if (isSamePage && existingFrame && currentFrameSignature === signature && !forceReload) {
             applyFrameMinimalPatches(existingFrame);
+            resizeEmbedFrame(existingFrame);
             existingFrame.contentWindow?.postMessage({
                 type: "teamplay:rolesSynced",
                 clubId,
@@ -1474,7 +1494,7 @@
                 data-dept-id="${escapeAttr(deptId)}"
                 src="${escapeAttr(requestUrl)}"
                 title="${escapeAttr(fallbackTitle || pageCfg.title)}"
-                style="display:block;width:100%;border:0;margin:0;padding:0;"
+                style="display:block;width:100%;border:0;margin:0;padding:0;overflow:hidden;"
             ></iframe>
         `;
 
@@ -1498,14 +1518,13 @@
                             header, .sidebar, .sidebar-overlay {
                                 display: none !important;
                             }
-                            html, body {
+                            html, body, .mgmt-scroll-body, .page-stack {
                                 padding: 0 !important;
                                 margin: 0 !important;
                                 max-width: 100% !important;
+                                overflow: visible !important;
+                                max-height: none !important;
                                 height: auto !important;
-                                min-height: 0 !important;
-                                overflow-x: clip !important;
-                                overscroll-behavior-y: none !important;
                                 background: transparent !important;
                             }
                             #clubViewWrapper {
