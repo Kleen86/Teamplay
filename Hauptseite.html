@@ -1020,12 +1020,33 @@
         } catch (_) {}
     }
 
+    function findFrameForMessageSource(sourceWin) {
+        const frames = Array.from(document.querySelectorAll("iframe"));
+        const match = frames.find(f => f.contentWindow && f.contentWindow === sourceWin);
+        return match || document.getElementById("pageEmbedFrame");
+    }
+
     window.addEventListener("message", (event) => {
         const data = event.data;
         if (!data || typeof data !== "object") return;
-        const frame = document.getElementById("pageEmbedFrame");
+        const frame = findFrameForMessageSource(event.source);
+
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
             if (frame && data.height > 200) frame.style.height = `${data.height + 24}px`;
+        } else if (data.type === "teamplay:requestModalOffset" && frame) {
+            const headerEl = document.getElementById("mainHeader");
+            const headerBottom = headerEl ? Math.max(0, headerEl.getBoundingClientRect().bottom) : 0;
+            const rect = frame.getBoundingClientRect();
+            const safeTop = Math.max(16, headerBottom + 12);
+            const topPx = Math.max(safeTop, -rect.top + safeTop);
+            const visibleBottom = Math.min(window.innerHeight - 16, rect.bottom);
+            const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
+
+            frame.contentWindow?.postMessage({
+                type: "teamplay:modalOffset",
+                topPx: Math.round(topPx),
+                maxHeightPx: Math.round(availableHeight)
+            }, "*");
         }
     });
 
