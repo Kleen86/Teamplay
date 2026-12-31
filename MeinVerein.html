@@ -94,6 +94,22 @@
             }
         }
 
+        /* Modalfenster oben fixieren und Rückkopplung mit Frame-Resize verhindern */
+        .modal-overlay {
+            position: fixed !important;
+            inset: 0 !important;
+            overflow-y: auto;
+            align-items: flex-start !important;
+            justify-content: center;
+            padding: var(--host-modal-top, 1.5rem) 0.75rem 2rem;
+            z-index: 9999;
+        }
+        .modal-overlay .modal {
+            margin: 0 auto;
+            max-height: calc(100dvh - var(--host-modal-top, 1.5rem) - 2.5rem);
+            overflow-y: auto;
+        }
+
         .btn-link-create {
             background: linear-gradient(135deg, #072f5f 0%, #1266b8 55%, #5aa9f5 100%);
             color: #ffffff;
@@ -740,6 +756,48 @@
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
+    let modalStateTimer = null;
+    let lastReportedModalOpen = null;
+    function setHostModalOpen(isOpen) {
+        const nextOpen = Boolean(isOpen);
+        if (nextOpen === lastReportedModalOpen) return;
+        lastReportedModalOpen = nextOpen;
+        clearTimeout(modalStateTimer);
+        modalStateTimer = setTimeout(() => {
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: "teamplay:modalState", open: nextOpen }, "*");
+                }
+            } catch (_) {}
+        }, 30);
+    }
+
+    function syncModalOverlayState() {
+        const anyOpen = Boolean(document.querySelector(".modal-overlay.open"));
+        setHostModalOpen(anyOpen);
+    }
+
+    function openModalOverlay(overlayEl) {
+        if (!overlayEl) return;
+        overlayEl.classList.add("open");
+        syncModalOverlayState();
+    }
+
+    function closeModalOverlay(overlayEl) {
+        if (!overlayEl) return;
+        overlayEl.classList.remove("open");
+        syncModalOverlayState();
+    }
+
+    window.addEventListener("message", (event) => {
+        const data = event.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalOffset") {
+            const clampedTop = Math.min(Math.max(16, Number(data.topPx) || 24), 120);
+            document.documentElement.style.setProperty("--host-modal-top", `${clampedTop}px`);
+        }
+    });
+
     function loadLocalState() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -774,6 +832,7 @@
     if (Array.isArray(localInit.socialMediaList)) socialMediaList = localInit.socialMediaList;
 
     function notifyHostHeight() {
+        if (document.querySelector(".modal-overlay.open")) return;
         try {
             if (window.parent && window.parent !== window) {
                 const h = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
@@ -938,7 +997,7 @@
         activePollVotersModal = null;
         activeAttendeesModalKey = sessionKey;
         renderAttendeesModal();
-        attendeesModal.classList.add("open");
+        openModalOverlay(attendeesModal);
     }
 
     function renderAttendeesModal() {
@@ -959,7 +1018,7 @@
     }
 
     document.getElementById("closeAttendeesModal").addEventListener("click", () => {
-        attendeesModal.classList.remove("open");
+        closeModalOverlay(attendeesModal);
         activeAttendeesModalKey = null;
         activePollVotersModal = null;
     });
@@ -1130,9 +1189,9 @@
     document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => {
         renderHallsSelect();
         document.getElementById("trainingDate").value = formatDateISO(new Date());
-        trainingModal.classList.add("open");
+        openModalOverlay(trainingModal);
     });
-    document.getElementById("closeTrainingModal").addEventListener("click", () => trainingModal.classList.remove("open"));
+    document.getElementById("closeTrainingModal").addEventListener("click", () => closeModalOverlay(trainingModal));
     document.getElementById("trainingForm").addEventListener("submit", async e => {
         e.preventDefault();
         const date = document.getElementById("trainingDate").value;
@@ -1158,7 +1217,7 @@
             createdBy: currentUser.uid,
             attendees: {}
         });
-        trainingModal.classList.remove("open");
+        closeModalOverlay(trainingModal);
         document.getElementById("trainingForm").reset();
         renderClubView();
     });
@@ -1187,8 +1246,8 @@
     }
     document.getElementById("addPollOptionBtn").addEventListener("click", () => { if (pollOptionCount < POLL_MAX_OPTIONS) { pollOptionCount++; renderPollOptionInputs(); } });
     document.getElementById("removePollOptionBtn").addEventListener("click", () => { if (pollOptionCount > POLL_MIN_OPTIONS) { pollOptionCount--; renderPollOptionInputs(); } });
-    document.getElementById("openCreatePollBtn").addEventListener("click", () => { setFeedback("pollFeedback", ""); pollCreateModal.classList.add("open"); });
-    document.getElementById("closePollCreateModal").addEventListener("click", () => pollCreateModal.classList.remove("open"));
+    document.getElementById("openCreatePollBtn").addEventListener("click", () => { setFeedback("pollFeedback", ""); openModalOverlay(pollCreateModal); });
+    document.getElementById("closePollCreateModal").addEventListener("click", () => closeModalOverlay(pollCreateModal));
     document.getElementById("pollCreateForm").addEventListener("submit", async e => {
         e.preventDefault();
         const question = document.getElementById("pollQuestion").value.trim();
@@ -1202,7 +1261,7 @@
         saveLocalState();
         const clubId = getActiveClubId();
         if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${id}`, poll); } catch (_) {} }
-        pollCreateModal.classList.remove("open");
+        closeModalOverlay(pollCreateModal);
         document.getElementById("pollCreateForm").reset();
         initPollDefaults();
         renderPollsTab();
@@ -1226,7 +1285,7 @@
         activeAttendeesModalKey = null;
         activePollVotersModal = { pollId, optionIdx };
         renderPollVotersModal();
-        attendeesModal.classList.add("open");
+        openModalOverlay(attendeesModal);
     }
     function renderPollVotersModal() {
         if (!activePollVotersModal || !attendeesModal.classList.contains("open")) return;
@@ -1323,7 +1382,7 @@
 
     function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
     function closeDocPreview() {
-        previewToken++; docPreviewModal.classList.remove("open"); docPreviewBody.innerHTML = ""; docPreviewBody.classList.remove("pdf-mode");
+        previewToken++; closeModalOverlay(docPreviewModal); docPreviewBody.innerHTML = ""; docPreviewBody.classList.remove("pdf-mode");
         previewDownloadBtn.classList.add("hidden"); previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download"); clearPreviewBlobUrl();
     }
     document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
@@ -1332,7 +1391,7 @@
     async function openPdfBlobPreviewModal(title, blob, filename) {
         closeDocPreview(); const token = ++previewToken; clearPreviewBlobUrl(); activePreviewBlobUrl = URL.createObjectURL(blob);
         docPreviewTitle.textContent = title; docPreviewBody.classList.add("pdf-mode"); docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
-        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename; previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename; previewDownloadBtn.classList.remove("hidden"); openModalOverlay(docPreviewModal);
         try {
             const pdfjsLib = await ensurePdfJsLoaded();
             const pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
@@ -1355,7 +1414,7 @@
         const mime = item.mimeType || ""; const title = item.title || item.fileName || "Dokument";
         if (mime.startsWith("image/")) {
             closeDocPreview(); docPreviewTitle.textContent = title; docPreviewBody.innerHTML = `<img src="${item.dataUrl}" alt="${escapeHtml(title)}">`;
-            previewDownloadBtn.href = item.dataUrl; previewDownloadBtn.download = item.fileName || "download"; previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+            previewDownloadBtn.href = item.dataUrl; previewDownloadBtn.download = item.fileName || "download"; previewDownloadBtn.classList.remove("hidden"); openModalOverlay(docPreviewModal);
         } else if (mime === "application/pdf") {
             fetch(item.dataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, item.fileName || "dokument.pdf"));
         } else {
@@ -1381,9 +1440,9 @@
     document.getElementById("openUploadDownloadBtn").addEventListener("click", () => {
         document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
         setFeedback("downloadFeedback", "");
-        downloadUploadModal.classList.add("open");
+        openModalOverlay(downloadUploadModal);
     });
-    document.getElementById("closeDownloadUploadModal").addEventListener("click", () => downloadUploadModal.classList.remove("open"));
+    document.getElementById("closeDownloadUploadModal").addEventListener("click", () => closeModalOverlay(downloadUploadModal));
     document.getElementById("downloadUploadForm").addEventListener("submit", e => {
         e.preventDefault();
         const file = document.getElementById("downloadFile").files?.[0]; if (!file) return;
@@ -1400,7 +1459,7 @@
             saveLocalState();
             const clubId = getActiveClubId();
             if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/downloads/${id}`, item); } catch (_) {} }
-            downloadUploadModal.classList.remove("open");
+            closeModalOverlay(downloadUploadModal);
             document.getElementById("downloadUploadForm").reset();
             renderDownloadsTab();
         };
@@ -1461,10 +1520,10 @@
     document.getElementById("openCreateLinkBtn").addEventListener("click", () => {
         setFeedback("linkFeedback", "");
         linkCreateForm.reset();
-        linkCreateModal.classList.add("open");
+        openModalOverlay(linkCreateModal);
         linkDescriptionInput.focus();
     });
-    document.getElementById("closeLinkCreateModal").addEventListener("click", () => linkCreateModal.classList.remove("open"));
+    document.getElementById("closeLinkCreateModal").addEventListener("click", () => closeModalOverlay(linkCreateModal));
     linkCreateForm.addEventListener("submit", async e => {
         e.preventDefault();
         const description = linkDescriptionInput.value.trim();
@@ -1477,7 +1536,7 @@
         saveLocalState();
         const clubId = getActiveClubId();
         if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/links/${id}`, item); } catch (_) {} }
-        linkCreateModal.classList.remove("open");
+        closeModalOverlay(linkCreateModal);
         linkCreateForm.reset();
         renderLinksTab();
     });
@@ -1547,10 +1606,10 @@
         socialMediaForm.reset();
         socialPlatformSelect.value = "instagram";
         updateSocialHint();
-        socialMediaModal.classList.add("open");
+        openModalOverlay(socialMediaModal);
         socialPathInput.focus();
     });
-    document.getElementById("closeSocialMediaModal").addEventListener("click", () => socialMediaModal.classList.remove("open"));
+    document.getElementById("closeSocialMediaModal").addEventListener("click", () => closeModalOverlay(socialMediaModal));
     socialPlatformSelect.addEventListener("change", updateSocialHint);
 
     socialMediaForm.addEventListener("submit", async e => {
@@ -1566,7 +1625,7 @@
         saveLocalState();
         const clubId = getActiveClubId();
         if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/socialMedia/${id}`, item); } catch (_) {} }
-        socialMediaModal.classList.remove("open");
+        closeModalOverlay(socialMediaModal);
         socialMediaForm.reset();
         renderSocialMediaTab();
     });
