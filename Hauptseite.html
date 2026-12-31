@@ -17,30 +17,6 @@
     </script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        html,
-        body {
-            margin: 0;
-            padding: 0;
-            max-width: 100%;
-            overflow-x: clip;
-            overflow-y: auto;
-            overscroll-behavior-y: none;
-            height: auto;
-        }
-
-        .mgmt-scroll-body,
-        .mgmt-scroll-body.is-embedded,
-        .page-stack,
-        .perm-table-wrap {
-            overflow: visible !important;
-            max-height: none !important;
-            height: auto !important;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
         .perm-modal-backdrop.is-open {
             align-items: flex-start;
             padding-top: var(--host-modal-top-offset, 4.5rem);
@@ -49,7 +25,7 @@
         #embeddedSection {
             max-width: 100%;
             min-width: 0;
-            overflow: visible;
+            overflow-x: clip;
         }
         .page-embed-frame {
             display: block;
@@ -58,8 +34,7 @@
             border: 0;
             margin: 0;
             padding: 0;
-            overflow: hidden !important;
-            height: auto;
+            overflow: hidden;
         }
     </style>
 </head>
@@ -1137,43 +1112,18 @@
         });
     }
 
-    function measureFrameContentHeight(frame) {
-        if (!frame) return 0;
+    function resizeEmbedFrame(frame) {
+        if (!frame) return;
         try {
             const fDoc = frame.contentDocument;
-            if (!fDoc?.body) return 0;
-
-            const activeSection = fDoc.querySelector("section:not(.hidden), main > div, #clubViewWrapper");
-            const bodyRect = fDoc.body.getBoundingClientRect();
-            const activeRect = activeSection ? activeSection.getBoundingClientRect() : bodyRect;
-            const nav = fDoc.querySelector(".mgmt-tabs-bar, .cal-tabs-bar");
-            const navHeight = nav ? nav.getBoundingClientRect().height : 0;
-
-            const sectionBottom = Math.max(0, activeRect.bottom - bodyRect.top);
-            const computedHeight = Math.max(
-                navHeight + sectionBottom,
-                fDoc.body.scrollHeight || 0
+            if (!fDoc) return;
+            const h = Math.max(
+                fDoc.body?.scrollHeight || 0,
+                fDoc.documentElement?.scrollHeight || 0,
+                fDoc.body?.offsetHeight || 0
             );
-            return Math.max(200, Math.ceil(computedHeight + 8));
-        } catch (_) {
-            return 0;
-        }
-    }
-
-    function resizeEmbedFrame(frame, reportedHeight = null) {
-        if (!frame) return;
-        const measured = measureFrameContentHeight(frame);
-        let nextHeight = 0;
-
-        if (typeof reportedHeight === "number" && reportedHeight > 120) {
-            nextHeight = measured > 0 ? Math.min(measured, Math.ceil(reportedHeight)) : Math.ceil(reportedHeight);
-        } else if (measured > 0) {
-            nextHeight = measured;
-        }
-
-        if (nextHeight > 120) {
-            frame.style.height = `${nextHeight}px`;
-        }
+            if (h > 120) frame.style.height = `${h + 24}px`;
+        } catch (_) {}
     }
 
     function attachFrameResizeObserver(frame) {
@@ -1210,11 +1160,6 @@
                 const st = fDoc.createElement("style");
                 st.setAttribute("data-host-minimal-patches", "1");
                 st.textContent = `
-                    html, body, .mgmt-scroll-body, .page-stack {
-                        overflow: visible !important;
-                        max-height: none !important;
-                        height: auto !important;
-                    }
                     .roles-dept-col,
                     .role-dept-row,
                     [data-role-dept-field],
@@ -1254,6 +1199,7 @@
             const clampedTop = Math.max(16, Math.min(180, Math.round(Number(topPx) || 72)));
             fDoc.documentElement.style.setProperty("--host-fixed-modal-top", `${clampedTop}px`);
 
+            // Entfernt den Hinweis zur Ablage neuer Sparten
             fDoc.querySelectorAll("p, small, span, div, li").forEach(el => {
                 if (el.children.length > 0) return;
                 const txt = (el.textContent || "").trim();
@@ -1262,6 +1208,7 @@
                 }
             });
 
+            // Button "Umbenennen" in der Spartenanlage auf Stiftsymbol ändern
             fDoc.querySelectorAll("button, a").forEach(btn => {
                 const txt = (btn.textContent || "").trim();
                 if (txt === "Umbenennen") {
@@ -1271,6 +1218,7 @@
                 }
             });
 
+            // Im Reiter Dokumente: Sparten-ID auf Namen mappen & Dateinamen aus der Zuordnung entfernen
             fDoc.querySelectorAll("select option").forEach(opt => {
                 const val = (opt.value || "").trim();
                 const lbl = (opt.textContent || "").trim();
@@ -1306,6 +1254,7 @@
         const scrollTop = window.scrollY || window.pageYOffset || 0;
         const viewportHeight = window.innerHeight || 800;
         const safeTop = Math.max(16, headerBottom + 12);
+        // Deckeln statt endlos addieren, damit das Modalfenster nicht nach unten wegläuft
         const topPx = Math.max(safeTop, Math.min(180, safeTop));
         const visibleBottom = Math.min(viewportHeight - 16, rect.bottom);
         const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
@@ -1341,9 +1290,8 @@
     }, { passive: true });
 
     window.addEventListener("resize", () => {
-        const frame = document.getElementById("pageEmbedFrame");
-        if (frame) resizeEmbedFrame(frame);
-        if (activeChildModalOpen && frame) {
+        if (activeChildModalOpen) {
+            const frame = document.getElementById("pageEmbedFrame");
             sendHostViewportToFrame(frame);
         }
     }, { passive: true });
@@ -1385,7 +1333,7 @@
         const frame = findFrameForMessageSource(event.source);
 
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
-            if (frame && data.height > 120) resizeEmbedFrame(frame, data.height);
+            if (frame && data.height > 120) frame.style.height = `${data.height + 24}px`;
         } else if (data.type === "teamplay:modalState") {
             activeChildModalOpen = Boolean(data.open);
             if (activeChildModalOpen && frame) {
@@ -1441,7 +1389,6 @@
 
         if (isSamePage && existingFrame && currentFrameSignature === signature && !forceReload) {
             applyFrameMinimalPatches(existingFrame);
-            resizeEmbedFrame(existingFrame);
             existingFrame.contentWindow?.postMessage({
                 type: "teamplay:rolesSynced",
                 clubId,
@@ -1494,7 +1441,7 @@
                 data-dept-id="${escapeAttr(deptId)}"
                 src="${escapeAttr(requestUrl)}"
                 title="${escapeAttr(fallbackTitle || pageCfg.title)}"
-                style="display:block;width:100%;border:0;margin:0;padding:0;overflow:hidden;"
+                style="display:block;width:100%;border:0;margin:0;padding:0;"
             ></iframe>
         `;
 
@@ -1518,13 +1465,11 @@
                             header, .sidebar, .sidebar-overlay {
                                 display: none !important;
                             }
-                            html, body, .mgmt-scroll-body, .page-stack {
+                            html, body {
                                 padding: 0 !important;
                                 margin: 0 !important;
                                 max-width: 100% !important;
-                                overflow: visible !important;
-                                max-height: none !important;
-                                height: auto !important;
+                                overflow-x: clip !important;
                                 background: transparent !important;
                             }
                             #clubViewWrapper {
@@ -1681,7 +1626,6 @@
         btn.classList.add("is-active");
         activeMenuSelection = { permKey: key, baseKey, deptId };
         setHeaderTabSubtitle(btn.dataset.section || "");
-        window.scrollTo(0, 0);
         enforcePermissions(true);
         toggleSidebar(false);
     }
