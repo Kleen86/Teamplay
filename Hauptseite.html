@@ -19,7 +19,7 @@
 </head>
 <body data-theme="blue" class="theme-blue">
 
-<header>
+<header id="mainHeader">
     <div class="header-left">
         <button type="button" class="burger-btn" id="openSidebar" title="Menü">☰</button>
         <div class="header-titles">
@@ -71,7 +71,7 @@
 </aside>
 
 <nav class="mgmt-tabs-bar hidden" aria-label="Verwaltungsbereiche" id="mgmtTabsBarWrap">
-    <div class="mgmt-tabs-scroll" id="mgmtTabsBar"></div>
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar" role="tablist"></div>
 </nav>
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
@@ -218,6 +218,9 @@
     window.__hauptseiteEmbedMode = true;
     window.__activeDepartmentContext = null;
 
+    let embedResizeObserver = null;
+    let currentFramePageKey = "";
+
     const cfg = {
         activeRole: "Admin",
         hideLocked: true,
@@ -255,6 +258,22 @@
     let currentClubTheme = "blue";
     let loadedDepartments = [];
     let memberRolesMap = loadMemberRolesMap();
+
+    function syncTabsBarOffset() {
+        const header = document.getElementById("mainHeader");
+        const barWrap = document.getElementById("mgmtTabsBarWrap");
+        if (!header || !barWrap) return;
+        const h = Math.round(header.getBoundingClientRect().height || 58);
+        barWrap.style.top = `${h}px`;
+    }
+
+    function setTabsBarVisible(visible, embeddedScroll = false) {
+        const barWrap = document.getElementById("mgmtTabsBarWrap");
+        const scrollBody = document.getElementById("mgmtScrollBody");
+        if (barWrap) barWrap.classList.toggle("hidden", !visible);
+        if (scrollBody) scrollBody.classList.toggle("is-embedded", Boolean(visible && embeddedScroll));
+        syncTabsBarOffset();
+    }
 
     function slugKey(label) {
         return String(label || "")
@@ -460,8 +479,8 @@
             return;
         }
         currentClubLogoUrl = cleanUrl;
-        img.onload = () => { img.classList.add("is-visible"); if (fallback) fallback.style.display = "none"; };
-        img.onerror = () => { img.classList.remove("is-visible"); if (fallback) fallback.style.display = ""; };
+        img.onload = () => { img.classList.add("is-visible"); if (fallback) fallback.style.display = "none"; syncTabsBarOffset(); };
+        img.onerror = () => { img.classList.remove("is-visible"); if (fallback) fallback.style.display = ""; syncTabsBarOffset(); };
         img.src = cleanUrl;
     }
 
@@ -679,6 +698,7 @@
             tabOnlyEl.textContent = (tabLabel || "Spartenmitglieder").trim();
             tabOnlyEl.style.display = isDeptMgmtOnlyTabHeader ? "inline-flex" : "none";
         }
+        syncTabsBarOffset();
     }
 
     function syncHostHeaderNow() {
@@ -699,6 +719,7 @@
             if (tabOnlyEl) tabOnlyEl.style.display = "none";
         }
         applyHeaderLogo();
+        syncTabsBarOffset();
     }
 
     function setHeaderTabSubtitle(label) {
@@ -998,7 +1019,21 @@
             const fDoc = frame.contentDocument;
             if (!fDoc) return;
             const h = Math.max(fDoc.body?.scrollHeight || 0, fDoc.documentElement?.scrollHeight || 0);
-            if (h > 200) frame.style.height = `${h + 32}px`;
+            if (h > 200) frame.style.height = `${h + 28}px`;
+        } catch (_) {}
+    }
+
+    function attachFrameResizeObserver(frame) {
+        if (embedResizeObserver) {
+            embedResizeObserver.disconnect();
+            embedResizeObserver = null;
+        }
+        try {
+            const fDoc = frame?.contentDocument;
+            const fWin = frame?.contentWindow;
+            if (!fDoc?.body || !fWin?.ResizeObserver) return;
+            embedResizeObserver = new fWin.ResizeObserver(() => resizeEmbedFrame(frame));
+            embedResizeObserver.observe(fDoc.body);
         } catch (_) {}
     }
 
@@ -1009,7 +1044,6 @@
         const seen = new Set();
         raw.forEach(btn => {
             if (seen.has(btn)) return;
-            // Nur echte Tab-Leisten berücksichtigen, nicht beliebige Action-Buttons
             const parent = btn.closest(".mgmt-tabs-bar, .tabs, .tab-bar, .view-tabs, .sub-tabs, [role='tablist']");
             const hasTabAttr = btn.hasAttribute("data-club-tab") || btn.hasAttribute("data-mgmt-tab") || btn.hasAttribute("data-tab") || btn.getAttribute("role") === "tab";
             if (!parent && !hasTabAttr) return;
@@ -1020,16 +1054,44 @@
         return unique;
     }
 
-    function syncTabsBarFromFrame(frame, pageKey, onSelectTab) {
+    function renderHostTabs(tabDefs, pageKey, onSelectTab) {
         const bar = document.getElementById("mgmtTabsBar");
-        const wrap = document.getElementById("mgmtTabsBarWrap");
-        if (!bar || !wrap) return;
+        if (!bar) return;
+        if (!Array.isArray(tabDefs) || !tabDefs.length) {
+            bar.innerHTML = "";
+            setTabsBarVisible(false, false);
+            return;
+        }
+        bar.innerHTML = tabDefs.map((t, idx) => `
+            <button type="button"
+                role="tab"
+                aria-selected="${t.active ? "true" : "false"}"
+                class="mgmt-tab-btn ${t.active ? "active" : ""}"
+                data-embed-tab="${escapeAttr(t.id || `tab_${idx}`)}"
+                data-perm-key="${escapeAttr(pageKey)}">${escapeHtml(t.label)}</button>
+        `).join("");
+        setTabsBarVisible(true, true);
+
+        bar.querySelectorAll("[data-embed-tab]").forEach((btn, idx) => {
+            btn.addEventListener("click", () => {
+                const targetId = btn.dataset.embedTab;
+                const tabLabel = btn.textContent.trim();
+                bar.querySelectorAll("[data-embed-tab]").forEach(b => {
+                    const isAct = b === btn;
+                    b.classList.toggle("active", isAct);
+                    b.setAttribute("aria-selected", String(isAct));
+                });
+                onSelectTab(targetId, tabLabel, idx);
+            });
+        });
+    }
+
+    function syncTabsBarFromFrame(frame, pageKey, onSelectTab) {
         try {
             const fDoc = frame?.contentDocument;
             const frameTabs = collectFrameTabButtons(fDoc);
             if (!frameTabs.length) {
-                bar.innerHTML = "";
-                wrap.classList.add("hidden");
+                renderHostTabs([], pageKey, onSelectTab);
                 return;
             }
             const tabDefs = frameTabs.map((btn, idx) => ({
@@ -1037,30 +1099,44 @@
                 label: (btn.textContent || `Reiter ${idx + 1}`).trim(),
                 active: btn.classList.contains("active") || btn.classList.contains("is-active") || btn.getAttribute("aria-selected") === "true" || idx === 0
             }));
-            bar.innerHTML = tabDefs.map(t => `
-                <button type="button" class="mgmt-tab-btn ${t.active ? "active" : ""}" data-embed-tab="${escapeAttr(t.id)}" data-perm-key="${escapeAttr(pageKey)}">${escapeHtml(t.label)}</button>
-            `).join("");
-            wrap.classList.remove("hidden");
-            bar.querySelectorAll("[data-embed-tab]").forEach((btn, idx) => {
-                btn.addEventListener("click", () => {
-                    const targetId = btn.dataset.embedTab;
-                    const tabLabel = btn.textContent.trim();
-                    bar.querySelectorAll("[data-embed-tab]").forEach(b => b.classList.toggle("active", b === btn));
-                    onSelectTab(targetId, tabLabel, idx);
-                });
-            });
+            renderHostTabs(tabDefs, pageKey, onSelectTab);
         } catch (_) {
-            bar.innerHTML = "";
-            wrap.classList.add("hidden");
+            renderHostTabs([], pageKey, onSelectTab);
         }
+    }
+
+    function triggerFrameTabById(frame, targetId, tabLabel, idx) {
+        try {
+            const fDoc = frame?.contentDocument;
+            if (!fDoc) return;
+            const frameTabs = collectFrameTabButtons(fDoc);
+            const targetBtn =
+                fDoc.querySelector(`[data-club-tab="${targetId}"]`) ||
+                fDoc.querySelector(`[data-mgmt-tab="${targetId}"]`) ||
+                fDoc.querySelector(`[data-tab="${targetId}"]`) ||
+                fDoc.querySelector(`[data-view="${targetId}"]`) ||
+                fDoc.getElementById(targetId) ||
+                frameTabs[idx];
+            if (targetBtn && typeof targetBtn.click === "function") {
+                targetBtn.click();
+                targetBtn.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            frame.contentWindow?.postMessage({ type: "teamplay:selectTab", tabId: targetId, index: idx }, "*");
+            if (tabLabel) setHeaderTabSubtitle(tabLabel);
+            setTimeout(() => resizeEmbedFrame(frame), 120);
+        } catch (_) {}
     }
 
     window.addEventListener("message", (event) => {
         const data = event.data;
         if (!data || typeof data !== "object") return;
+        const frame = document.getElementById("pageEmbedFrame");
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
-            const frame = document.getElementById("pageEmbedFrame");
             if (frame && data.height > 200) frame.style.height = `${data.height + 24}px`;
+        } else if (data.type === "teamplay:tabs" && Array.isArray(data.tabs) && frame) {
+            renderHostTabs(data.tabs, currentFramePageKey, (targetId, tabLabel, idx) => {
+                triggerFrameTabById(frame, targetId, tabLabel, idx);
+            });
         }
     });
 
@@ -1069,6 +1145,7 @@
         const slot = document.getElementById("embeddedPageSlot");
         if (!slot || !pageCfg) return;
 
+        currentFramePageKey = pageKey;
         const clubId = getActiveClubId();
         if (clubId) sessionStorage.setItem("activeClubId", clubId);
         if (deptContext?.deptId) sessionStorage.setItem("activeDeptId", deptContext.deptId);
@@ -1121,7 +1198,7 @@
                             main, .mgmt-scroll-body, .page-stack, .container {
                                 max-width: 100% !important;
                                 width: 100% !important;
-                                padding: 0.75rem 0.9rem 1.25rem !important;
+                                padding: 0.65rem 0.85rem 1.15rem !important;
                                 margin: 0 !important;
                             }
                             ${readOnly ? `
@@ -1132,23 +1209,10 @@
                         fDoc.head?.appendChild(hideStyle);
                     }
 
-                    const frameTabs = collectFrameTabButtons(fDoc);
-                    syncTabsBarFromFrame(frame, pageKey, (targetId, tabLabel, idx) => {
-                        const targetBtn =
-                            fDoc.querySelector(`[data-club-tab="${targetId}"]`) ||
-                            fDoc.querySelector(`[data-mgmt-tab="${targetId}"]`) ||
-                            fDoc.querySelector(`[data-tab="${targetId}"]`) ||
-                            fDoc.querySelector(`[data-view="${targetId}"]`) ||
-                            fDoc.getElementById(targetId) ||
-                            frameTabs[idx];
-                        if (targetBtn && typeof targetBtn.click === "function") {
-                            targetBtn.click();
-                            targetBtn.dispatchEvent(new Event("change", { bubbles: true }));
-                        }
-                        if (tabLabel) setHeaderTabSubtitle(tabLabel);
-                        setTimeout(() => resizeEmbedFrame(frame), 120);
-                    });
+                    const onSelect = (targetId, tabLabel, idx) => triggerFrameTabById(frame, targetId, tabLabel, idx);
+                    syncTabsBarFromFrame(frame, pageKey, onSelect);
 
+                    const frameTabs = collectFrameTabButtons(fDoc);
                     const activeFrameTab = frameTabs.find(btn =>
                         btn.classList.contains("active") ||
                         btn.classList.contains("is-active") ||
@@ -1156,12 +1220,13 @@
                     ) || frameTabs[0];
                     if (activeFrameTab?.textContent?.trim()) setHeaderTabSubtitle(activeFrameTab.textContent.trim());
 
+                    attachFrameResizeObserver(frame);
                     resizeEmbedFrame(frame);
-                    setTimeout(() => resizeEmbedFrame(frame), 300);
-                    setTimeout(() => resizeEmbedFrame(frame), 1000);
+                    setTimeout(() => { syncTabsBarFromFrame(frame, pageKey, onSelect); resizeEmbedFrame(frame); }, 250);
+                    setTimeout(() => resizeEmbedFrame(frame), 900);
                 }
             } catch (_) {
-                document.getElementById("mgmtTabsBarWrap")?.classList.add("hidden");
+                setTabsBarVisible(false, false);
             }
             frame.contentWindow?.postMessage({ type: "teamplay:refresh", clubId, deptId: deptContext?.deptId || "", pageKey, readOnly, theme: currentClubTheme }, "*");
         });
@@ -1173,7 +1238,6 @@
         const permSec = document.getElementById("permissionsSection");
         const defSec = document.getElementById("defaultSection");
         const embSec = document.getElementById("embeddedSection");
-        const tabsBarWrap = document.getElementById("mgmtTabsBarWrap");
 
         const hideAllSections = () => {
             permSec?.classList.add("hidden");
@@ -1185,7 +1249,7 @@
 
         if (!activeBtn) {
             setDeptMgmtHeaderMode(false);
-            tabsBarWrap?.classList.add("hidden");
+            setTabsBarVisible(false, false);
             updateHeaderRoleBadge(resolveClubRoleForUser());
             syncHostHeaderNow();
             return;
@@ -1203,7 +1267,7 @@
         const allowed = hasPermissionForRole(effectiveRole, activeBaseKey, scope, activeBaseKey);
         if (!allowed) {
             hideAllSections();
-            tabsBarWrap?.classList.add("hidden");
+            setTabsBarVisible(false, false);
             defSec?.classList.remove("hidden");
             document.getElementById("activeSectionHeading").textContent = "Kein Zugriff";
             document.getElementById("activeSectionNote").textContent =
@@ -1215,7 +1279,7 @@
             setDeptMgmtHeaderMode(false);
             hideAllSections();
             permSec.classList.remove("hidden");
-            tabsBarWrap?.classList.add("hidden");
+            setTabsBarVisible(false, false);
             renderPermissionsMatrix();
         } else {
             hideAllSections();
@@ -1257,6 +1321,8 @@
     }
 
     window.syncDepartmentsFromFirebase = syncDepartmentsFromFirebase;
+
+    window.addEventListener("resize", syncTabsBarOffset);
 
     const sidebar = document.getElementById("sidebar");
     const sidebarOverlay = document.getElementById("sidebarOverlay");
