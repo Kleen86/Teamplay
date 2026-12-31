@@ -354,6 +354,11 @@
         .modal.modal-preview { max-width: 920px; height: 88vh; display: flex; flex-direction: column; }
         .preview-frame-wrap.pdf-mode { flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 0.75rem; }
 
+        .modal-overlay.open {
+            align-items: flex-start;
+            padding-top: var(--modal-top-offset, 3.5rem);
+        }
+
         .pdf-export-wrapper {
             display: none;
             position: fixed;
@@ -648,6 +653,61 @@
         "Januar", "Februar", "März", "April", "Mai", "Juni",
         "Juli", "August", "September", "Oktober", "November", "Dezember"
     ];
+
+    /* --- Modal-Positionierung über Host-Frame --- */
+    let hostScrollTop = 0;
+    let hostViewportHeight = 0;
+    let hostFrameTop = 0;
+
+    function computeModalTopOffset() {
+        const rect = document.documentElement.getBoundingClientRect();
+        const frameTop = hostFrameTop || rect.top || 0;
+        const viewportH = hostViewportHeight || window.innerHeight || 800;
+        const visibleTopInFrame = Math.max(0, -frameTop + hostScrollTop);
+        const target = Math.max(24, Math.min(visibleTopInFrame + Math.min(96, viewportH * 0.12), Math.max(24, (document.body?.scrollHeight || 600) - 240)));
+        return `${Math.round(target)}px`;
+    }
+
+    function applyModalOffsetToOpenModals() {
+        const offset = computeModalTopOffset();
+        document.querySelectorAll(".modal-overlay.open").forEach(el => {
+            el.style.setProperty("--modal-top-offset", offset);
+        });
+    }
+
+    function notifyHostModalState(isOpen) {
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:modalState", open: Boolean(isOpen) }, "*");
+                if (isOpen) window.parent.postMessage({ type: "teamplay:requestModalPosition" }, "*");
+            }
+        } catch (_) {}
+    }
+
+    function openModalEl(modalEl) {
+        if (!modalEl) return;
+        modalEl.style.setProperty("--modal-top-offset", computeModalTopOffset());
+        modalEl.classList.add("open");
+        notifyHostModalState(true);
+    }
+
+    function closeModalEl(modalEl) {
+        if (!modalEl) return;
+        modalEl.classList.remove("open");
+        const anyOpen = Boolean(document.querySelector(".modal-overlay.open"));
+        notifyHostModalState(anyOpen);
+    }
+
+    window.addEventListener("message", (event) => {
+        const data = event?.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
+            if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
+            if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
+            if (typeof data.frameTop === "number") hostFrameTop = data.frameTop;
+            applyModalOffsetToOpenModals();
+        }
+    });
 
     const PDFJS_SOURCES = [
         {
@@ -1002,11 +1062,11 @@
                 dayEventsModalList.appendChild(item);
             });
         }
-        dayEventsModal.classList.add("open");
+        openModalEl(dayEventsModal);
     }
 
-    document.getElementById("closeDayEventsModal").addEventListener("click", () => dayEventsModal.classList.remove("open"));
-    dayEventsModal.addEventListener("click", (e) => { if (e.target === dayEventsModal) dayEventsModal.classList.remove("open"); });
+    document.getElementById("closeDayEventsModal").addEventListener("click", () => closeModalEl(dayEventsModal));
+    dayEventsModal.addEventListener("click", (e) => { if (e.target === dayEventsModal) closeModalEl(dayEventsModal); });
 
     function renderUpcomingEvents() {
         const list = document.getElementById("upcomingEventsList");
@@ -1274,7 +1334,7 @@
         }
         document.getElementById("deleteEventBtn").style.display = "none";
         updateModalUI();
-        eventModal.classList.add("open");
+        openModalEl(eventModal);
     }
 
     function openEditModal(ev) {
@@ -1300,12 +1360,12 @@
         document.getElementById("eventNote").value = ev.note || "";
         document.getElementById("deleteEventBtn").style.display = "inline-flex";
         updateModalUI();
-        eventModal.classList.add("open");
+        openModalEl(eventModal);
     }
 
     document.getElementById("newEventBtn").addEventListener("click", () => openNewModal());
-    document.getElementById("closeEventModal").addEventListener("click", () => eventModal.classList.remove("open"));
-    eventModal.addEventListener("click", (e) => { if (e.target === eventModal) eventModal.classList.remove("open"); });
+    document.getElementById("closeEventModal").addEventListener("click", () => closeModalEl(eventModal));
+    eventModal.addEventListener("click", (e) => { if (e.target === eventModal) closeModalEl(eventModal); });
 
     document.getElementById("eventForm").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1350,7 +1410,7 @@
                 console.warn("Firebase Event-Sync fehlgeschlagen:", err);
             }
         }
-        eventModal.classList.remove("open");
+        closeModalEl(eventModal);
     });
 
     document.getElementById("deleteEventBtn").addEventListener("click", async () => {
@@ -1368,7 +1428,7 @@
                 console.warn("Firebase Event-Löschen fehlgeschlagen:", err);
             }
         }
-        eventModal.classList.remove("open");
+        closeModalEl(eventModal);
     });
 
     /* Vorschau & Export */
@@ -1386,7 +1446,7 @@
 
     function closeDocPreviewModal() {
         previewToken += 1;
-        docPreviewModal.classList.remove("open");
+        closeModalEl(docPreviewModal);
         docPreviewBody.classList.remove("pdf-mode");
         docPreviewBody.innerHTML = "";
         previewDownloadBtn.classList.add("hidden");
@@ -1437,7 +1497,7 @@
         previewDownloadBtn.href = activePreviewBlobUrl;
         previewDownloadBtn.download = fileName || "export.pdf";
         previewDownloadBtn.classList.remove("hidden");
-        docPreviewModal.classList.add("open");
+        openModalEl(docPreviewModal);
 
         const ok = await renderPdfBlobIntoPreview(blob, token);
         if (!ok && token === previewToken) {
@@ -1524,14 +1584,25 @@
             cell.className = "pdf-day-cell" + (d.getMonth() !== month ? " other-month" : "");
             const num = document.createElement("div");
             num.className = "pdf-day-num";
-            num.textContent = `${d.getDate()}.${d.getMonth() + 1}.`;
+            num.textContent = `${d.getDate()}.`;
             cell.appendChild(num);
+
             getEventsForDate(iso).forEach((ev) => {
                 const item = document.createElement("div");
                 item.className = "pdf-event";
-                if (ev.type === "Heim") item.classList.add("event-heim");
-                else if (ev.type === "Auswärts") item.classList.add("event-auswaerts");
-                else item.classList.add("event-sperre");
+                if (ev.type === "Heim") {
+                    item.style.background = "#f0fdf4";
+                    item.style.borderColor = "#15803d";
+                    item.style.color = "#166534";
+                } else if (ev.type === "Auswärts") {
+                    item.style.background = "#fefce8";
+                    item.style.borderColor = "#ca8a04";
+                    item.style.color = "#854d0e";
+                } else {
+                    item.style.background = "#fef2f2";
+                    item.style.borderColor = "#dc2626";
+                    item.style.color = "#991b1b";
+                }
                 item.textContent = formatPdfEventText(ev);
                 cell.appendChild(item);
             });
@@ -1541,214 +1612,174 @@
         return page;
     }
 
-    function buildTeamPdfSheet(assignedTeam, teamEvents) {
-        const sheet = document.createElement("div");
-        sheet.className = "team-pdf-sheet";
-
-        const header = document.createElement("div");
-        header.className = "team-pdf-header";
-
-        const left = document.createElement("div");
-        const title = document.createElement("div");
-        title.className = "team-pdf-title";
-        title.textContent = "Mannschafts-Spielplan";
-        const badge = document.createElement("div");
-        badge.className = "team-pdf-badge";
-        badge.textContent = `Mannschaft: ${assignedTeam}`;
-        left.append(title, badge);
-
-        const right = document.createElement("div");
-        right.className = "team-pdf-meta";
-        right.innerHTML = `<div>${clubName}</div><div>${teamEvents.length} Termine</div>`;
-
-        header.append(left, right);
-        sheet.appendChild(header);
-
-        if (!teamEvents.length) {
-            const empty = document.createElement("p");
-            empty.style.color = "var(--text-muted)";
-            empty.style.fontSize = "12px";
-            empty.textContent = "Für diese Mannschaft sind aktuell keine Spieltermine eingetragen.";
-            sheet.appendChild(empty);
-            return sheet;
-        }
-
-        const table = document.createElement("table");
-        table.className = "team-pdf-table";
-        table.innerHTML = `
-            <colgroup>
-                <col style="width: 13%;">
-                <col style="width: 9%;">
-                <col style="width: 11%;">
-                <col style="width: 15%;">
-                <col style="width: 30%;">
-                <col style="width: 22%;">
-            </colgroup>
-            <thead>
-                <tr>
-                    <th>Datum</th><th>Zeit</th><th>Art</th><th>Team</th><th>Begegnung</th><th>Bemerkung</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        `;
-        const tbody = table.querySelector("tbody");
-        teamEvents.forEach((ev) => {
-            const tr = document.createElement("tr");
-            const isHome = ev.type === "Heim";
-            const matchText = isHome
-                ? `${ev.team || assignedTeam} – ${ev.opponent || "Gegner"}`
-                : `${ev.opponent || "Gegner"} – ${ev.team || assignedTeam}`;
-            tr.innerHTML = `
-                <td>${formatDateDE(ev.date)}</td>
-                <td>${ev.time || ""}</td>
-                <td><span class="team-pdf-tag ${isHome ? "heim" : "auswaerts"}">${isHome ? "Heim" : "Ausw."}</span></td>
-                <td>${ev.team || assignedTeam}</td>
-                <td style="font-weight:700;">${matchText}</td>
-                <td>${ev.note || ""}</td>
-            `;
-            tbody.appendChild(tr);
-        });
-        sheet.appendChild(table);
-        return sheet;
+    function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, (c) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
     }
 
     const exportModal = document.getElementById("exportModal");
-    const exportTeamPdfBtn = document.getElementById("exportTeamPdfBtn");
-    const exportTeamHint = document.getElementById("exportTeamHint");
-
     document.getElementById("exportBtn").addEventListener("click", () => {
         const assignedTeam = (profileData.team || "").trim();
-        if (assignedTeam) {
-            exportTeamPdfBtn.disabled = false;
-            exportTeamPdfBtn.textContent = `📄 Report 3: ${assignedTeam} (PDF)`;
-            exportTeamHint.textContent = `Öffnet den Spielplan für „${assignedTeam}“ in der Vorschau mit Download-Button.`;
-        } else {
-            exportTeamPdfBtn.disabled = true;
-            exportTeamPdfBtn.textContent = "📄 Report 3: Meine Mannschaft (PDF)";
-            exportTeamHint.textContent = "In den Einstellungen ist noch keine Mannschaft zugeordnet.";
-        }
-        exportModal.classList.add("open");
+        document.getElementById("exportTeamHint").textContent = assignedTeam
+            ? `Öffnet den Spielplan von „${assignedTeam}“ in der Vorschau mit Download-Button.`
+            : "In deinem Profil ist aktuell keine Mannschaft hinterlegt.";
+        openModalEl(exportModal);
     });
-    document.getElementById("closeExportModal").addEventListener("click", () => exportModal.classList.remove("open"));
-    exportModal.addEventListener("click", (e) => { if (e.target === exportModal) exportModal.classList.remove("open"); });
+    document.getElementById("closeExportModal").addEventListener("click", () => closeModalEl(exportModal));
+    exportModal.addEventListener("click", (e) => { if (e.target === exportModal) closeModalEl(exportModal); });
 
     document.getElementById("exportExcelAllBtn").addEventListener("click", () => {
-        if (!window.XLSX) return;
-        const matchEvents = events.filter(ev => ev.type !== "Sperre");
-        const ws = XLSX.utils.json_to_sheet(mapMatchRows(matchEvents));
+        const matches = events.filter(e => e.type === "Heim" || e.type === "Auswärts");
+        const ws = XLSX.utils.json_to_sheet(mapMatchRows(matches));
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Spieltermine");
-        XLSX.writeFile(wb, `${safeFileSlug(clubName)}_Alle_Spieltermine_${currentDate.getFullYear()}.xlsx`);
-        exportModal.classList.remove("open");
+        XLSX.writeFile(wb, `${safeFileSlug(clubName)}_Spieltermine.xlsx`);
+        closeModalEl(exportModal);
     });
 
     document.getElementById("exportPdfBtn").addEventListener("click", async () => {
-        if (!window.html2pdf) return;
-        exportModal.classList.remove("open");
+        closeModalEl(exportModal);
+        const months = getPdfMonthRange();
         const wrapper = document.getElementById("pdfExportWrapper");
         const sheet = document.getElementById("pdfExportSheet");
-        sheet.className = "pdf-export-sheet";
         sheet.innerHTML = "";
-        const months = getPdfMonthRange();
-        months.forEach(({ year, month }) => sheet.appendChild(buildPdfMonthPage(year, month)));
-
-        const first = months[0], last = months[months.length - 1];
-        const rangeLabel = first.year === last.year && first.month === last.month
-            ? `${monthNames[first.month]}_${first.year}`
-            : `${monthNames[first.month]}_${first.year}_bis_${monthNames[last.month]}_${last.year}`;
-        const fileName = `${safeFileSlug(clubName)}_Monatskalender_${rangeLabel}.pdf`;
-        const previewTitle = `Monatsübersicht (${rangeLabel.replace(/_/g, " ")})`;
-
+        months.forEach(m => sheet.appendChild(buildPdfMonthPage(m.year, m.month)));
         wrapper.classList.add("rendering");
-        wrapper.scrollTop = 0;
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-        const opt = {
-            margin: 5,
-            filename: fileName,
-            image: { type: "jpeg", quality: 0.96 },
-            pagebreak: { mode: ["css", "legacy"] },
-            html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: sheet.scrollWidth },
-            jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
-        };
         try {
-            const blob = await html2pdf().set(opt).from(sheet).toPdf().outputPdf("blob");
-            await openPdfBlobInPreview(blob, previewTitle, fileName);
+            const pdfBlob = await html2pdf().set({
+                margin: [8, 8, 8, 8],
+                filename: `${safeFileSlug(clubName)}_Kalender.pdf`,
+                image: { type: "jpeg", quality: 0.96 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+                jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+            }).from(sheet).outputPdf("blob");
+            await openPdfBlobInPreview(pdfBlob, `Monatsübersicht – ${clubName}`, `${safeFileSlug(clubName)}_Kalender.pdf`);
         } finally {
             wrapper.classList.remove("rendering");
+            sheet.innerHTML = "";
         }
     });
 
-    exportTeamPdfBtn.addEventListener("click", async () => {
+    document.getElementById("exportTeamPdfBtn").addEventListener("click", async () => {
         const assignedTeam = (profileData.team || "").trim();
-        if (!assignedTeam || !window.html2pdf) return;
-        exportModal.classList.remove("open");
-
-        const teamEvents = events
-            .filter(ev => ev.type !== "Sperre" && (ev.team || "").trim() === assignedTeam)
-            .slice()
+        if (!assignedTeam) {
+            alert("In deinem Profil ist keine Mannschaft hinterlegt.");
+            return;
+        }
+        closeModalEl(exportModal);
+        const teamMatches = events
+            .filter(e => (e.type === "Heim" || e.type === "Auswärts") && (e.team || "").trim() === assignedTeam)
             .sort((a, b) => ((a.date || "") + (a.time || "")).localeCompare((b.date || "") + (b.time || "")));
 
         const wrapper = document.getElementById("pdfExportWrapper");
-        const host = document.getElementById("pdfExportSheet");
-        host.className = "";
-        host.innerHTML = "";
-        host.appendChild(buildTeamPdfSheet(assignedTeam, teamEvents));
+        const sheet = document.getElementById("pdfExportSheet");
+        const rowsHtml = teamMatches.length
+            ? teamMatches.map((ev) => {
+                const isHome = ev.type === "Heim";
+                const pairing = isHome
+                    ? `${escapeHtml(ev.team || assignedTeam)} – ${escapeHtml(ev.opponent || "Gegner")}`
+                    : `${escapeHtml(ev.opponent || "Gegner")} – ${escapeHtml(ev.team || assignedTeam)}`;
+                return `<tr>
+                    <td>${escapeHtml(formatDateDE(ev.date))}</td>
+                    <td>${escapeHtml(ev.time || "–")}</td>
+                    <td><span class="team-pdf-tag ${isHome ? "heim" : "auswaerts"}">${isHome ? "Heim" : "Auswärts"}</span></td>
+                    <td>${pairing}</td>
+                    <td>${escapeHtml(ev.note || "–")}</td>
+                </tr>`;
+            }).join("")
+            : '<tr><td colspan="5">Keine Spiele für diese Mannschaft eingetragen.</td></tr>';
 
-        const fileName = `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan_${currentDate.getFullYear()}.pdf`;
-        const previewTitle = `Spielplan – ${assignedTeam}`;
+        sheet.innerHTML = `<div class="team-pdf-sheet">
+            <div class="team-pdf-header">
+                <div>
+                    <div class="team-pdf-title">Mannschaftsspielplan</div>
+                    <div class="team-pdf-badge">${escapeHtml(assignedTeam)}</div>
+                </div>
+                <div class="team-pdf-meta">${escapeHtml(clubName)}<br>${teamMatches.length} Spiele</div>
+            </div>
+            <table class="team-pdf-table">
+                <thead>
+                    <tr>
+                        <th style="width:16%;">Datum</th>
+                        <th style="width:12%;">Zeit</th>
+                        <th style="width:14%;">Art</th>
+                        <th style="width:34%;">Begegnung</th>
+                        <th style="width:24%;">Bemerkung</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        </div>`;
 
         wrapper.classList.add("rendering");
-        wrapper.scrollTop = 0;
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-        const opt = {
-            margin: [20, 20, 20, 20],
-            filename: fileName,
-            image: { type: "jpeg", quality: 0.96 },
-            pagebreak: { mode: ["css", "legacy"] },
-            html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: host.scrollWidth },
-            jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
-        };
         try {
-            const blob = await html2pdf().set(opt).from(host).toPdf().outputPdf("blob");
-            await openPdfBlobInPreview(blob, previewTitle, fileName);
+            const pdfBlob = await html2pdf().set({
+                margin: [10, 10, 10, 10],
+                filename: `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan.pdf`,
+                image: { type: "jpeg", quality: 0.96 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+                jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+            }).from(sheet).outputPdf("blob");
+            await openPdfBlobInPreview(pdfBlob, `Spielplan – ${assignedTeam}`, `${safeFileSlug(clubName)}_${safeFileSlug(assignedTeam)}_Spielplan.pdf`);
         } finally {
             wrapper.classList.remove("rendering");
-            host.className = "pdf-export-sheet";
+            sheet.innerHTML = "";
         }
     });
 
-    async function syncFromFirebase() {
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeModalEl(eventModal);
+            closeModalEl(dayEventsModal);
+            closeModalEl(exportModal);
+            closeDocPreviewModal();
+        }
+    });
+
+    async function syncEventsFromFirebase() {
         clubId = getActiveClubId();
         clubName = getActiveClubName();
         currentRole = getCurrentRole();
         profileData = getProfileData();
+        loadLocalEvents();
+
+        const cachedTheme = localStorage.getItem(getThemeCacheKey(clubId))
+            || localStorage.getItem("teamplay_active_theme")
+            || "blue";
+        applyClubTheme(cachedTheme, clubId);
         syncCreateButtonsVisibility();
-        document.getElementById("eventTeamLabel").textContent = `${clubName} Mannschaft`;
+        renderTeamSelect();
+        renderUpcomingEvents();
+        render();
 
         if (!clubId) return;
+
         try {
-            const club = await dbGet(`/clubs/${clubId}`);
-            if (!club || typeof club !== "object") return;
-            if (club.name) {
-                clubName = String(club.name).trim();
-                document.getElementById("eventTeamLabel").textContent = `${clubName} Mannschaft`;
+            const [clubSnap, eventsSnap] = await Promise.all([
+                dbGet(`/clubs/${clubId}`).catch(() => null),
+                dbGet(`/clubs/${clubId}/events`).catch(() => null)
+            ]);
+
+            if (clubSnap && typeof clubSnap === "object") {
+                if (clubSnap.info?.name || clubSnap.name) clubName = String(clubSnap.info?.name || clubSnap.name).trim();
+                const remoteTheme = clubSnap.theme || clubSnap.settings?.theme;
+                if (remoteTheme && VALID_THEMES.has(remoteTheme)) applyClubTheme(remoteTheme, clubId);
+                if (clubSnap.teams) {
+                    const arr = Array.isArray(clubSnap.teams) ? clubSnap.teams : Object.values(clubSnap.teams);
+                    const names = arr.map(t => typeof t === "string" ? t.trim() : String(t?.name || "").trim()).filter(Boolean);
+                    if (names.length) teams = names;
+                }
             }
-            const remoteTheme = club.theme || club.settings?.theme;
-            if (remoteTheme && VALID_THEMES.has(remoteTheme)) {
-                applyClubTheme(remoteTheme, clubId);
+
+            if (eventsSnap && typeof eventsSnap === "object") {
+                events = Object.entries(eventsSnap)
+                    .map(([id, val]) => ({ id, ...(val || {}) }))
+                    .filter(ev => ev && ev.date);
             }
-            if (Array.isArray(club.teams) && club.teams.length) {
-                teams = club.teams.filter(Boolean);
-            } else if (club.teams && typeof club.teams === "object") {
-                const vals = Object.values(club.teams).filter(Boolean);
-                if (vals.length) teams = vals;
-            }
-            if (club.events && typeof club.events === "object") {
-                events = Array.isArray(club.events) ? club.events.filter(Boolean) : Object.values(club.events).filter(Boolean);
-            }
+
             saveLocalEvents();
+            syncCreateButtonsVisibility();
             renderTeamSelect();
             renderUpcomingEvents();
             render();
@@ -1758,21 +1789,8 @@
         }
     }
 
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-            eventModal.classList.remove("open");
-            dayEventsModal.classList.remove("open");
-            exportModal.classList.remove("open");
-            closeDocPreviewModal();
-        }
-    });
-
-    loadLocalEvents();
-    syncCreateButtonsVisibility();
-    document.getElementById("eventTeamLabel").textContent = `${clubName} Mannschaft`;
-    renderTeamSelect();
     switchCalendarSubTab("upcoming");
-    syncFromFirebase();
+    syncEventsFromFirebase();
 </script>
 </body>
 </html>
