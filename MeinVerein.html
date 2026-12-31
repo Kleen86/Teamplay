@@ -34,6 +34,66 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        /* Reiterleiste bewusst unverändert lassen */
+
+        /* Nur Inhalte unterhalb der Reiterleiste kompakter und passend einrahmen */
+        #clubViewWrapper,
+        #clubViewWrapper > section,
+        #clubViewWrapper .panel-card,
+        #clubViewWrapper .hall-calendar-card,
+        #clubViewWrapper .birthday-card,
+        #clubViewWrapper .downloads-stack,
+        #clubViewWrapper .polls-stack,
+        #clubViewWrapper .links-list,
+        #clubViewWrapper .social-grid {
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            overflow-x: clip;
+        }
+
+        #clubViewWrapper {
+            padding: 0.75rem 0.85rem 1.25rem;
+        }
+
+        #clubViewWrapper .club-page-header {
+            gap: 0.55rem;
+            flex-wrap: wrap;
+        }
+
+        #clubViewWrapper .club-page-header h2 {
+            font-size: clamp(1.15rem, 4.4vw, 1.45rem);
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+
+        #clubViewWrapper .club-page-sub {
+            font-size: 0.84rem;
+            overflow-wrap: anywhere;
+        }
+
+        #clubViewWrapper .panel-card,
+        #clubViewWrapper .hall-calendar-card,
+        #clubViewWrapper .birthday-card {
+            padding: 0.8rem 0.85rem;
+            border-radius: 12px;
+        }
+
+        @media (max-width: 640px) {
+            #clubViewWrapper {
+                padding: 0.6rem 0.65rem 1rem;
+            }
+
+            #clubViewWrapper .btn {
+                font-size: 0.84rem;
+                padding: 0.45rem 0.7rem;
+            }
+
+            #clubViewWrapper .social-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .btn-link-create {
             background: linear-gradient(135deg, #072f5f 0%, #1266b8 55%, #5aa9f5 100%);
             color: #ffffff;
