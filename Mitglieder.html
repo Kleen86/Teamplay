@@ -60,6 +60,20 @@
         body.modal-open {
             overflow: hidden !important;
         }
+        .partner-locked-cell {
+            background: #f1f5f9 !important;
+            color: #64748b !important;
+            font-style: italic;
+        }
+        .partner-locked-text {
+            color: #64748b;
+        }
+        select:disabled.partner-locked-input {
+            background: #f1f5f9;
+            color: #64748b;
+            opacity: 1;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 <body data-theme="blue" class="theme-blue">
@@ -181,7 +195,11 @@
             </div>
             <div class="form-grid-2">
                 <div class="field-group"><label for="mdJoinDate">Eintrittsdatum</label><input type="date" id="mdJoinDate"></div>
-                <div class="field-group"><label for="mdFeeModel">Beitragsmodell</label><select id="mdFeeModel"></select></div>
+                <div class="field-group">
+                    <label for="mdFeeModel">Beitragsmodell</label>
+                    <select id="mdFeeModel"></select>
+                    <small class="fee-muted-text hidden" id="mdFeeModelPartnerHint" style="font-size:0.78rem;"></small>
+                </div>
             </div>
             <div class="field-group hidden" id="mdPartnerGroup">
                 <label for="mdPartnerMemberSelect">Partnermitglieder im Partnertarif</label>
@@ -465,7 +483,34 @@
     function getFeeModelAmounts(model) {
         return { monthlyAmount: Number.isNaN(Number(model?.monthlyAmount)) ? 0 : roundTwo(Number(model.monthlyAmount)), yearlyAmount: Number.isNaN(Number(model?.yearlyAmount)) ? 0 : roundTwo(Number(model.yearlyAmount)) };
     }
-    function isPartnerSecondaryMember(uid, member) { return Boolean(member?.feeModelId && (member.partnerBillingRole === "secondary" || (member.partnerPrimaryUid && member.partnerPrimaryUid !== uid))); }
+
+    function getPartnerPrimaryUid(uid, member, membersMap = appState.members) {
+        if (!uid || !member) return "";
+        if (member.partnerPrimaryUid && member.partnerPrimaryUid !== uid) return member.partnerPrimaryUid;
+        if (member.partnerBillingRole === "secondary") {
+            const ownerEntry = Object.entries(membersMap || {}).find(([ownerUid, owner]) =>
+                ownerUid !== uid && Array.isArray(owner?.partnerMembers) && owner.partnerMembers.some(p => (typeof p === "string" ? p : p?.uid) === uid)
+            );
+            if (ownerEntry) return ownerEntry[0];
+        }
+        return "";
+    }
+
+    function isPartnerSecondaryMember(uid, member, membersMap = appState.members) {
+        if (!uid || !member) return false;
+        if (member.partnerBillingRole === "secondary") return true;
+        if (getPartnerPrimaryUid(uid, member, membersMap)) return true;
+        return Object.entries(membersMap || {}).some(([ownerUid, owner]) =>
+            ownerUid !== uid && Array.isArray(owner?.partnerMembers) && owner.partnerMembers.some(p => (typeof p === "string" ? p : p?.uid) === uid)
+        );
+    }
+
+    function getPartnerLabel(uid, member, membersMap = appState.members) {
+        const primaryUid = getPartnerPrimaryUid(uid, member, membersMap);
+        const payerName = member?.partnerPrimaryName
+            || (primaryUid && membersMap?.[primaryUid] ? getMemberNameOnly(primaryUid, membersMap[primaryUid]) : "");
+        return payerName ? `Partnertarif (${payerName})` : "Partnertarif";
+    }
 
     async function resolveClubId() {
         const sessionClubId = getActiveClubId();
@@ -531,6 +576,22 @@
                 else if (u.approved === true) nextMembers[uid] = rec;
                 else if (hasApproved || u.isFirstUser !== true) nextPending[uid] = rec;
             });
+
+            // Hauptzahler-Namen für sekundäre Partnermitglieder konsistent abgleichen
+            Object.entries(nextMembers).forEach(([uid, rec]) => {
+                const primaryUid = getPartnerPrimaryUid(uid, rec, nextMembers);
+                if (primaryUid) {
+                    rec.partnerBillingRole = "secondary";
+                    rec.partnerPrimaryUid = primaryUid;
+                    if (nextMembers[primaryUid]) {
+                        rec.partnerPrimaryName = getMemberNameOnly(primaryUid, nextMembers[primaryUid]);
+                        if (!rec.feeModelId && nextMembers[primaryUid].feeModelId) {
+                            rec.feeModelId = nextMembers[primaryUid].feeModelId;
+                        }
+                    }
+                }
+            });
+
             appState.members = nextMembers; appState.pendingRequests = nextPending; appState.bannedUsers = nextBanned;
             saveState();
         } catch (err) { console.warn("Firebase-Sync fehlgeschlagen:", err); }
@@ -570,6 +631,7 @@
     const memberDetailsModalBackdrop = document.getElementById("memberDetailsModalBackdrop");
     const memberDetailsForm = document.getElementById("memberDetailsForm");
     const mdFeeModelSelect = document.getElementById("mdFeeModel");
+    const mdFeeModelPartnerHint = document.getElementById("mdFeeModelPartnerHint");
     const mdPartnerGroup = document.getElementById("mdPartnerGroup");
     const mdPartnerMemberSelect = document.getElementById("mdPartnerMemberSelect");
     const addPartnerMemberBtn = document.getElementById("addPartnerMemberBtn");
@@ -583,6 +645,18 @@
             if (model.id === selectedId) opt.selected = true;
             mdFeeModelSelect.appendChild(opt);
         });
+    }
+
+    function setFeeModelLockedForPartner(isLocked, labelText = "") {
+        mdFeeModelSelect.disabled = Boolean(isLocked);
+        mdFeeModelSelect.classList.toggle("partner-locked-input", Boolean(isLocked));
+        if (isLocked && labelText) {
+            mdFeeModelPartnerHint.textContent = `Über ${labelText} zugeordnet – Beitragsmodell gesperrt.`;
+            mdFeeModelPartnerHint.classList.remove("hidden");
+        } else {
+            mdFeeModelPartnerHint.textContent = "";
+            mdFeeModelPartnerHint.classList.add("hidden");
+        }
     }
 
     function normalizePartnerEntries(rawList) {
@@ -632,7 +706,7 @@
         if (Array.isArray(preselectedEntries)) selectedPartnerMembers = normalizePartnerEntries(preselectedEntries);
         else if (!selectedPartnerMembers.length && editingMemberUid) {
             const cur = appState.members[editingMemberUid] || {};
-            selectedPartnerMembers = normalizePartnerEntries(Array.isArray(cur.partnerMembers) && cur.partnerMembers.length ? cur.partnerMembers : Object.entries(appState.members).filter(([uid, m]) => uid !== editingMemberUid && m?.partnerPrimaryUid === editingMemberUid).map(([uid, m]) => ({ uid, name: getMemberNameOnly(uid, m) })));
+            selectedPartnerMembers = normalizePartnerEntries(Array.isArray(cur.partnerMembers) && cur.partnerMembers.length ? cur.partnerMembers : Object.entries(appState.members).filter(([uid, m]) => uid !== editingMemberUid && getPartnerPrimaryUid(uid, m) === editingMemberUid).map(([uid, m]) => ({ uid, name: getMemberNameOnly(uid, m) })));
         }
         renderPartnerChips(); populatePartnerMemberDropdown();
     }
@@ -650,7 +724,8 @@
         document.getElementById("memberDetailsModalTitle").textContent = "Mitglied erfassen";
         document.getElementById("memberDetailsEmailInfo").textContent = `Verein: ${getActiveClubName()}`;
         memberDetailsForm.reset(); document.getElementById("mdJoinDate").value = new Date().toISOString().slice(0, 10);
-        populateFeeModelSelect(""); syncPartnerSectionVisibility([]); setFeedback("memberDetailsFeedback", "");
+        populateFeeModelSelect(""); setFeeModelLockedForPartner(false);
+        syncPartnerSectionVisibility([]); setFeedback("memberDetailsFeedback", "");
         openBackdrop(memberDetailsModalBackdrop); document.getElementById("mdLastName").focus();
     });
 
@@ -664,13 +739,17 @@
         document.getElementById("mdPhone").value = member.phone || ""; document.getElementById("mdAddress").value = member.address || "";
         document.getElementById("mdPostalCode").value = member.postalCode || ""; document.getElementById("mdCity").value = member.city || "";
         document.getElementById("mdJoinDate").value = member.joinDate || ""; document.getElementById("mdIban").value = member.iban || "";
-        populateFeeModelSelect(member.feeModelId || ""); syncPartnerSectionVisibility(); setFeedback("memberDetailsFeedback", "");
+        const isSecondary = isPartnerSecondaryMember(uid, member);
+        populateFeeModelSelect(member.feeModelId || "");
+        setFeeModelLockedForPartner(isSecondary, isSecondary ? getPartnerLabel(uid, member) : "");
+        syncPartnerSectionVisibility(); setFeedback("memberDetailsFeedback", "");
         openBackdrop(memberDetailsModalBackdrop); document.getElementById("mdLastName").focus();
     }
 
     function closeMemberDetailsModal() {
         editingMemberUid = null; isCreatingNewMember = false; selectedPartnerMembers = [];
         closeBackdrop(memberDetailsModalBackdrop); memberDetailsForm.reset();
+        setFeeModelLockedForPartner(false);
         mdPartnerGroup.classList.add("hidden"); mdPartnerChipsList.innerHTML = ""; mdPartnerMemberSelect.innerHTML = "";
         setFeedback("memberDetailsFeedback", "");
     }
@@ -681,14 +760,25 @@
     memberDetailsForm.addEventListener("submit", async e => {
         e.preventDefault();
         const emailVal = document.getElementById("mdEmail").value.trim().toLowerCase();
-        const feeModelId = mdFeeModelSelect.value || "";
-        const isPartnerTariff = Boolean(getFeeModelById(feeModelId)?.partnerTariff);
-        const activePartners = isPartnerTariff ? normalizePartnerEntries(selectedPartnerMembers) : [];
         const targetUid = isCreatingNewMember ? (emailToKey(emailVal) || `member_${Date.now()}`) : editingMemberUid;
+        const existing = appState.members[targetUid] || { uid: targetUid, role: "Mitglied", departmentIds: ["allgemein"], departmentRoles: { allgemein: "Mitglied" } };
+        const isSecondary = !isCreatingNewMember && isPartnerSecondaryMember(targetUid, existing);
+
+        const feeModelId = isSecondary ? (existing.feeModelId || "") : (mdFeeModelSelect.value || "");
+        const isPartnerTariff = !isSecondary && Boolean(getFeeModelById(feeModelId)?.partnerTariff);
+        const activePartners = isPartnerTariff ? normalizePartnerEntries(selectedPartnerMembers) : [];
         const firstName = document.getElementById("mdFirstName").value.trim();
         const lastName = document.getElementById("mdLastName").value.trim();
         const payerName = `${firstName} ${lastName}`.trim() || emailVal || targetUid;
-        const existing = appState.members[targetUid] || { uid: targetUid, role: "Mitglied", departmentIds: ["allgemein"], departmentRoles: { allgemein: "Mitglied" } };
+
+        const previousPartnerUids = new Set(
+            Array.isArray(existing.partnerMembers)
+                ? existing.partnerMembers.map(p => (typeof p === "string" ? p : p?.uid)).filter(Boolean)
+                : Object.entries(appState.members)
+                    .filter(([uid, m]) => uid !== targetUid && getPartnerPrimaryUid(uid, m) === targetUid)
+                    .map(([uid]) => uid)
+        );
+        const nextPartnerUidSet = new Set(activePartners.map(p => p.uid));
 
         const updatedMember = {
             ...existing, name: payerName, lastName, firstName, email: emailVal,
@@ -697,17 +787,51 @@
             city: document.getElementById("mdCity").value.trim(), joinDate: document.getElementById("mdJoinDate").value || "",
             iban: document.getElementById("mdIban").value.trim(), feeModelId, clubId: resolvedClubId || getActiveClubId() || "",
             clubName: getActiveClubName(), approved: true, banned: false,
-            partnerBillingRole: activePartners.length ? "primary" : null, partnerPrimaryUid: null, partnerPrimaryName: null,
-            partnerUids: activePartners.length ? activePartners.map(p => p.uid) : null,
-            partnerMembers: activePartners.length ? activePartners : null
+            partnerBillingRole: isSecondary ? "secondary" : (activePartners.length ? "primary" : null),
+            partnerPrimaryUid: isSecondary ? getPartnerPrimaryUid(targetUid, existing) : null,
+            partnerPrimaryName: isSecondary ? (existing.partnerPrimaryName || null) : null,
+            partnerUids: isSecondary ? null : (activePartners.length ? activePartners.map(p => p.uid) : null),
+            partnerMembers: isSecondary ? null : (activePartners.length ? activePartners : null)
         };
         appState.members[targetUid] = updatedMember;
+
+        const secondaryUpdates = [];
+        previousPartnerUids.forEach(prevUid => {
+            if (nextPartnerUidSet.has(prevUid) || !appState.members[prevUid]) return;
+            const cleared = {
+                ...appState.members[prevUid],
+                partnerBillingRole: null,
+                partnerPrimaryUid: null,
+                partnerPrimaryName: null,
+                partnerUids: null,
+                partnerMembers: null
+            };
+            appState.members[prevUid] = cleared;
+            secondaryUpdates.push([prevUid, cleared]);
+        });
+
         activePartners.forEach(p => {
             if (!appState.members[p.uid]) return;
-            Object.assign(appState.members[p.uid], { feeModelId, partnerBillingRole: "secondary", partnerPrimaryUid: targetUid, partnerPrimaryName: payerName, partnerUids: null, partnerMembers: null });
+            const sec = {
+                ...appState.members[p.uid],
+                feeModelId,
+                partnerBillingRole: "secondary",
+                partnerPrimaryUid: targetUid,
+                partnerPrimaryName: payerName,
+                partnerUids: null,
+                partnerMembers: null
+            };
+            appState.members[p.uid] = sec;
+            secondaryUpdates.push([p.uid, sec]);
         });
+
         saveState();
-        try { await persistUserToFirebase(targetUid, updatedMember); } catch {}
+        try {
+            await persistUserToFirebase(targetUid, updatedMember);
+            for (const [secUid, secPayload] of secondaryUpdates) {
+                await persistUserToFirebase(secUid, secPayload);
+            }
+        } catch {}
         renderMembers();
         const wasNew = isCreatingNewMember; closeMemberDetailsModal();
         setFeedback("membersFeedback", wasNew ? "Neues Mitglied wurde erfasst und gespeichert." : "Mitgliederdaten wurden gespeichert.");
@@ -725,10 +849,16 @@
             tdEdit.appendChild(editBtn);
 
             const tdFee = document.createElement("td");
-            if (isPartnerSecondaryMember(uid, m)) {
-                const payerName = m.partnerPrimaryName || (m.partnerPrimaryUid ? getMemberNameOnly(m.partnerPrimaryUid, appState.members[m.partnerPrimaryUid]) : "");
-                tdFee.textContent = payerName ? `Partnertarif (${payerName})` : "Partnertarif";
-            } else tdFee.textContent = getFeeModelNameById(m.feeModelId);
+            if (isPartnerSecondaryMember(uid, m, appState.members)) {
+                tdFee.className = "partner-locked-cell";
+                tdFee.title = "Über Partnertarif zugeordnet";
+                const span = document.createElement("span");
+                span.className = "partner-locked-text";
+                span.textContent = getPartnerLabel(uid, m, appState.members);
+                tdFee.appendChild(span);
+            } else {
+                tdFee.textContent = getFeeModelNameById(m.feeModelId);
+            }
 
             const tdRoles = document.createElement("td"); tdRoles.className = "col-roles-depts";
             const pill = document.createElement("span"); pill.className = "role-pill-inline"; pill.textContent = getRoleLabel(m.role);
