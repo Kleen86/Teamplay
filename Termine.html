@@ -103,7 +103,6 @@
             font-size: 0.92rem;
         }
 
-        /* Aktivierte Kalenderansicht & Export-Button im aktiven Theme-Gradient */
         .view-btn.btn-active,
         .view-btn.btn-active:hover,
         #exportBtn {
@@ -213,8 +212,8 @@
             border-right: 1px solid var(--crest-border);
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
-            gap: 0.25rem;
+            justify-content: flex-start;
+            gap: 0.2rem;
             font-weight: 700;
             color: var(--crest-dark);
             font-size: 0.84rem;
@@ -262,24 +261,6 @@
         .day-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 0.2rem; flex-shrink: 0; }
         .day-number { font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text-main); }
         .today .day-number { color: var(--crest-primary); }
-
-        .inline-add-btn {
-            border: 1px solid var(--crest-border);
-            background: var(--crest-soft);
-            color: var(--crest-dark);
-            border-radius: 999px;
-            padding: 0.08rem 0.42rem;
-            font-size: 0.68rem;
-            font-weight: 700;
-            line-height: 1.25;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .inline-add-btn:hover {
-            background: var(--crest-gradient);
-            color: #ffffff;
-            border-color: var(--crest-dark);
-        }
 
         .day-view { padding: 1.1rem; min-height: 440px; display: flex; flex-direction: column; gap: 0.55rem; cursor: pointer; }
         .day-view-header {
@@ -510,7 +491,6 @@
         <div class="upcoming-card">
             <div class="upcoming-top">
                 <p class="upcoming-hint">Alle Termine der nächsten 7 Tage (inkl. Hallensperrungen).</p>
-                <button type="button" class="btn btn-primary" id="newEventUpcomingBtn">+ Neuer Termin</button>
             </div>
             <ul class="upcoming-list" id="upcomingEventsList"></ul>
         </div>
@@ -817,7 +797,6 @@
     function syncCreateButtonsVisibility() {
         const allowed = canEditEvents();
         document.getElementById("newEventBtn").classList.toggle("hidden", !allowed);
-        document.getElementById("newEventUpcomingBtn").classList.toggle("hidden", !allowed);
     }
 
     function formatDateISO(date) {
@@ -1114,19 +1093,6 @@
         return div;
     }
 
-    function createInlineAddBtn(iso) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "inline-add-btn";
-        btn.textContent = "+ Termin";
-        btn.title = `Termin am ${formatDateDE(iso)} anlegen`;
-        btn.onclick = (e) => {
-            e.stopPropagation();
-            openNewModal(iso);
-        };
-        return btn;
-    }
-
     function render() {
         const container = document.getElementById("calendarContainer");
         container.innerHTML = "";
@@ -1157,10 +1123,7 @@
 
             const label = document.createElement("div");
             label.className = "week-day-label";
-            const topInfo = document.createElement("div");
-            topInfo.innerHTML = `<span>${dayNamesShort[i]}</span><div class="week-day-sub">${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</div>`;
-            label.appendChild(topInfo);
-            if (canEditEvents()) label.appendChild(createInlineAddBtn(iso));
+            label.innerHTML = `<span>${dayNamesShort[i]}</span><div class="week-day-sub">${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</div>`;
 
             const evBox = document.createElement("div");
             evBox.className = "week-row-events";
@@ -1199,7 +1162,6 @@
             num.className = "day-number";
             num.textContent = `${d.getDate()}.`;
             top.appendChild(num);
-            if (canEditEvents()) top.appendChild(createInlineAddBtn(iso));
             cell.appendChild(top);
 
             getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, "short")));
@@ -1224,7 +1186,6 @@
         title.style.color = "var(--crest-dark)";
         title.textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
         header.appendChild(title);
-        if (canEditEvents()) header.appendChild(createInlineAddBtn(iso));
         view.appendChild(header);
 
         const list = document.createElement("div");
@@ -1336,7 +1297,6 @@
     }
 
     document.getElementById("newEventBtn").addEventListener("click", () => openNewModal());
-    document.getElementById("newEventUpcomingBtn").addEventListener("click", () => openNewModal());
     document.getElementById("closeEventModal").addEventListener("click", () => eventModal.classList.remove("open"));
     eventModal.addEventListener("click", (e) => { if (e.target === eventModal) eventModal.classList.remove("open"); });
 
