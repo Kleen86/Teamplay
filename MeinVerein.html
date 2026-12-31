@@ -11,8 +11,9 @@
             try {
                 const rawSession = localStorage.getItem("teamplay_user_session") || sessionStorage.getItem("teamplay_user_session");
                 const session = rawSession ? JSON.parse(rawSession) : null;
-                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
+                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || new URLSearchParams(window.location.search).get("club") || "";
                 const keys = [
+                    "clubTheme_global",
                     clubId ? `teamplay_club_theme_${clubId}` : "",
                     clubId ? `clubTheme_${clubId}` : "",
                     "teamplay_club_theme_default",
@@ -38,230 +39,6 @@
         })();
     </script>
     <link rel="stylesheet" href="styles.css">
-    <style>
-        :root,
-        :root[data-theme="blue"],
-        html[data-theme="blue"], body[data-theme="blue"], .theme-blue {
-            --crest-blue: #0b5ba8;
-            --crest-dark: #08437d;
-            --crest-mid: #1d70b8;
-            --crest-primary: #0b5ba8;
-            --crest-soft: #eef5fc;
-            --crest-border: #c5dcf2;
-            --body-bg-start: #e7f1fb;
-            --body-bg-end: #f7faff;
-            --bg: #f4f8fd;
-            --surface: #ffffff;
-            --text: #0c2d4e;
-            --text-main: #0c2d4e;
-            --text-muted: #547291;
-            --btn-text: #ffffff;
-            --active-ring: rgba(8, 67, 125, 0.28);
-
-            --heim-bg: #f0fdf4;
-            --heim-border: #4ade80;
-            --heim-text: #166534;
-
-            --auswaerts-bg: #fefce8;
-            --auswaerts-border: #facc15;
-            --auswaerts-text: #854d0e;
-
-            --sperre-bg: #fef2f2;
-            --sperre-border: #f87171;
-            --sperre-text: #991b1b;
-
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #04203d 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-
-            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
-            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
-        }
-
-        :root[data-theme="yellow"], html[data-theme="yellow"], body[data-theme="yellow"], .theme-yellow {
-            --crest-blue: #ca8a04;
-            --crest-dark: #854d0e;
-            --crest-mid: #eab308;
-            --crest-primary: #ca8a04;
-            --crest-soft: #fefce8;
-            --crest-border: #fde047;
-            --body-bg-start: #fef9c3;
-            --body-bg-end: #fffef5;
-            --bg: #fefce8;
-            --text: #422006;
-            --text-main: #422006;
-            --text-muted: #713f12;
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #713f12 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #422006 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --active-ring: rgba(133, 77, 14, 0.28);
-            --shadow-sm: 0 2px 10px rgba(133, 77, 14, 0.09);
-            --shadow-md: 0 12px 32px rgba(133, 77, 14, 0.16);
-        }
-
-        :root[data-theme="green"], html[data-theme="green"], body[data-theme="green"], .theme-green {
-            --crest-blue: #15803d;
-            --crest-dark: #14532d;
-            --crest-mid: #22c55e;
-            --crest-primary: #15803d;
-            --crest-soft: #f0fdf4;
-            --crest-border: #bbf7d0;
-            --body-bg-start: #dcfce7;
-            --body-bg-end: #f7fef9;
-            --bg: #f0fdf4;
-            --text: #052e16;
-            --text-main: #052e16;
-            --text-muted: #166534;
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #0f3f22 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #052e16 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --active-ring: rgba(20, 83, 45, 0.28);
-            --shadow-sm: 0 2px 10px rgba(21, 128, 61, 0.09);
-            --shadow-md: 0 12px 32px rgba(20, 83, 45, 0.16);
-        }
-
-        :root[data-theme="red"], html[data-theme="red"], body[data-theme="red"], .theme-red {
-            --crest-blue: #b91c1c;
-            --crest-dark: #7f1d1d;
-            --crest-mid: #ef4444;
-            --crest-primary: #b91c1c;
-            --crest-soft: #fef2f2;
-            --crest-border: #fecaca;
-            --body-bg-start: #fee2e2;
-            --body-bg-end: #fff8f8;
-            --bg: #fef2f2;
-            --text: #450a0a;
-            --text-main: #450a0a;
-            --text-muted: #991b1b;
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #631414 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #450a0a 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --active-ring: rgba(127, 29, 29, 0.28);
-            --shadow-sm: 0 2px 10px rgba(185, 28, 28, 0.09);
-            --shadow-md: 0 12px 32px rgba(127, 29, 29, 0.16);
-        }
-
-        :root[data-theme="brown"], html[data-theme="brown"], body[data-theme="brown"], .theme-brown {
-            --crest-blue: #78350f;
-            --crest-dark: #451a03;
-            --crest-mid: #b45309;
-            --crest-primary: #78350f;
-            --crest-soft: #fdf8f6;
-            --crest-border: #e7d5c9;
-            --body-bg-start: #f5ebe3;
-            --body-bg-end: #fcfaf8;
-            --bg: #fdf8f6;
-            --text: #2c1206;
-            --text-main: #2c1206;
-            --text-muted: #6b442a;
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #331302 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #2c1206 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --active-ring: rgba(69, 26, 3, 0.28);
-            --shadow-sm: 0 2px 10px rgba(120, 53, 15, 0.09);
-            --shadow-md: 0 12px 32px rgba(69, 26, 3, 0.16);
-        }
-
-        :root[data-theme="purple"], html[data-theme="purple"], body[data-theme="purple"], .theme-purple {
-            --crest-blue: #6d28d9;
-            --crest-dark: #4c1d95;
-            --crest-mid: #8b5cf6;
-            --crest-primary: #6d28d9;
-            --crest-soft: #f5f3ff;
-            --crest-border: #ddd6fe;
-            --body-bg-start: #ede9fe;
-            --body-bg-end: #faf9ff;
-            --bg: #f5f3ff;
-            --text: #2e1065;
-            --text-main: #2e1065;
-            --text-muted: #5b21b6;
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #3b1575 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #2e1065 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --active-ring: rgba(76, 29, 149, 0.28);
-            --shadow-sm: 0 2px 10px rgba(109, 40, 217, 0.09);
-            --shadow-md: 0 12px 32px rgba(76, 29, 149, 0.16);
-        }
-
-        :root[data-theme="magenta"], html[data-theme="magenta"], body[data-theme="magenta"], .theme-magenta {
-            --crest-blue: #a21caf;
-            --crest-dark: #701a75;
-            --crest-mid: #d946ef;
-            --crest-primary: #a21caf;
-            --crest-soft: #fdf4ff;
-            --crest-border: #f5d0fe;
-            --body-bg-start: #fae8ff;
-            --body-bg-end: #fefaff;
-            --bg: #fdf4ff;
-            --text: #4a044e;
-            --text-main: #4a044e;
-            --text-muted: #86198f;
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #58145c 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #4a044e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --active-ring: rgba(112, 26, 117, 0.28);
-            --shadow-sm: 0 2px 10px rgba(162, 28, 175, 0.09);
-            --shadow-md: 0 12px 32px rgba(112, 26, 117, 0.16);
-        }
-
-        .menu-group {
-            display: flex;
-            flex-direction: column;
-            margin-bottom: 0.35rem;
-        }
-
-        .menu-main-btn {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-            padding: 0.62rem 0.85rem;
-            border: none;
-            border-radius: 8px;
-            background: var(--header-gradient, var(--crest-dark));
-            color: #f8fafc;
-            font-size: 0.9rem;
-            font-weight: 700;
-            text-align: left;
-            cursor: pointer;
-            transition: background 0.15s ease;
-        }
-
-        .menu-main-btn:hover {
-            background: var(--header-gradient-hover, var(--crest-blue));
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        .hall-day-label {
-            background: #ffffff !important;
-            border: 1px solid var(--crest-border, #c5dcf2);
-            border-radius: 8px;
-        }
-
-        .training-actions {
-            display: flex;
-            align-items: center;
-            gap: 0.25rem;
-            flex-wrap: wrap;
-        }
-
-        .training-btn-compact {
-            padding: 0.18rem 0.42rem !important;
-            font-size: 0.68rem !important;
-            line-height: 1.15 !important;
-            min-height: 22px;
-            border-radius: 5px !important;
-        }
-
-        .training-btn-compact.btn-danger {
-            padding: 0.18rem 0.34rem !important;
-            min-width: 22px;
-        }
-    </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
@@ -316,7 +93,6 @@
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
 
-        <!-- Reiter 1: Training -->
         <section id="clubTrainingPanel">
             <div class="club-page-header">
                 <div>
@@ -328,7 +104,6 @@
             <div class="hall-sections" id="hallSectionsContainer"></div>
         </section>
 
-        <!-- Reiter 2: Umfragen -->
         <section id="clubPollsPanel" class="hidden">
             <div class="club-page-header">
                 <div>
@@ -342,17 +117,13 @@
             </div>
         </section>
 
-        <!-- Reiter 3: Geburtstage -->
         <section id="clubBirthdaysPanel" class="hidden">
             <div class="club-page-header">
-                <div>
-                    <h2 style="margin:0;">Nächste Geburtstage</h2>
-                </div>
+                <div><h2 style="margin:0;">Nächste Geburtstage</h2></div>
             </div>
             <div class="birthday-card" id="birthdayCardContainer"></div>
         </section>
 
-        <!-- Reiter 4: Downloads -->
         <section id="clubDownloadsPanel" class="hidden">
             <div class="club-page-header">
                 <div>
@@ -372,33 +143,18 @@
     </div>
 </main>
 
-<!-- Zusatzfenster: Sondertraining anlegen -->
+<!-- Modals -->
 <div class="modal-overlay" id="trainingModal">
     <div class="modal">
         <h2>Sondertraining anlegen</h2>
         <form id="trainingForm">
-            <div class="form-group">
-                <label for="trainingDate">Datum</label>
-                <input type="date" id="trainingDate" required>
-            </div>
+            <div class="form-group"><label for="trainingDate">Datum</label><input type="date" id="trainingDate" required></div>
             <div class="form-row">
-                <div class="form-group">
-                    <label for="trainingStart">Startzeit</label>
-                    <input type="time" id="trainingStart" value="20:00" required>
-                </div>
-                <div class="form-group">
-                    <label for="trainingEnd">Endzeit</label>
-                    <input type="time" id="trainingEnd" value="22:00" required>
-                </div>
+                <div class="form-group"><label for="trainingStart">Startzeit</label><input type="time" id="trainingStart" value="20:00" required></div>
+                <div class="form-group"><label for="trainingEnd">Endzeit</label><input type="time" id="trainingEnd" value="22:00" required></div>
             </div>
-            <div class="form-group">
-                <label for="trainingHall">Halle</label>
-                <select id="trainingHall" required></select>
-            </div>
-            <div class="form-group">
-                <label for="trainingTitle">Bezeichnung / Hinweis (optional)</label>
-                <input type="text" id="trainingTitle" placeholder="z. B. Kadertraining, Technik, Spielersatz">
-            </div>
+            <div class="form-group"><label for="trainingHall">Halle</label><select id="trainingHall" required></select></div>
+            <div class="form-group"><label for="trainingTitle">Bezeichnung / Hinweis (optional)</label><input type="text" id="trainingTitle" placeholder="z. B. Kadertraining, Technik, Spielersatz"></div>
             <div class="modal-actions">
                 <button type="button" class="btn" id="closeTrainingModal">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Speichern</button>
@@ -407,29 +163,16 @@
     </div>
 </div>
 
-<!-- Zusatzfenster: Umfrage erstellen -->
 <div class="modal-overlay" id="pollCreateModal">
     <div class="modal">
         <h2>Neue Umfrage erstellen</h2>
         <form id="pollCreateForm">
-            <div class="form-group">
-                <label for="pollQuestion">Frage</label>
-                <input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required>
-            </div>
+            <div class="form-group"><label for="pollQuestion">Frage</label><input type="text" id="pollQuestion" placeholder="z. B. Wann passt das Sommerfest?" required></div>
             <div class="form-row">
-                <div class="form-group">
-                    <label for="pollEndDate">Ende (Datum)</label>
-                    <input type="date" id="pollEndDate" required>
-                </div>
-                <div class="form-group">
-                    <label for="pollEndTime">Ende (Uhrzeit)</label>
-                    <input type="time" id="pollEndTime" value="20:00" required>
-                </div>
+                <div class="form-group"><label for="pollEndDate">Ende (Datum)</label><input type="date" id="pollEndDate" required></div>
+                <div class="form-group"><label for="pollEndTime">Ende (Uhrzeit)</label><input type="time" id="pollEndTime" value="20:00" required></div>
             </div>
-            <label class="poll-checkbox-row" for="pollAllowMultiple">
-                <input type="checkbox" id="pollAllowMultiple">
-                <span>Mehrfachauswahl zulassen</span>
-            </label>
+            <label class="poll-checkbox-row" for="pollAllowMultiple"><input type="checkbox" id="pollAllowMultiple"><span>Mehrfachauswahl zulassen</span></label>
             <div class="form-group">
                 <label>Antwortmöglichkeiten</label>
                 <div class="poll-options-list" id="pollOptionsInputs"></div>
@@ -450,23 +193,13 @@
     </div>
 </div>
 
-<!-- Zusatzfenster: Dokument hochladen -->
 <div class="modal-overlay" id="downloadUploadModal">
     <div class="modal">
         <h2>Dokument hochladen</h2>
         <form id="downloadUploadForm">
-            <div class="form-group">
-                <label for="downloadTitle">Bezeichnung</label>
-                <input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required>
-            </div>
-            <div class="form-group">
-                <label for="downloadExpires">Gültig bis (automatische Löschung)</label>
-                <input type="date" id="downloadExpires" required>
-            </div>
-            <div class="form-group">
-                <label for="downloadFile">Datei (max. 2 MB)</label>
-                <input type="file" id="downloadFile" required>
-            </div>
+            <div class="form-group"><label for="downloadTitle">Bezeichnung</label><input type="text" id="downloadTitle" placeholder="z. B. Spielordnung 2026" required></div>
+            <div class="form-group"><label for="downloadExpires">Gültig bis (automatische Löschung)</label><input type="date" id="downloadExpires" required></div>
+            <div class="form-group"><label for="downloadFile">Datei (max. 2 MB)</label><input type="file" id="downloadFile" required></div>
             <div class="profile-feedback" id="downloadFeedback"></div>
             <div class="modal-actions">
                 <button type="button" class="btn" id="closeDownloadUploadModal">Abbrechen</button>
@@ -476,19 +209,15 @@
     </div>
 </div>
 
-<!-- Zusatzfenster: Teilnehmer / Stimmen -->
 <div class="modal-overlay" id="attendeesModal">
     <div class="modal">
         <h2 id="attendeesModalTitle">Teilnehmer</h2>
         <div class="attendees-modal-meta" id="attendeesModalMeta"></div>
         <div class="attendees-modal-list" id="attendeesModalList"></div>
-        <div class="modal-actions">
-            <button type="button" class="btn" id="closeAttendeesModal">Schließen</button>
-        </div>
+        <div class="modal-actions"><button type="button" class="btn" id="closeAttendeesModal">Schließen</button></div>
     </div>
 </div>
 
-<!-- Zusatzfenster: Dokumentenvorschau -->
 <div class="modal-overlay" id="docPreviewModal">
     <div class="modal modal-preview">
         <h2 id="docPreviewTitle">Vorschau</h2>
@@ -504,21 +233,11 @@
     const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
     const USER_SESSION_KEY = "teamplay_user_session";
 
-    function getThemeCacheKey(clubId) {
-        return `teamplay_club_theme_${clubId || "default"}`;
-    }
-
-    function getTemplateThemeCacheKey(clubId) {
-        return `clubTheme_${clubId || "default"}`;
-    }
-
     function getActiveClubIdForTheme() {
         try {
-            const raw = localStorage.getItem(USER_SESSION_KEY)
-                || sessionStorage.getItem(USER_SESSION_KEY)
-                || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
+            const raw = localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY) || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
             const session = raw ? JSON.parse(raw) : null;
-            return String(session?.clubId || sessionStorage.getItem("activeClubId") || "").trim();
+            return String(session?.clubId || sessionStorage.getItem("activeClubId") || new URLSearchParams(window.location.search).get("club") || "").trim();
         } catch { return ""; }
     }
 
@@ -526,22 +245,20 @@
         if (!doc?.body || !doc?.documentElement) return;
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         const allClasses = Array.from(VALID_THEMES).map(t => `theme-${t}`);
-        doc.documentElement.dataset.theme = safe;
-        doc.body.dataset.theme = safe;
-        doc.documentElement.classList.remove(...allClasses);
-        doc.body.classList.remove(...allClasses);
-        doc.documentElement.classList.add(`theme-${safe}`);
-        doc.body.classList.add(`theme-${safe}`);
+        doc.documentElement.dataset.theme = safe; doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...allClasses); doc.body.classList.remove(...allClasses);
+        doc.documentElement.classList.add(`theme-${safe}`); doc.body.classList.add(`theme-${safe}`);
     }
 
     function applyClubTheme(themeKey, clubId = getActiveClubIdForTheme(), targetDoc = document) {
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         applyThemeClassToDoc(targetDoc, safe);
         try {
+            localStorage.setItem("clubTheme_global", safe);
             localStorage.setItem("teamplay_active_theme", safe);
             if (clubId) {
-                localStorage.setItem(getThemeCacheKey(clubId), safe);
-                localStorage.setItem(getTemplateThemeCacheKey(clubId), safe);
+                localStorage.setItem(`teamplay_club_theme_${clubId}`, safe);
+                localStorage.setItem(`clubTheme_${clubId}`, safe);
             }
         } catch (_) {}
     }
@@ -550,23 +267,10 @@
 
     function resolveInitialTheme() {
         const clubId = getActiveClubIdForTheme();
-        const keys = [
-            clubId ? getThemeCacheKey(clubId) : "",
-            clubId ? getTemplateThemeCacheKey(clubId) : "",
-            getThemeCacheKey("default"),
-            "teamplay_active_theme"
-        ].filter(Boolean);
+        const keys = ["clubTheme_global", clubId ? `teamplay_club_theme_${clubId}` : "", clubId ? `clubTheme_${clubId}` : "", "teamplay_club_theme_default", "teamplay_active_theme"].filter(Boolean);
         for (const k of keys) {
-            try {
-                const v = localStorage.getItem(k);
-                if (v && VALID_THEMES.has(v)) return v;
-            } catch (_) {}
+            try { const v = localStorage.getItem(k); if (v && VALID_THEMES.has(v)) return v; } catch (_) {}
         }
-        try {
-            const vRaw = localStorage.getItem("verein_local_v1");
-            const vt = vRaw ? JSON.parse(vRaw)?.theme : "";
-            if (vt && VALID_THEMES.has(vt)) return vt;
-        } catch (_) {}
         return VALID_THEMES.has(window.__initialClubTheme) ? window.__initialClubTheme : "blue";
     }
 
@@ -574,79 +278,38 @@
 
     window.addEventListener("storage", (e) => {
         const clubId = getActiveClubIdForTheme();
-        const targetKey = getThemeCacheKey(clubId);
-        const templateKey = getTemplateThemeCacheKey(clubId);
-        if (e.key === targetKey || e.key === templateKey || e.key === "teamplay_active_theme" || e.key === "teamplay_club_theme_default") {
-            if (e.newValue && VALID_THEMES.has(e.newValue)) {
-                applyClubTheme(e.newValue, clubId);
-            }
-        } else if (e.key === "verein_local_v1" && e.newValue) {
-            try {
-                const t = JSON.parse(e.newValue)?.theme;
-                if (t && VALID_THEMES.has(t)) applyClubTheme(t, clubId);
-            } catch (_) {}
+        if (e.key === "clubTheme_global" || e.key === `teamplay_club_theme_${clubId}` || e.key === `clubTheme_${clubId}` || e.key === "teamplay_active_theme" || e.key === "teamplay_club_theme_default") {
+            if (e.newValue && VALID_THEMES.has(e.newValue)) applyClubTheme(e.newValue, clubId);
         }
     });
 
     window.addEventListener("message", (e) => {
         const data = e?.data;
-        if (!data || typeof data !== "object") return;
-        const themeKey = data.theme || data.clubTheme;
-        if (themeKey && VALID_THEMES.has(themeKey)) {
-            applyClubTheme(themeKey, data.clubId || getActiveClubIdForTheme());
+        if (data && typeof data === "object" && (data.theme || data.clubTheme) && VALID_THEMES.has(data.theme || data.clubTheme)) {
+            applyClubTheme(data.theme || data.clubTheme, data.clubId || getActiveClubIdForTheme());
         }
     });
 
     const STORAGE_KEY = "mein_verein_local_v1";
     const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
-    const POLL_MIN_OPTIONS = 1;
-    const POLL_MAX_OPTIONS = 20;
-    const POLL_DEFAULT_OPTIONS = 3;
-    const POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+    const POLL_MIN_OPTIONS = 1, POLL_MAX_OPTIONS = 20, POLL_DEFAULT_OPTIONS = 3, POLL_DELETE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+    const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
 
-    const weekdayNames = {
-        0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch",
-        4: "Donnerstag", 5: "Freitag", 6: "Samstag"
-    };
-
-    function formatDateISO(d) {
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    }
-
-    function formatDateDE(iso) {
-        if (!iso) return "";
-        const [y, m, d] = String(iso).split("-");
-        return `${d}.${m}.${y}`;
-    }
-
-    function escapeHtml(str) {
-        return String(str || "").replace(/[&<>"']/g, (c) => ({
-            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        }[c]));
-    }
-
-    function setFeedback(elId, message, isError = false) {
-        const el = document.getElementById(elId);
-        if (!el) return;
-        el.classList.toggle("error", isError);
-        el.textContent = message;
-    }
+    function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
+    function escapeHtml(str) { return String(str || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function setFeedback(elId, message, isError = false) { const el = document.getElementById(elId); if (!el) return; el.classList.toggle("error", isError); el.textContent = message; }
 
     function createInitialState() {
         return {
-            currentUserId: "local_user",
-            currentUserName: "Lokal-Mitglied",
-            currentUserEmail: "lokal@verein.de",
+            currentUserId: "local_user", currentUserName: "Lokal-Mitglied", currentUserEmail: "lokal@verein.de",
             halls: ["Sporthalle Mitte"],
             trainingSchedules: [
                 { id: "sch_1", weekday: 1, startTime: "18:00", endTime: "19:30", hall: "Sporthalle Mitte", targetGroup: "Alle" },
                 { id: "sch_2", weekday: 3, startTime: "19:00", endTime: "21:00", hall: "Sporthalle Mitte", targetGroup: "Alle" }
             ],
-            trainingSessions: [],
-            polls: [],
-            members: {
-                local_user: { firstName: "Max", lastName: "Mustermann", email: "lokal@verein.de", birthDate: "1992-05-14" }
-            },
+            trainingSessions: [], polls: [],
+            members: { local_user: { firstName: "Max", lastName: "Mustermann", email: "lokal@verein.de", birthDate: "1992-05-14" } },
             downloads: []
         };
     }
@@ -655,741 +318,231 @@
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return createInitialState();
-            const parsed = JSON.parse(raw);
-            const base = createInitialState();
-            return {
-                ...base,
-                ...parsed,
-                halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
-                trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules : base.trainingSchedules,
-                trainingSessions: Array.isArray(parsed.trainingSessions) ? parsed.trainingSessions : [],
-                polls: Array.isArray(parsed.polls) ? parsed.polls : [],
-                members: parsed.members && typeof parsed.members === "object" ? parsed.members : base.members,
-                downloads: Array.isArray(parsed.downloads) ? parsed.downloads : []
-            };
-        } catch {
-            return createInitialState();
-        }
+            const parsed = JSON.parse(raw), base = createInitialState();
+            return { ...base, ...parsed, halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls, trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules : base.trainingSchedules, trainingSessions: Array.isArray(parsed.trainingSessions) ? parsed.trainingSessions : [], polls: Array.isArray(parsed.polls) ? parsed.polls : [], members: parsed.members && typeof parsed.members === "object" ? parsed.members : base.members, downloads: Array.isArray(parsed.downloads) ? parsed.downloads : [] };
+        } catch { return createInitialState(); }
     }
 
-    function saveState() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        } catch (err) {
-            console.warn("LocalStorage speichern fehlgeschlagen:", err);
-        }
-    }
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch {} }
 
-    let appState = loadState();
-    let activeClubTab = "training";
-    let pollOptionCount = POLL_DEFAULT_OPTIONS;
-    let activeAttendeesModalKey = null;
-    let activePollVotersModal = null;
+    let appState = loadState(), activeClubTab = "training", pollOptionCount = POLL_DEFAULT_OPTIONS, activeAttendeesModalKey = null, activePollVotersModal = null;
 
-    function getCurrentUserDisplayName() {
-        const m = appState.members?.[appState.currentUserId];
-        const full = `${m?.firstName || ""} ${m?.lastName || ""}`.trim();
-        return full || appState.currentUserName || appState.currentUserEmail || "Mitglied";
-    }
-
+    function getCurrentUserDisplayName() { const m = appState.members?.[appState.currentUserId]; return `${m?.firstName || ""} ${m?.lastName || ""}`.trim() || appState.currentUserName || appState.currentUserEmail || "Mitglied"; }
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
         const m = appState.members?.[uid];
-        if (m) {
-            const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
-            if (full) return full;
-            if (m.email) return m.email;
-        }
-        if (fallbackName) return fallbackName;
-        if (uid === appState.currentUserId) return getCurrentUserDisplayName();
-        return fallbackEmail || uid;
+        if (m) { const full = `${m.firstName || ""} ${m.lastName || ""}`.trim(); if (full) return full; if (m.email) return m.email; }
+        return fallbackName || (uid === appState.currentUserId ? getCurrentUserDisplayName() : (fallbackEmail || uid));
     }
 
-    /* --- Sidebar & Navigation --- */
-    const sidebar = document.getElementById("sidebar");
-    const sidebarOverlay = document.getElementById("sidebarOverlay");
-
-    function toggleSidebar(open) {
-        sidebar.classList.toggle("open", open);
-        sidebarOverlay.style.display = open ? "block" : "none";
-    }
-
+    const sidebar = document.getElementById("sidebar"), sidebarOverlay = document.getElementById("sidebarOverlay");
+    function toggleSidebar(open) { sidebar.classList.toggle("open", open); sidebarOverlay.style.display = open ? "block" : "none"; }
     document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
-    document.getElementById("sidebarMeinVereinBtn")?.addEventListener("click", () => {
-        switchClubTab(activeClubTab);
-        toggleSidebar(false);
-    });
-    document.getElementById("logoutBtn")?.addEventListener("click", () => {
-        toggleSidebar(false);
-        window.location.href = "index.html";
-    });
-
-    const clubTrainingPanel = document.getElementById("clubTrainingPanel");
-    const clubPollsPanel = document.getElementById("clubPollsPanel");
-    const clubBirthdaysPanel = document.getElementById("clubBirthdaysPanel");
-    const clubDownloadsPanel = document.getElementById("clubDownloadsPanel");
-
-    function syncHeaderTabLabel() {
-        const activeTabBtn = document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active");
-        const tabLabel = (activeTabBtn?.textContent || "Training").trim();
-        document.title = `Mein Verein – ${tabLabel}`;
-        document.getElementById("headerTitle").textContent = "Mein Verein";
-        document.getElementById("headerSubtitle").textContent = tabLabel;
-        document.querySelector(".header-subtitle-row")?.classList.add("hidden");
-    }
+    document.getElementById("sidebarMeinVereinBtn")?.addEventListener("click", () => { switchClubTab(activeClubTab); toggleSidebar(false); });
+    document.getElementById("logoutBtn")?.addEventListener("click", () => { toggleSidebar(false); window.location.href = "index.html"; });
 
     function switchClubTab(tab) {
         const validTabs = new Set(["training", "polls", "birthdays", "downloads"]);
         activeClubTab = validTabs.has(tab) ? tab : "training";
-        document.querySelectorAll("[data-club-tab]").forEach((btn) => {
-            btn.classList.toggle("active", btn.dataset.clubTab === activeClubTab);
-        });
-        clubTrainingPanel.classList.toggle("hidden", activeClubTab !== "training");
-        clubPollsPanel.classList.toggle("hidden", activeClubTab !== "polls");
-        clubBirthdaysPanel.classList.toggle("hidden", activeClubTab !== "birthdays");
-        clubDownloadsPanel.classList.toggle("hidden", activeClubTab !== "downloads");
-        syncHeaderTabLabel();
-
+        document.querySelectorAll("[data-club-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.clubTab === activeClubTab));
+        document.getElementById("clubTrainingPanel").classList.toggle("hidden", activeClubTab !== "training");
+        document.getElementById("clubPollsPanel").classList.toggle("hidden", activeClubTab !== "polls");
+        document.getElementById("clubBirthdaysPanel").classList.toggle("hidden", activeClubTab !== "birthdays");
+        document.getElementById("clubDownloadsPanel").classList.toggle("hidden", activeClubTab !== "downloads");
+        const tabLabel = (document.querySelector("#mgmtTabsBar .mgmt-tab-btn.active")?.textContent || "Training").trim();
+        document.title = `Mein Verein – ${tabLabel}`;
+        document.getElementById("headerSubtitle").textContent = tabLabel;
         if (activeClubTab === "training") renderClubView();
         else if (activeClubTab === "polls") renderPollsTab();
         else if (activeClubTab === "birthdays") renderBirthdaysTab();
         else if (activeClubTab === "downloads") renderDownloadsTab();
     }
 
-    document.querySelectorAll("[data-club-tab]").forEach((btn) => {
-        btn.addEventListener("click", () => switchClubTab(btn.dataset.clubTab));
-    });
+    document.querySelectorAll("[data-club-tab]").forEach(btn => btn.addEventListener("click", () => switchClubTab(btn.dataset.clubTab)));
 
-    /* --- Teilnehmer / Stimmen Modal --- */
     const attendeesModal = document.getElementById("attendeesModal");
-    const attendeesModalTitle = document.getElementById("attendeesModalTitle");
-    const attendeesModalMeta = document.getElementById("attendeesModalMeta");
-    const attendeesModalList = document.getElementById("attendeesModalList");
-
-    function openAttendeesModal(sessionKey) {
-        activePollVotersModal = null;
-        activeAttendeesModalKey = sessionKey;
-        renderAttendeesModal();
-        attendeesModal.classList.add("open");
-    }
-
+    function openAttendeesModal(sessionKey) { activePollVotersModal = null; activeAttendeesModalKey = sessionKey; renderAttendeesModal(); attendeesModal.classList.add("open"); }
     function renderAttendeesModal() {
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
-        const s = buildSessionsForRange(getNext7Days()).find((item) => item.key === activeAttendeesModalKey);
-        if (!s) return;
+        const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey); if (!s) return;
         const entries = Object.entries(s.attendees || {});
-        attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
-        attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
-        attendeesModalList.innerHTML = entries.length
-            ? ""
-            : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
+        document.getElementById("attendeesModalTitle").textContent = `Teilnehmer (${entries.length})`;
+        document.getElementById("attendeesModalMeta").textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
+        const list = document.getElementById("attendeesModalList");
+        list.innerHTML = entries.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
         entries.forEach(([uid, info]) => {
-            const chip = document.createElement("span");
-            chip.className = "attendee-chip";
-            const infoObj = typeof info === "object" && info !== null ? info : {};
-            chip.textContent = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || "");
-            attendeesModalList.appendChild(chip);
+            const chip = document.createElement("span"); chip.className = "attendee-chip";
+            chip.textContent = getMemberDisplayName(uid, info?.email || "", info?.name || "");
+            list.appendChild(chip);
         });
     }
+    document.getElementById("closeAttendeesModal").addEventListener("click", () => { attendeesModal.classList.remove("open"); activeAttendeesModalKey = null; activePollVotersModal = null; });
 
-    document.getElementById("closeAttendeesModal").addEventListener("click", () => {
-        attendeesModal.classList.remove("open");
-        activeAttendeesModalKey = null;
-        activePollVotersModal = null;
-    });
-
-    /* --- 1. Training --- */
-    function getSessionKey(dateStr, startTime, hall, scheduleId = "") {
-        const safeHall = encodeURIComponent(hall || "");
-        const safeStart = (startTime || "").replace(":", "");
-        return scheduleId ? `${dateStr}_${scheduleId}_${safeHall}` : `${dateStr}_${safeStart}_${safeHall}`;
-    }
-
-    function getNext7Days() {
-        const now = new Date();
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        return Array.from({ length: 7 }, (_, i) => {
-            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-            return { date: d, iso: formatDateISO(d) };
-        });
-    }
-
+    function getSessionKey(dateStr, startTime, hall, scheduleId = "") { return scheduleId ? `${dateStr}_${scheduleId}_${encodeURIComponent(hall || "")}` : `${dateStr}_${(startTime || "").replace(":", "")}_${encodeURIComponent(hall || "")}`; }
+    function getNext7Days() { const now = new Date(); return Array.from({ length: 7 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i); return { date: d, iso: formatDateISO(d) }; }); }
     function buildSessionsForRange(days) {
-        const result = [];
-        const sessionByKey = new Map();
-        appState.trainingSessions.forEach((s) => { if (s?.key) sessionByKey.set(s.key, s); });
-
+        const result = [], sessionByKey = new Map();
+        appState.trainingSessions.forEach(s => { if (s?.key) sessionByKey.set(s.key, s); });
         days.forEach(({ date, iso }) => {
-            const weekday = date.getDay();
-            appState.trainingSchedules.filter((sch) => Number(sch.weekday) === weekday).forEach((sch) => {
-                const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
-                const stored = sessionByKey.get(key);
-                if (stored?.cancelled) return;
-                result.push({
-                    key,
-                    date: iso,
-                    startTime: sch.startTime,
-                    endTime: sch.endTime,
-                    hall: sch.hall,
-                    targetGroup: stored?.targetGroup || sch.targetGroup || "Alle",
-                    title: stored?.title || "",
-                    isSpecial: false,
-                    cancelled: false,
-                    sessionId: stored?.id || null,
-                    attendees: stored?.attendees || {}
-                });
+            appState.trainingSchedules.filter(sch => Number(sch.weekday) === date.getDay()).forEach(sch => {
+                const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id), stored = sessionByKey.get(key);
+                if (!stored?.cancelled) result.push({ key, date: iso, startTime: sch.startTime, endTime: sch.endTime, hall: sch.hall, targetGroup: stored?.targetGroup || sch.targetGroup || "Alle", title: stored?.title || "", isSpecial: false, sessionId: stored?.id || null, attendees: stored?.attendees || {} });
             });
         });
-
-        const daySet = new Set(days.map((d) => d.iso));
-        appState.trainingSessions
-            .filter((s) => s && s.isSpecial && !s.cancelled && daySet.has(s.date))
-            .forEach((s) => {
-                result.push({
-                    key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id),
-                    date: s.date,
-                    startTime: s.startTime,
-                    endTime: s.endTime,
-                    hall: s.hall,
-                    targetGroup: s.targetGroup || "",
-                    title: s.title || "Sondertraining",
-                    isSpecial: true,
-                    cancelled: false,
-                    sessionId: s.id,
-                    createdBy: s.createdBy,
-                    attendees: s.attendees || {}
-                });
-            });
+        const daySet = new Set(days.map(d => d.iso));
+        appState.trainingSessions.filter(s => s && s.isSpecial && !s.cancelled && daySet.has(s.date)).forEach(s => {
+            result.push({ key: s.key || getSessionKey(s.date, s.startTime, s.hall, s.id), date: s.date, startTime: s.startTime, endTime: s.endTime, hall: s.hall, title: s.title || "Sondertraining", isSpecial: true, sessionId: s.id, attendees: s.attendees || {} });
+        });
         return result;
     }
 
     function renderHallsSelect() {
-        const trainingSelect = document.getElementById("trainingHall");
-        trainingSelect.innerHTML = "";
-        if (!appState.halls.length) {
-            const o = document.createElement("option");
-            o.value = "";
-            o.textContent = "Keine Halle angelegt";
-            trainingSelect.appendChild(o);
-        } else {
-            appState.halls.forEach((hall) => {
-                const o = document.createElement("option");
-                o.value = hall;
-                o.textContent = hall;
-                trainingSelect.appendChild(o);
-            });
-        }
+        const sel = document.getElementById("trainingHall");
+        sel.innerHTML = appState.halls.length ? appState.halls.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join("") : '<option value="">Keine Halle angelegt</option>';
     }
 
     function toggleTrainingAttendance(session) {
-        const uid = appState.currentUserId;
-        const sessionId = session.sessionId || ("ses_" + session.key.replace(/[^a-zA-Z0-9_-]/g, "_"));
-        let idx = appState.trainingSessions.findIndex((item) => item?.key === session.key || (item?.id && item.id === sessionId));
-        let existing = idx >= 0 ? { ...appState.trainingSessions[idx] } : {
-            id: sessionId,
-            key: session.key,
-            date: session.date,
-            startTime: session.startTime,
-            endTime: session.endTime,
-            hall: session.hall,
-            targetGroup: session.targetGroup || "Alle",
-            title: session.title || "",
-            isSpecial: Boolean(session.isSpecial),
-            cancelled: false,
-            attendees: {}
-        };
+        const uid = appState.currentUserId, sessionId = session.sessionId || ("ses_" + session.key.replace(/[^a-zA-Z0-9_-]/g, "_"));
+        const idx = appState.trainingSessions.findIndex(item => item?.key === session.key || item?.id === sessionId);
+        let existing = idx >= 0 ? { ...appState.trainingSessions[idx] } : { id: sessionId, key: session.key, date: session.date, startTime: session.startTime, endTime: session.endTime, hall: session.hall, targetGroup: session.targetGroup || "Alle", title: session.title || "", isSpecial: Boolean(session.isSpecial), cancelled: false, attendees: {} };
         const attendees = { ...(existing.attendees || {}) };
         if (attendees[uid]) delete attendees[uid];
         else attendees[uid] = { name: getCurrentUserDisplayName(), email: appState.currentUserEmail || "", updatedAt: Date.now() };
-        existing = { ...existing, attendees };
-        if (idx >= 0) appState.trainingSessions[idx] = existing;
-        else appState.trainingSessions.push(existing);
-        saveState();
-        renderClubView();
-        renderAttendeesModal();
-    }
-
-    function cancelOrDeleteTrainingSession(session) {
-        if (session.isSpecial) {
-            if (!confirm("Sondertraining wirklich löschen?")) return;
-            appState.trainingSessions = appState.trainingSessions.filter((s) => s.id !== session.sessionId && s.key !== session.key);
-            saveState();
-            renderClubView();
-            return;
-        }
-        if (!confirm(`Regeltraining am ${formatDateDE(session.date)} (${session.startTime}–${session.endTime} Uhr) als ausgefallen löschen?`)) return;
-        const sessionId = session.sessionId || ("ses_" + session.key.replace(/[^a-zA-Z0-9_-]/g, "_"));
-        const idx = appState.trainingSessions.findIndex((s) => s.key === session.key || s.id === sessionId);
-        const entry = {
-            id: sessionId,
-            key: session.key,
-            date: session.date,
-            startTime: session.startTime,
-            endTime: session.endTime,
-            hall: session.hall,
-            targetGroup: session.targetGroup || "Alle",
-            title: session.title || "",
-            isSpecial: false,
-            cancelled: true,
-            cancelledAt: Date.now(),
-            attendees: {}
-        };
-        if (idx >= 0) appState.trainingSessions[idx] = entry;
-        else appState.trainingSessions.push(entry);
-        saveState();
-        renderClubView();
+        existing.attendees = attendees;
+        if (idx >= 0) appState.trainingSessions[idx] = existing; else appState.trainingSessions.push(existing);
+        saveState(); renderClubView(); renderAttendeesModal();
     }
 
     function renderClubView() {
-        const container = document.getElementById("hallSectionsContainer");
-        const days = getNext7Days();
+        const container = document.getElementById("hallSectionsContainer"), days = getNext7Days();
         document.getElementById("clubRangeLabel").textContent = `${formatDateDE(days[0].iso)} – ${formatDateDE(days[6].iso)}`;
         container.innerHTML = "";
-
         const allSessions = buildSessionsForRange(days);
-        const hallNames = Array.from(new Set([...appState.halls, ...allSessions.map((s) => s.hall).filter(Boolean)]));
-        if (!hallNames.length) {
-            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Noch keine Sporthallen oder Trainingstage angelegt.</p></div>';
-            return;
-        }
-
-        let renderedAnyHall = false;
-        hallNames.forEach((hallName) => {
-            const daysWithSessions = days
-                .map(({ date, iso }) => ({
-                    date,
-                    iso,
-                    sessions: allSessions
-                        .filter((s) => s.hall === hallName && s.date === iso)
-                        .sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""))
-                }))
-                .filter((entry) => entry.sessions.length > 0);
-
-            if (!daysWithSessions.length) return;
-            renderedAnyHall = true;
-
-            const hallCard = document.createElement("div");
-            hallCard.className = "hall-calendar-card";
+        const hallNames = Array.from(new Set([...appState.halls, ...allSessions.map(s => s.hall).filter(Boolean)]));
+        let renderedAny = false;
+        hallNames.forEach(hallName => {
+            const daysWithSessions = days.map(({ date, iso }) => ({ date, iso, sessions: allSessions.filter(s => s.hall === hallName && s.date === iso).sort((a, b) => (a.startTime || "").localeCompare(b.startTime || "")) })).filter(e => e.sessions.length > 0);
+            if (!daysWithSessions.length) return; renderedAny = true;
+            const hallCard = document.createElement("div"); hallCard.className = "hall-calendar-card";
             hallCard.innerHTML = `<div class="hall-calendar-header"><div class="hall-calendar-title">${escapeHtml(hallName)}</div></div>`;
-
-            daysWithSessions.forEach(({ date, iso, sessions: daySessions }) => {
-                const row = document.createElement("div");
-                row.className = "hall-day-row";
+            daysWithSessions.forEach(({ date, iso, sessions }) => {
+                const row = document.createElement("div"); row.className = "hall-day-row";
                 row.innerHTML = `<div class="hall-day-label"><span>${weekdayNames[date.getDay()]}</span><span class="hall-day-sub">${formatDateDE(iso)}</span></div>`;
-
-                const cell = document.createElement("div");
-                cell.className = "hall-day-sessions";
-
-                daySessions.forEach((s) => {
-                    const card = document.createElement("div");
-                    card.className = "training-session-card" + (s.isSpecial ? " special" : "");
-                    const top = document.createElement("div");
-                    top.className = "training-session-top";
-
-                    const left = document.createElement("div");
-                    const targetText = !s.isSpecial && s.targetGroup && s.targetGroup !== "Alle" ? ` · Für: ${s.targetGroup}` : "";
-                    left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ""}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? " special" : ""}">${s.isSpecial ? "Sondertraining" : "Regeltraining"}</span>`;
-
-                    const attendeesObj = s.attendees || {};
-                    const isJoined = Boolean(attendeesObj[appState.currentUserId]);
-                    const actions = document.createElement("div");
-                    actions.className = "training-actions";
-
-                    const joinBtn = document.createElement("button");
-                    joinBtn.type = "button";
-                    joinBtn.className = (isJoined ? "btn btn-danger" : "btn btn-success") + " training-btn-compact";
-                    joinBtn.textContent = isJoined ? "Abmelden" : "Teilnehmen";
-                    joinBtn.onclick = () => toggleTrainingAttendance(s);
-
-                    const listBtn = document.createElement("button");
-                    listBtn.type = "button";
-                    listBtn.className = "btn training-btn-compact";
-                    listBtn.textContent = `Teilnehmer (${Object.keys(attendeesObj).length})`;
-                    listBtn.onclick = () => openAttendeesModal(s.key);
-
-                    const delBtn = document.createElement("button");
-                    delBtn.type = "button";
-                    delBtn.className = "btn btn-danger training-btn-compact";
-                    delBtn.textContent = "✕";
-                    delBtn.title = s.isSpecial ? "Sondertraining löschen" : "Trainingstermin als ausgefallen löschen";
-                    delBtn.onclick = () => cancelOrDeleteTrainingSession(s);
-
-                    actions.append(joinBtn, listBtn, delBtn);
-                    top.append(left, actions);
-                    card.appendChild(top);
-                    cell.appendChild(card);
+                const cell = document.createElement("div"); cell.className = "hall-day-sessions";
+                sessions.forEach(s => {
+                    const card = document.createElement("div"); card.className = "training-session-card" + (s.isSpecial ? " special" : "");
+                    const top = document.createElement("div"); top.className = "training-session-top";
+                    top.innerHTML = `<div><div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ""}</div><span class="training-badge${s.isSpecial ? " special" : ""}">${s.isSpecial ? "Sondertraining" : "Regeltraining"}</span></div>`;
+                    const isJoined = Boolean((s.attendees || {})[appState.currentUserId]);
+                    const actions = document.createElement("div"); actions.className = "training-actions";
+                    const joinBtn = document.createElement("button"); joinBtn.type = "button"; joinBtn.className = (isJoined ? "btn btn-danger" : "btn btn-success") + " training-btn-compact"; joinBtn.textContent = isJoined ? "Abmelden" : "Teilnehmen"; joinBtn.onclick = () => toggleTrainingAttendance(s);
+                    const listBtn = document.createElement("button"); listBtn.type = "button"; listBtn.className = "btn training-btn-compact"; listBtn.textContent = `Teilnehmer (${Object.keys(s.attendees || {}).length})`; listBtn.onclick = () => openAttendeesModal(s.key);
+                    actions.append(joinBtn, listBtn); top.appendChild(actions); card.appendChild(top); cell.appendChild(card);
                 });
-
-                row.appendChild(cell);
-                hallCard.appendChild(row);
+                row.appendChild(cell); hallCard.appendChild(row);
             });
-
             container.appendChild(hallCard);
         });
-
-        if (!renderedAnyHall) {
-            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">In den nächsten 7 Tagen finden keine Trainings statt.</p></div>';
-        }
+        if (!renderedAny) container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">In den nächsten 7 Tagen finden keine Trainings statt.</p></div>';
     }
 
     const trainingModal = document.getElementById("trainingModal");
-    document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => {
-        renderHallsSelect();
-        document.getElementById("trainingDate").value = formatDateISO(new Date());
-        trainingModal.classList.add("open");
-    });
+    document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => { renderHallsSelect(); document.getElementById("trainingDate").value = formatDateISO(new Date()); trainingModal.classList.add("open"); });
     document.getElementById("closeTrainingModal").addEventListener("click", () => trainingModal.classList.remove("open"));
     document.getElementById("trainingForm").addEventListener("submit", (e) => {
         e.preventDefault();
-        const date = document.getElementById("trainingDate").value;
-        const startTime = document.getElementById("trainingStart").value;
-        const endTime = document.getElementById("trainingEnd").value;
-        const hall = document.getElementById("trainingHall").value;
-        const title = document.getElementById("trainingTitle").value.trim() || "Sondertraining";
+        const date = document.getElementById("trainingDate").value, startTime = document.getElementById("trainingStart").value, endTime = document.getElementById("trainingEnd").value, hall = document.getElementById("trainingHall").value, title = document.getElementById("trainingTitle").value.trim() || "Sondertraining";
         if (!hall) { alert("Bitte zuerst eine Halle anlegen."); return; }
         const id = "sp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        appState.trainingSessions.push({
-            id,
-            key: getSessionKey(date, startTime, hall, id),
-            date,
-            startTime,
-            endTime,
-            hall,
-            title,
-            isSpecial: true,
-            cancelled: false,
-            createdBy: appState.currentUserId,
-            attendees: {}
-        });
-        saveState();
-        trainingModal.classList.remove("open");
-        document.getElementById("trainingForm").reset();
-        renderClubView();
+        appState.trainingSessions.push({ id, key: getSessionKey(date, startTime, hall, id), date, startTime, endTime, hall, title, isSpecial: true, cancelled: false, attendees: {} });
+        saveState(); trainingModal.classList.remove("open"); document.getElementById("trainingForm").reset(); renderClubView();
     });
 
-    /* --- 2. Umfragen --- */
     const pollCreateModal = document.getElementById("pollCreateModal");
-
-    function initPollDefaults() {
-        const nextWeek = new Date(Date.now() + 7 * 86400000);
-        document.getElementById("pollEndDate").value = formatDateISO(nextWeek);
-        document.getElementById("pollEndTime").value = "20:00";
-        pollOptionCount = POLL_DEFAULT_OPTIONS;
-        renderPollOptionInputs();
-    }
-
+    function initPollDefaults() { document.getElementById("pollEndDate").value = formatDateISO(new Date(Date.now() + 7 * 86400000)); pollOptionCount = POLL_DEFAULT_OPTIONS; renderPollOptionInputs(); }
     function renderPollOptionInputs() {
-        const wrap = document.getElementById("pollOptionsInputs");
-        const vals = Array.from(wrap.querySelectorAll("input")).map((i) => i.value);
+        const wrap = document.getElementById("pollOptionsInputs"), vals = Array.from(wrap.querySelectorAll("input")).map(i => i.value);
         wrap.innerHTML = "";
-        for (let i = 0; i < pollOptionCount; i++) {
-            const row = document.createElement("div");
-            row.className = "poll-option-input-row";
-            const input = document.createElement("input");
-            input.type = "text";
-            input.placeholder = `Antwort ${i + 1}`;
-            input.value = vals[i] || "";
-            if (i === 0) input.required = true;
-            row.appendChild(input);
-            wrap.appendChild(row);
-        }
+        for (let i = 0; i < pollOptionCount; i++) { const input = document.createElement("input"); input.type = "text"; input.placeholder = `Antwort ${i + 1}`; input.value = vals[i] || ""; if (i === 0) input.required = true; wrap.appendChild(input); }
         document.getElementById("pollOptionCountLabel").textContent = `${pollOptionCount} / ${POLL_MAX_OPTIONS} Felder`;
         document.getElementById("addPollOptionBtn").disabled = pollOptionCount >= POLL_MAX_OPTIONS;
         document.getElementById("removePollOptionBtn").disabled = pollOptionCount <= POLL_MIN_OPTIONS;
     }
-
-    document.getElementById("addPollOptionBtn").addEventListener("click", () => {
-        if (pollOptionCount < POLL_MAX_OPTIONS) { pollOptionCount++; renderPollOptionInputs(); }
-    });
-    document.getElementById("removePollOptionBtn").addEventListener("click", () => {
-        if (pollOptionCount > POLL_MIN_OPTIONS) { pollOptionCount--; renderPollOptionInputs(); }
-    });
-    document.getElementById("openCreatePollBtn").addEventListener("click", () => {
-        setFeedback("pollFeedback", "");
-        pollCreateModal.classList.add("open");
-    });
+    document.getElementById("addPollOptionBtn").addEventListener("click", () => { if (pollOptionCount < POLL_MAX_OPTIONS) { pollOptionCount++; renderPollOptionInputs(); } });
+    document.getElementById("removePollOptionBtn").addEventListener("click", () => { if (pollOptionCount > POLL_MIN_OPTIONS) { pollOptionCount--; renderPollOptionInputs(); } });
+    document.getElementById("openCreatePollBtn").addEventListener("click", () => { setFeedback("pollFeedback", ""); pollCreateModal.classList.add("open"); });
     document.getElementById("closePollCreateModal").addEventListener("click", () => pollCreateModal.classList.remove("open"));
-
     document.getElementById("pollCreateForm").addEventListener("submit", (e) => {
         e.preventDefault();
-        const question = document.getElementById("pollQuestion").value.trim();
-        const endsAt = new Date(`${document.getElementById("pollEndDate").value}T${document.getElementById("pollEndTime").value || "23:59"}:00`).getTime();
-        const allowMultiple = document.getElementById("pollAllowMultiple").checked;
-        const options = Array.from(document.querySelectorAll("#pollOptionsInputs input")).map((i) => i.value.trim()).filter(Boolean);
+        const question = document.getElementById("pollQuestion").value.trim(), endsAt = new Date(`${document.getElementById("pollEndDate").value}T${document.getElementById("pollEndTime").value || "23:59"}:00`).getTime();
+        const options = Array.from(document.querySelectorAll("#pollOptionsInputs input")).map(i => i.value.trim()).filter(Boolean);
         if (!question || !options.length || Number.isNaN(endsAt)) return;
-        const id = "poll_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        appState.polls.push({
-            id, question, options, allowMultiple, endsAt,
-            createdAt: Date.now(), createdBy: appState.currentUserId,
-            createdByName: getCurrentUserDisplayName(), votes: {}
-        });
-        saveState();
-        pollCreateModal.classList.remove("open");
-        document.getElementById("pollCreateForm").reset();
-        initPollDefaults();
-        renderPollsTab();
+        appState.polls.push({ id: "poll_" + Date.now(), question, options, allowMultiple: document.getElementById("pollAllowMultiple").checked, endsAt, createdAt: Date.now(), createdByName: getCurrentUserDisplayName(), votes: {} });
+        saveState(); pollCreateModal.classList.remove("open"); document.getElementById("pollCreateForm").reset(); initPollDefaults(); renderPollsTab();
     });
 
-    function cleanupExpiredPolls() {
-        const now = Date.now();
-        const before = appState.polls.length;
-        appState.polls = appState.polls.filter((p) => !(p?.endsAt && (now - p.endsAt) > POLL_DELETE_AFTER_MS));
-        if (appState.polls.length !== before) saveState();
-    }
-
-    function openPollVotersModal(pollId, optionIdx) {
-        activeAttendeesModalKey = null;
-        activePollVotersModal = { pollId, optionIdx };
-        renderPollVotersModal();
-        attendeesModal.classList.add("open");
-    }
-
-    function renderPollVotersModal() {
-        if (!activePollVotersModal || !attendeesModal.classList.contains("open")) return;
-        const poll = appState.polls.find((p) => p.id === activePollVotersModal.pollId);
-        if (!poll) return;
-        const voters = Object.entries(poll.votes || {})
-            .filter(([, c]) => Array.isArray(c) ? c.includes(activePollVotersModal.optionIdx) : c === activePollVotersModal.optionIdx)
-            .map(([uid]) => getMemberDisplayName(uid));
-        attendeesModalTitle.textContent = `Stimmen (${voters.length})`;
-        attendeesModalMeta.textContent = `${poll.question} · ${(poll.options || [])[activePollVotersModal.optionIdx] || ""}`;
-        attendeesModalList.innerHTML = voters.length
-            ? ""
-            : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch keine Stimmen.</span>';
-        voters.forEach((name) => {
-            const chip = document.createElement("span");
-            chip.className = "attendee-chip";
-            chip.textContent = name;
-            attendeesModalList.appendChild(chip);
-        });
-    }
-
     function renderPollsTab() {
-        cleanupExpiredPolls();
-        const container = document.getElementById("pollsListContainer");
-        container.innerHTML = "";
-        const now = Date.now();
-        const sorted = appState.polls.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        if (!sorted.length) {
-            container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Keine Umfragen vorhanden.</p></div>';
-            return;
-        }
-        sorted.forEach((poll) => {
+        const container = document.getElementById("pollsListContainer"); container.innerHTML = "";
+        const now = Date.now(), sorted = appState.polls.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted);">Keine Umfragen vorhanden.</p></div>'; return; }
+        sorted.forEach(poll => {
             const isClosed = poll.endsAt && now > poll.endsAt;
-            const card = document.createElement("div");
-            card.className = "poll-card" + (isClosed ? " closed" : "");
-            const endStr = poll.endsAt ? new Date(poll.endsAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "";
-            card.innerHTML = `<div class="poll-card-header"><div><div class="poll-question">${escapeHtml(poll.question)}</div><div class="poll-meta">Von ${escapeHtml(poll.createdByName || "Mitglied")}${endStr ? ` · Ende: ${endStr}` : ""}</div></div><span class="poll-status-pill${isClosed ? " closed" : ""}">${isClosed ? "Beendet" : "Aktiv"}</span></div>`;
-            const votes = { ...(poll.votes || {}) };
-            const myVote = votes[appState.currentUserId];
-            const myChoices = Array.isArray(myVote) ? myVote : (typeof myVote === "number" ? [myVote] : []);
-            const choicesWrap = document.createElement("div");
-            choicesWrap.className = "poll-choices";
+            const card = document.createElement("div"); card.className = "poll-card" + (isClosed ? " closed" : "");
+            card.innerHTML = `<div class="poll-card-header"><div><div class="poll-question">${escapeHtml(poll.question)}</div><div class="poll-meta">Von ${escapeHtml(poll.createdByName || "Mitglied")}</div></div><span class="poll-status-pill${isClosed ? " closed" : ""}">${isClosed ? "Beendet" : "Aktiv"}</span></div>`;
+            const votes = { ...(poll.votes || {}) }, myVote = votes[appState.currentUserId], myChoices = Array.isArray(myVote) ? myVote : (typeof myVote === "number" ? [myVote] : []);
+            const choicesWrap = document.createElement("div"); choicesWrap.className = "poll-choices";
             (poll.options || []).forEach((optLabel, idx) => {
                 const count = Object.values(votes).reduce((acc, v) => acc + (Array.isArray(v) ? (v.includes(idx) ? 1 : 0) : (v === idx ? 1 : 0)), 0);
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "poll-choice-btn" + (myChoices.includes(idx) ? " voted" : "");
-                btn.disabled = isClosed;
-                const vBtn = document.createElement("button");
-                vBtn.type = "button";
-                vBtn.className = "poll-voters-btn";
-                vBtn.textContent = `${count} Stimmen`;
-                vBtn.onclick = (e) => { e.stopPropagation(); openPollVotersModal(poll.id, idx); };
-                btn.innerHTML = `<span class="poll-choice-label">${escapeHtml(optLabel)}</span>`;
-                btn.appendChild(vBtn);
+                const btn = document.createElement("button"); btn.type = "button"; btn.className = "poll-choice-btn" + (myChoices.includes(idx) ? " voted" : ""); btn.disabled = isClosed;
+                btn.innerHTML = `<span>${escapeHtml(optLabel)}</span><span class="poll-voters-btn">${count} Stimmen</span>`;
                 btn.onclick = () => {
                     if (isClosed) return;
-                    if (poll.allowMultiple) {
-                        const next = myChoices.includes(idx) ? myChoices.filter((i) => i !== idx) : [...myChoices, idx];
-                        if (next.length) votes[appState.currentUserId] = next;
-                        else delete votes[appState.currentUserId];
-                    } else {
-                        if (myChoices.includes(idx)) delete votes[appState.currentUserId];
-                        else votes[appState.currentUserId] = idx;
-                    }
-                    poll.votes = votes;
-                    saveState();
-                    renderPollsTab();
-                    renderPollVotersModal();
+                    if (poll.allowMultiple) { const next = myChoices.includes(idx) ? myChoices.filter(i => i !== idx) : [...myChoices, idx]; if (next.length) votes[appState.currentUserId] = next; else delete votes[appState.currentUserId]; }
+                    else { if (myChoices.includes(idx)) delete votes[appState.currentUserId]; else votes[appState.currentUserId] = idx; }
+                    poll.votes = votes; saveState(); renderPollsTab();
                 };
                 choicesWrap.appendChild(btn);
             });
-            card.appendChild(choicesWrap);
-            const footer = document.createElement("div");
-            footer.className = "poll-card-footer";
-            const del = document.createElement("button");
-            del.type = "button";
-            del.className = "btn btn-danger";
-            del.textContent = "Umfrage löschen";
-            del.style.padding = "0.28rem 0.6rem";
-            del.onclick = () => {
-                if (!confirm("Umfrage wirklich löschen?")) return;
-                appState.polls = appState.polls.filter((p) => p.id !== poll.id);
-                saveState();
-                renderPollsTab();
-            };
-            footer.appendChild(del);
-            card.appendChild(footer);
-            container.appendChild(card);
+            card.appendChild(choicesWrap); container.appendChild(card);
         });
     }
 
-    /* --- 3. Geburtstage --- */
     function renderBirthdaysTab() {
-        const container = document.getElementById("birthdayCardContainer");
-        const now = new Date();
-        const todayIso = formatDateISO(now);
-        const todayMD = todayIso.slice(5);
+        const container = document.getElementById("birthdayCardContainer"), now = new Date(), todayMD = formatDateISO(now).slice(5);
         const entries = Object.entries(appState.members || {}).map(([uid, m]) => {
-            if (!m?.birthDate) return null;
-            const [, mm, dd] = String(m.birthDate).split("-");
-            if (!mm || !dd) return null;
-            const md = `${mm}-${dd}`;
-            const nextDate = new Date(md < todayMD ? now.getFullYear() + 1 : now.getFullYear(), Number(mm) - 1, Number(dd));
-            const diffDays = Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-            return { uid, name: getMemberDisplayName(uid, m.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
+            if (!m?.birthDate) return null; const [, mm, dd] = String(m.birthDate).split("-"); if (!mm || !dd) return null;
+            const nextDate = new Date(`${mm}-${dd}` < todayMD ? now.getFullYear() + 1 : now.getFullYear(), Number(mm) - 1, Number(dd));
+            return { name: getMemberDisplayName(uid, m.email || ""), displayDate: `${dd}.${mm}.`, diffDays: Math.round((nextDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000) };
         }).filter(Boolean).sort((a, b) => a.diffDays - b.diffDays);
-
-        container.innerHTML = "";
-        if (!entries.length) {
-            container.innerHTML = '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>';
-            return;
-        }
-        const ul = document.createElement("ul");
-        ul.className = "birthday-list";
-        entries.slice(0, 15).forEach((item) => {
-            ul.innerHTML += `<li class="birthday-row"><span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? " 🎉" : ""}</span><span class="birthday-date">${item.diffDays === 0 ? "Heute!" : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span></li>`;
-        });
-        container.appendChild(ul);
-    }
-
-    /* --- 4. Downloads & Dokumentenvorschau --- */
-    const docPreviewModal = document.getElementById("docPreviewModal");
-    const docPreviewTitle = document.getElementById("docPreviewTitle");
-    const docPreviewBody = document.getElementById("docPreviewBody");
-    const previewDownloadBtn = document.getElementById("previewDownloadBtn");
-
-    function closeDocPreview() {
-        docPreviewModal.classList.remove("open");
-        docPreviewBody.innerHTML = "";
-        docPreviewBody.classList.remove("pdf-mode");
-        previewDownloadBtn.classList.add("hidden");
-        previewDownloadBtn.removeAttribute("href");
-        previewDownloadBtn.removeAttribute("download");
-    }
-
-    document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
-    docPreviewModal.addEventListener("click", (e) => { if (e.target === docPreviewModal) closeDocPreview(); });
-
-    function openDownloadPreview(item) {
-        if (!item?.dataUrl) return;
-        const mime = item.mimeType || "";
-        const title = item.title || item.fileName || "Dokument";
-        if (mime.startsWith("image/")) {
-            closeDocPreview();
-            docPreviewTitle.textContent = title;
-            docPreviewBody.innerHTML = `<img src="${item.dataUrl}" alt="${escapeHtml(title)}">`;
-            previewDownloadBtn.href = item.dataUrl;
-            previewDownloadBtn.download = item.fileName || "download";
-            previewDownloadBtn.classList.remove("hidden");
-            docPreviewModal.classList.add("open");
-        } else {
-            const a = document.createElement("a");
-            a.href = item.dataUrl;
-            a.download = item.fileName || "download";
-            a.click();
-        }
-    }
-
-    function cleanupExpiredDownloads() {
-        const todayIso = formatDateISO(new Date());
-        const before = appState.downloads.length;
-        appState.downloads = appState.downloads.filter((d) => !(d?.expiresAt && d.expiresAt < todayIso));
-        if (appState.downloads.length !== before) saveState();
+        container.innerHTML = entries.length ? `<ul class="birthday-list">${entries.slice(0, 15).map(item => `<li class="birthday-row"><span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? " 🎉" : ""}</span><span class="birthday-date">${item.diffDays === 0 ? "Heute!" : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span></li>`).join("")}</ul>` : '<p style="color:var(--text-muted);">Keine Geburtsdaten hinterlegt.</p>';
     }
 
     const downloadUploadModal = document.getElementById("downloadUploadModal");
-    document.getElementById("openUploadDownloadBtn").addEventListener("click", () => {
-        document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
-        setFeedback("downloadFeedback", "");
-        downloadUploadModal.classList.add("open");
-    });
+    document.getElementById("openUploadDownloadBtn").addEventListener("click", () => { document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000)); setFeedback("downloadFeedback", ""); downloadUploadModal.classList.add("open"); });
     document.getElementById("closeDownloadUploadModal").addEventListener("click", () => downloadUploadModal.classList.remove("open"));
     document.getElementById("downloadUploadForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const file = document.getElementById("downloadFile").files?.[0];
-        if (!file) return;
-        if (file.size > MAX_DOWNLOAD_BYTES) {
-            setFeedback("downloadFeedback", "Datei ist größer als 2 MB.", true);
-            return;
-        }
+        e.preventDefault(); const file = document.getElementById("downloadFile").files?.[0]; if (!file || file.size > MAX_DOWNLOAD_BYTES) { setFeedback("downloadFeedback", "Bitte Datei bis max. 2 MB wählen.", true); return; }
         const reader = new FileReader();
-        reader.onload = () => {
-            const id = "dl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-            appState.downloads.push({
-                id,
-                title: document.getElementById("downloadTitle").value.trim(),
-                fileName: file.name,
-                mimeType: file.type || "application/octet-stream",
-                size: file.size,
-                expiresAt: document.getElementById("downloadExpires").value,
-                uploadedAt: Date.now(),
-                dataUrl: reader.result
-            });
-            saveState();
-            downloadUploadModal.classList.remove("open");
-            document.getElementById("downloadUploadForm").reset();
-            renderDownloadsTab();
-        };
+        reader.onload = () => { appState.downloads.push({ id: "dl_" + Date.now(), title: document.getElementById("downloadTitle").value.trim(), fileName: file.name, mimeType: file.type || "application/octet-stream", expiresAt: document.getElementById("downloadExpires").value, uploadedAt: Date.now(), dataUrl: reader.result }); saveState(); downloadUploadModal.classList.remove("open"); document.getElementById("downloadUploadForm").reset(); renderDownloadsTab(); };
         reader.readAsDataURL(file);
     });
 
     function renderDownloadsTab() {
-        cleanupExpiredDownloads();
-        const container = document.getElementById("downloadsListContainer");
-        container.innerHTML = "";
-        const todayIso = formatDateISO(new Date());
-        const valid = appState.downloads
-            .filter((d) => !d.expiresAt || d.expiresAt >= todayIso)
-            .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
-
-        if (!valid.length) {
-            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>';
-            return;
-        }
-        valid.forEach((item) => {
-            const row = document.createElement("div");
-            row.className = "download-item";
-            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}</div><div class="download-meta">${escapeHtml(item.fileName || "")} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
-            const actions = document.createElement("div");
-            actions.className = "download-actions";
-            const openBtn = document.createElement("button");
-            openBtn.type = "button";
-            openBtn.className = "btn btn-primary";
-            openBtn.textContent = "Öffnen";
-            openBtn.onclick = () => openDownloadPreview(item);
-            const del = document.createElement("button");
-            del.type = "button";
-            del.className = "btn btn-danger";
-            del.textContent = "Löschen";
-            del.onclick = () => {
-                if (!confirm("Dokument wirklich löschen?")) return;
-                appState.downloads = appState.downloads.filter((d) => d.id !== item.id);
-                saveState();
-                renderDownloadsTab();
-            };
-            actions.append(openBtn, del);
-            row.appendChild(actions);
-            container.appendChild(row);
+        const container = document.getElementById("downloadsListContainer"), todayIso = formatDateISO(new Date());
+        const valid = appState.downloads.filter(d => !d.expiresAt || d.expiresAt >= todayIso);
+        container.innerHTML = valid.length ? "" : '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>';
+        valid.forEach(item => {
+            const row = document.createElement("div"); row.className = "download-item";
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}</div><div class="download-meta">${escapeHtml(item.fileName)} · Gültig bis ${formatDateDE(item.expiresAt)}</div></div>`;
+            const actions = document.createElement("div"); actions.className = "download-actions";
+            const dl = document.createElement("a"); dl.className = "btn btn-primary"; dl.textContent = "Öffnen"; dl.href = item.dataUrl; dl.download = item.fileName;
+            const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Löschen"; del.onclick = () => { if (!confirm("Löschen?")) return; appState.downloads = appState.downloads.filter(d => d.id !== item.id); saveState(); renderDownloadsTab(); };
+            actions.append(dl, del); row.appendChild(actions); container.appendChild(row);
         });
     }
 
-    /* --- Initialisierung --- */
-    initPollDefaults();
-    renderHallsSelect();
-    switchClubTab("training");
+    initPollDefaults(); renderHallsSelect(); switchClubTab("training");
 </script>
 </body>
 </html>
