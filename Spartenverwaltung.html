@@ -13,6 +13,7 @@
                 const session = rawSession ? JSON.parse(rawSession) : null;
                 const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || new URLSearchParams(window.location.search).get("club") || "";
                 const keys = [
+                    "clubTheme_global",
                     clubId ? `clubTheme_${clubId}` : "",
                     clubId ? `teamplay_club_theme_${clubId}` : "",
                     "clubTheme_default",
@@ -23,13 +24,6 @@
                     const v = localStorage.getItem(k);
                     if (v && VALID.has(v)) { theme = v; break; }
                 }
-                if (theme === "blue") {
-                    const vRaw = localStorage.getItem("verein_local_v1");
-                    if (vRaw) {
-                        const vt = JSON.parse(vRaw)?.theme;
-                        if (vt && VALID.has(vt)) theme = vt;
-                    }
-                }
             } catch (_) {}
             const all = Array.from(VALID).map(t => `theme-${t}`);
             document.documentElement.dataset.theme = theme;
@@ -39,219 +33,6 @@
         })();
     </script>
     <link rel="stylesheet" href="styles.css">
-    <style>
-        :root,
-        :root[data-theme="blue"],
-        html[data-theme="blue"],
-        body[data-theme="blue"],
-        .theme-blue {
-            --crest-blue: #0b5ba8;
-            --crest-dark: #08437d;
-            --crest-mid: #1d70b8;
-            --crest-primary: #1d70b8;
-            --crest-soft: #eef5fc;
-            --crest-border: #c5dcf2;
-            --body-bg-start: #e7f1fb;
-            --body-bg-end: #f7faff;
-            --bg: #f4f8fd;
-            --surface: #ffffff;
-            --text: #0c2d4e;
-            --text-muted: #547291;
-            --btn-text: #ffffff;
-            --active-ring: rgba(8, 67, 125, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #06325e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #04203d 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(11, 91, 168, 0.08);
-            --shadow-md: 0 12px 32px rgba(8, 67, 125, 0.16);
-        }
-
-        :root[data-theme="yellow"],
-        html[data-theme="yellow"],
-        body[data-theme="yellow"],
-        .theme-yellow {
-            --crest-blue: #ca8a04;
-            --crest-dark: #854d0e;
-            --crest-mid: #eab308;
-            --crest-primary: #ca8a04;
-            --crest-soft: #fefce8;
-            --crest-border: #fde047;
-            --body-bg-start: #fef9c3;
-            --body-bg-end: #fffef5;
-            --bg: #fefce8;
-            --text: #422006;
-            --text-muted: #713f12;
-            --active-ring: rgba(133, 77, 14, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #713f12 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #422006 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(133, 77, 14, 0.09);
-            --shadow-md: 0 12px 32px rgba(133, 77, 14, 0.16);
-        }
-
-        :root[data-theme="green"],
-        html[data-theme="green"],
-        body[data-theme="green"],
-        .theme-green {
-            --crest-blue: #15803d;
-            --crest-dark: #14532d;
-            --crest-mid: #22c55e;
-            --crest-primary: #15803d;
-            --crest-soft: #f0fdf4;
-            --crest-border: #bbf7d0;
-            --body-bg-start: #dcfce7;
-            --body-bg-end: #f7fef9;
-            --bg: #f0fdf4;
-            --text: #052e16;
-            --text-muted: #166534;
-            --active-ring: rgba(20, 83, 45, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #0f3f22 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #052e16 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(21, 128, 61, 0.09);
-            --shadow-md: 0 12px 32px rgba(20, 83, 45, 0.16);
-        }
-
-        :root[data-theme="red"],
-        html[data-theme="red"],
-        body[data-theme="red"],
-        .theme-red {
-            --crest-blue: #b91c1c;
-            --crest-dark: #7f1d1d;
-            --crest-mid: #ef4444;
-            --crest-primary: #b91c1c;
-            --crest-soft: #fef2f2;
-            --crest-border: #fecaca;
-            --body-bg-start: #fee2e2;
-            --body-bg-end: #fff8f8;
-            --bg: #fef2f2;
-            --text: #450a0a;
-            --text-muted: #991b1b;
-            --active-ring: rgba(127, 29, 29, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #631414 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #450a0a 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(185, 28, 28, 0.09);
-            --shadow-md: 0 12px 32px rgba(127, 29, 29, 0.16);
-        }
-
-        :root[data-theme="brown"],
-        html[data-theme="brown"],
-        body[data-theme="brown"],
-        .theme-brown {
-            --crest-blue: #78350f;
-            --crest-dark: #451a03;
-            --crest-mid: #b45309;
-            --crest-primary: #78350f;
-            --crest-soft: #fdf8f6;
-            --crest-border: #e7d5c9;
-            --body-bg-start: #f5ebe3;
-            --body-bg-end: #fcfaf8;
-            --bg: #fdf8f6;
-            --text: #2c1206;
-            --text-muted: #6b442a;
-            --active-ring: rgba(69, 26, 3, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #331302 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #2c1206 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(120, 53, 15, 0.09);
-            --shadow-md: 0 12px 32px rgba(69, 26, 3, 0.16);
-        }
-
-        :root[data-theme="purple"],
-        html[data-theme="purple"],
-        body[data-theme="purple"],
-        .theme-purple {
-            --crest-blue: #6d28d9;
-            --crest-dark: #4c1d95;
-            --crest-mid: #8b5cf6;
-            --crest-primary: #6d28d9;
-            --crest-soft: #f5f3ff;
-            --crest-border: #ddd6fe;
-            --body-bg-start: #ede9fe;
-            --body-bg-end: #faf9ff;
-            --bg: #f5f3ff;
-            --text: #2e1065;
-            --text-muted: #5b21b6;
-            --active-ring: rgba(76, 29, 149, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #3b1575 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #2e1065 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(109, 40, 217, 0.09);
-            --shadow-md: 0 12px 32px rgba(76, 29, 149, 0.16);
-        }
-
-        :root[data-theme="magenta"],
-        html[data-theme="magenta"],
-        body[data-theme="magenta"],
-        .theme-magenta {
-            --crest-blue: #a21caf;
-            --crest-dark: #701a75;
-            --crest-mid: #d946ef;
-            --crest-primary: #a21caf;
-            --crest-soft: #fdf4ff;
-            --crest-border: #f5d0fe;
-            --body-bg-start: #fae8ff;
-            --body-bg-end: #fefaff;
-            --bg: #fdf4ff;
-            --text: #4a044e;
-            --text-muted: #86198f;
-            --active-ring: rgba(112, 26, 117, 0.28);
-            --header-gradient: linear-gradient(135deg, var(--crest-dark) 0%, var(--crest-blue) 60%, var(--crest-mid) 100%);
-            --header-gradient-hover: linear-gradient(135deg, #58145c 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --header-gradient-active: linear-gradient(135deg, #4a044e 0%, var(--crest-dark) 60%, var(--crest-blue) 100%);
-            --shadow-sm: 0 2px 10px rgba(162, 28, 175, 0.09);
-            --shadow-md: 0 12px 32px rgba(112, 26, 117, 0.16);
-        }
-
-        #headerSubtitle::before,
-        #headerSubtitle::after {
-            content: none !important;
-        }
-
-        .menu-group {
-            display: flex;
-            flex-direction: column;
-            margin-bottom: 0.35rem;
-        }
-
-        .menu-main-btn {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-            padding: 0.62rem 0.85rem;
-            border: none;
-            border-radius: 8px;
-            background: var(--header-gradient, var(--crest-dark));
-            color: #f8fafc;
-            font-size: 0.9rem;
-            font-weight: 700;
-            text-align: left;
-            cursor: pointer;
-            transition: background 0.15s ease;
-        }
-
-        .menu-main-btn:hover {
-            background: var(--header-gradient-hover, var(--crest-blue));
-        }
-
-        .role-pill-inline {
-            display: inline-block;
-            padding: 0.15rem 0.5rem;
-            border-radius: 999px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            background: var(--crest-soft);
-            color: var(--crest-dark);
-            border: 1px solid var(--crest-border);
-        }
-
-        .hidden {
-            display: none !important;
-        }
-    </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
@@ -303,16 +84,13 @@
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
 
-        <!-- REITER 1: Mitglieder & Offene Freigaben -->
         <section id="tabPanelBerechtigungen">
             <div class="page-stack">
                 <div class="panel-card" id="membersCard">
                     <div class="cashbook-header">
                         <div>
                             <h2 style="margin:0;">Spartenverwaltung – Mitglieder</h2>
-                            <p class="admin-note" style="margin:0.2rem 0 0;">
-                                Zeigt alle Mitglieder der ausgewählten Sparte.
-                            </p>
+                            <p class="admin-note" style="margin:0.2rem 0 0;">Zeigt alle Mitglieder der ausgewählten Sparte.</p>
                         </div>
                     </div>
                     <div class="profile-feedback" id="membersFeedback"></div>
@@ -334,9 +112,7 @@
 
                 <div class="panel-card" id="pendingRequestsCard">
                     <h2>Offene Freigaben</h2>
-                    <p class="admin-note">
-                        Es werden alle offenen Anträge auf Zugang zur Sparte angezeigt.
-                    </p>
+                    <p class="admin-note">Es werden alle offenen Anträge auf Zugang zur Sparte angezeigt.</p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
                         <table class="members-table">
@@ -365,53 +141,36 @@
     const PERM_STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
 
-    function getThemeCacheKey(clubId) {
-        return `clubTheme_${clubId || "default"}`;
-    }
-
-    function getLegacyThemeCacheKey(clubId) {
-        return `teamplay_club_theme_${clubId || "default"}`;
-    }
-
     function getActiveSession() {
         try {
-            const raw = localStorage.getItem(USER_SESSION_KEY)
-                || sessionStorage.getItem(USER_SESSION_KEY)
-                || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
+            const raw = localStorage.getItem(USER_SESSION_KEY) || sessionStorage.getItem(USER_SESSION_KEY) || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
             return raw ? JSON.parse(raw) : null;
         } catch { return null; }
     }
 
     function getActiveClubId() {
         const session = getActiveSession();
-        return (
-            session?.clubId ||
-            sessionStorage.getItem("activeClubId") ||
-            new URLSearchParams(window.location.search).get("club") ||
-            ""
-        );
+        return session?.clubId || sessionStorage.getItem("activeClubId") || new URLSearchParams(window.location.search).get("club") || "";
     }
 
     function applyThemeClassToDoc(doc, themeKey) {
         if (!doc?.body || !doc?.documentElement) return;
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         const allClasses = Array.from(VALID_THEMES).map(t => `theme-${t}`);
-        doc.documentElement.dataset.theme = safe;
-        doc.body.dataset.theme = safe;
-        doc.documentElement.classList.remove(...allClasses);
-        doc.body.classList.remove(...allClasses);
-        doc.documentElement.classList.add(`theme-${safe}`);
-        doc.body.classList.add(`theme-${safe}`);
+        doc.documentElement.dataset.theme = safe; doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...allClasses); doc.body.classList.remove(...allClasses);
+        doc.documentElement.classList.add(`theme-${safe}`); doc.body.classList.add(`theme-${safe}`);
     }
 
     function applyClubTheme(themeKey, clubId = getActiveClubId(), targetDoc = document) {
         const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
         applyThemeClassToDoc(targetDoc, safe);
         try {
+            localStorage.setItem("clubTheme_global", safe);
             localStorage.setItem("teamplay_active_theme", safe);
             if (clubId) {
-                localStorage.setItem(getThemeCacheKey(clubId), safe);
-                localStorage.setItem(getLegacyThemeCacheKey(clubId), safe);
+                localStorage.setItem(`clubTheme_${clubId}`, safe);
+                localStorage.setItem(`teamplay_club_theme_${clubId}`, safe);
             }
         } catch (_) {}
     }
@@ -420,56 +179,19 @@
 
     function resolveInitialTheme() {
         const clubId = getActiveClubId();
-        const keys = [
-            clubId ? getThemeCacheKey(clubId) : "",
-            clubId ? getLegacyThemeCacheKey(clubId) : "",
-            getThemeCacheKey("default"),
-            getLegacyThemeCacheKey("default"),
-            "teamplay_active_theme"
-        ].filter(Boolean);
+        const keys = ["clubTheme_global", clubId ? `clubTheme_${clubId}` : "", clubId ? `teamplay_club_theme_${clubId}` : "", "clubTheme_default", "teamplay_club_theme_default", "teamplay_active_theme"].filter(Boolean);
         for (const k of keys) {
-            try {
-                const v = localStorage.getItem(k);
-                if (v && VALID_THEMES.has(v)) return v;
-            } catch (_) {}
+            try { const v = localStorage.getItem(k); if (v && VALID_THEMES.has(v)) return v; } catch (_) {}
         }
-        try {
-            const vRaw = localStorage.getItem(VEREIN_STORAGE_KEY);
-            const vt = vRaw ? JSON.parse(vRaw)?.theme : "";
-            if (vt && VALID_THEMES.has(vt)) return vt;
-        } catch (_) {}
         return VALID_THEMES.has(window.__initialClubTheme) ? window.__initialClubTheme : "blue";
     }
 
     window.addEventListener("storage", (e) => {
         const clubId = getActiveClubId();
-        const targetKeys = [
-            getThemeCacheKey(clubId),
-            getLegacyThemeCacheKey(clubId),
-            getThemeCacheKey("default"),
-            getLegacyThemeCacheKey("default"),
-            "teamplay_active_theme"
-        ];
-        if (targetKeys.includes(e.key)) {
-            if (e.newValue && VALID_THEMES.has(e.newValue)) {
-                applyClubTheme(e.newValue, clubId);
-            }
-        } else if (e.key === VEREIN_STORAGE_KEY) {
-            if (e.newValue) {
-                try {
-                    const t = JSON.parse(e.newValue)?.theme;
-                    if (t && VALID_THEMES.has(t)) applyClubTheme(t, clubId);
-                } catch (_) {}
-            }
-            appState.departments = loadDynamicDepartments();
-            if (activeTab === "berechtigungen") renderMembers();
-        } else if (e.key === PERM_STORAGE_KEY) {
-            appState.departments = loadDynamicDepartments();
-            if (activeTab === "berechtigungen") renderMembers();
+        if (["clubTheme_global", `clubTheme_${clubId}`, `teamplay_club_theme_${clubId}`, "clubTheme_default", "teamplay_club_theme_default", "teamplay_active_theme"].includes(e.key)) {
+            if (e.newValue && VALID_THEMES.has(e.newValue)) applyClubTheme(e.newValue, clubId);
         }
     });
-
-    const DEFAULT_ROLES = ["Admin", "Mitglied"];
 
     function loadDynamicDepartments() {
         try {
@@ -477,620 +199,122 @@
             if (raw) {
                 const parsed = JSON.parse(raw);
                 const list = Array.isArray(parsed) ? parsed : parsed?.departments;
-                if (Array.isArray(list) && list.length) {
-                    const normalized = list
-                        .filter(d => d && d.id)
-                        .map((d, idx) => ({
-                            id: String(d.id).trim(),
-                            name: String(d.name || d.id).trim(),
-                            icon: String(d.icon || "🏅").trim() || "🏅",
-                            order: Number.isFinite(Number(d.order)) ? Number(d.order) : idx,
-                            isDefault: d.id === "allgemein" || Boolean(d.isDefault)
-                        }))
-                        .sort((a, b) => {
-                            if (a.isDefault && !b.isDefault) return -1;
-                            if (!a.isDefault && b.isDefault) return 1;
-                            return a.order - b.order;
-                        });
-                    if (normalized.length) return normalized;
-                }
+                if (Array.isArray(list) && list.length) return list.filter(d => d && d.id);
             }
         } catch {}
-        return [{ id: "allgemein", name: "Allgemein", icon: "🏅", order: 0, isDefault: true }];
-    }
-
-    function loadDynamicRoles() {
-        try {
-            const raw = localStorage.getItem(PERM_STORAGE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.roles) && parsed.roles.length) {
-                    const cleaned = [];
-                    parsed.roles.forEach(r => {
-                        const name = String(r || "").trim();
-                        if (name && !cleaned.some(x => x.toLowerCase() === name.toLowerCase())) {
-                            cleaned.push(name);
-                        }
-                    });
-                    if (cleaned.length) return cleaned;
-                }
-            }
-        } catch {}
-        return DEFAULT_ROLES.slice();
-    }
-
-    function getRoleLabel(roleVal) {
-        const roles = loadDynamicRoles();
-        const raw = String(roleVal || "").trim();
-        if (!raw) return roles[0] || "Mitglied";
-        const exact = roles.find(r => r.toLowerCase() === raw.toLowerCase());
-        if (exact) return exact;
-        if (raw.toLowerCase() === "reader") return roles.find(r => r.toLowerCase() === "mitglied") || "Mitglied";
-        return raw;
-    }
-
-    function normalizeRole(role) {
-        const r = String(role || "").trim();
-        if (!r || r.toLowerCase() === "reader") return "Mitglied";
-        if (r.toLowerCase() === "admin") return "Admin";
-        return r;
-    }
-
-    function getActiveClubName() {
-        const session = getActiveSession();
-        const headerTitle = (document.getElementById("headerTitle")?.textContent || "").trim();
-        if (session?.clubName) return String(session.clubName).trim();
-        if (headerTitle && headerTitle !== "Verein" && headerTitle !== "Gesamtverein") return headerTitle;
-        return "Gesamtverein";
+        return [{ id: "allgemein", name: "Allgemein", icon: "🏅" }];
     }
 
     function getActiveDepartmentId() {
-        if (window.__activeDepartmentContext?.deptId) {
-            return String(window.__activeDepartmentContext.deptId).trim();
-        }
-        const fromSessionStorage = sessionStorage.getItem("activeDeptId");
-        if (fromSessionStorage && fromSessionStorage.trim()) {
-            return fromSessionStorage.trim();
-        }
-        const urlParams = new URLSearchParams(window.location.search);
-        const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
-        const fromQuery =
-            urlParams.get("dept") || urlParams.get("department") || urlParams.get("departmentId") || urlParams.get("sparte") ||
-            hashParams.get("dept") || hashParams.get("department") || hashParams.get("departmentId") || hashParams.get("sparte");
-        if (fromQuery && fromQuery.trim()) return fromQuery.trim();
-
-        if (window.__activeDepartmentId) return String(window.__activeDepartmentId).trim();
-
-        const session = getActiveSession();
-        const fromSession = session?.departmentId || session?.activeDepartmentId || session?.selectedDepartment;
-        if (fromSession) return String(fromSession).trim();
-
-        for (const key of ["activeDepartmentId", "selectedDepartmentId", "teamplay_active_department"]) {
-            const val = localStorage.getItem(key) || sessionStorage.getItem(key);
-            if (val && val.trim()) return val.trim().replace(/^"|"$/g, "");
-        }
-
-        const depts = loadDynamicDepartments();
-        return depts[0]?.id || "allgemein";
+        if (window.__activeDepartmentContext?.deptId) return String(window.__activeDepartmentContext.deptId).trim();
+        const fromSession = sessionStorage.getItem("activeDeptId");
+        if (fromSession && fromSession.trim()) return fromSession.trim();
+        const q = new URLSearchParams(window.location.search);
+        return q.get("dept") || q.get("department") || loadDynamicDepartments()[0]?.id || "allgemein";
     }
 
     function getActiveDepartmentName(deptId) {
-        if (window.__activeDepartmentContext?.deptId === deptId && window.__activeDepartmentContext?.deptName) {
-            return window.__activeDepartmentContext.deptName;
-        }
-        const depts = loadDynamicDepartments();
-        const found = depts.find(d => d.id === deptId);
-        return found ? found.name : deptId;
+        if (window.__activeDepartmentContext?.deptId === deptId && window.__activeDepartmentContext?.deptName) return window.__activeDepartmentContext.deptName;
+        return loadDynamicDepartments().find(d => d.id === deptId)?.name || deptId;
     }
 
-    function getMatrixPermission(permKey) {
-        try {
-            const raw = localStorage.getItem(PERM_STORAGE_KEY);
-            if (!raw) return true;
-            const parsed = JSON.parse(raw);
-            const activeRole = parsed.activeRole || "Admin";
-            if (activeRole === "Admin") return true;
-            const m = parsed.matrix || {};
-            return Boolean(
-                m.admin?.[permKey]?.[activeRole] ||
-                m.sparte_edit?.[permKey]?.[activeRole] ||
-                m.sparte_read?.[permKey]?.[activeRole]
-            );
-        } catch {
-            return true;
-        }
-    }
+    function getActiveClubName() { return getActiveSession()?.clubName || "Gesamtverein"; }
+    function escapeHtml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function setFeedback(elId, message, isError = false) { const el = document.getElementById(elId); if (!el) return; el.classList.toggle("error", isError); el.textContent = message; }
 
-    function canApproveRegistrations() {
-        return getMatrixPermission("beitrittsfreigaben");
-    }
+    async function dbGet(path) { const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" }); if (!res.ok) throw new Error(res.status); return res.json(); }
+    async function dbPatch(path, payload) { const res = await fetch(`${DB_URL}${path}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!res.ok) throw new Error(res.status); return res.json(); }
+    async function dbDelete(path) { await fetch(`${DB_URL}${path}.json`, { method: "DELETE" }); }
 
-    function emailToKey(email) {
-        return String(email || "").trim().toLowerCase().replace(/[.#$[\]/]/g, "_");
-    }
-
-    async function dbGet(path) {
-        const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
-        return res.json();
-    }
-
-    async function dbPatch(path, payload) {
-        const res = await fetch(`${DB_URL}${path}.json`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`);
-        return res.json();
-    }
-
-    async function dbDelete(path) {
-        const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" });
-        if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`);
-    }
-
-    function createInitialState() {
-        return {
-            departments: loadDynamicDepartments(),
-            members: {},
-            pendingRequests: {}
-        };
-    }
-
-    function loadState() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return createInitialState();
-            const parsed = JSON.parse(raw);
-            return {
-                departments: loadDynamicDepartments(),
-                members: parsed.members || {},
-                pendingRequests: parsed.pendingRequests || {}
-            };
-        } catch {
-            return createInitialState();
-        }
-    }
-
-    function saveState() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        } catch (err) {
-            console.warn("LocalStorage speichern fehlgeschlagen:", err);
-        }
-    }
-
-    let appState = loadState();
-    let activeTab = "berechtigungen";
-    let resolvedClubId = getActiveClubId();
-
-    const TAB_LABELS = {
-        berechtigungen: "Spartenverwaltung"
-    };
-
-    function setFeedback(elId, message, isError = false) {
-        const el = document.getElementById(elId);
-        if (!el) return;
-        el.classList.toggle("error", isError);
-        el.textContent = message;
-    }
-
-    function splitNameFallback(fullName) {
-        const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
-        if (!parts.length) return { firstName: "", lastName: "" };
-        if (parts.length === 1) return { firstName: parts[0], lastName: "" };
-        return {
-            firstName: parts.slice(0, -1).join(" "),
-            lastName: parts[parts.length - 1]
-        };
-    }
-
-    function getMemberDisplayLabel(uid, member) {
-        const fullName = `${member?.firstName || ""} ${member?.lastName || ""}`.trim() || member?.name || "";
-        if (fullName && member?.email) return `${fullName} (${member.email})`;
-        if (fullName) return fullName;
-        if (member?.email) return member.email;
-        return uid;
-    }
-
-    async function resolveClubId() {
-        const sessionClubId = getActiveClubId();
-        if (sessionClubId) {
-            resolvedClubId = sessionClubId;
-            return resolvedClubId;
-        }
-        const targetName = getActiveClubName();
-        try {
-            const clubs = await dbGet("/clubs");
-            if (clubs && typeof clubs === "object") {
-                const match = Object.entries(clubs).find(([, club]) =>
-                    String(club?.name || "").trim().toLowerCase() === targetName.toLowerCase()
-                );
-                if (match) {
-                    resolvedClubId = match[0];
-                    return resolvedClubId;
-                }
-            }
-        } catch {}
-        return "";
-    }
-
-    async function syncClubThemeFromFirebase(clubId) {
-        if (!clubId) return;
-        try {
-            const theme = await dbGet(`/clubs/${clubId}/theme`);
-            if (typeof theme === "string" && VALID_THEMES.has(theme)) {
-                applyClubTheme(theme, clubId);
-            }
-        } catch (_) {}
-    }
+    let appState = { members: {}, pendingRequests: {} };
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { const p = JSON.parse(raw); appState.members = p.members || {}; appState.pendingRequests = p.pendingRequests || {}; } } catch {}
 
     async function syncClubUsersFromFirebase() {
-        const clubId = await resolveClubId();
-        if (!clubId) return;
-        await syncClubThemeFromFirebase(clubId);
+        const clubId = getActiveClubId(); if (!clubId) return;
         const departmentId = getActiveDepartmentId();
-
         try {
-            const [clubUsers, globalUsers] = await Promise.all([
-                dbGet(`/clubs/${clubId}/users`).catch(() => null),
-                dbGet("/users").catch(() => null)
-            ]);
-
+            const [clubUsers, globalUsers] = await Promise.all([dbGet(`/clubs/${clubId}/users`).catch(() => null), dbGet("/users").catch(() => null)]);
             const usersMap = {};
-            if (globalUsers && typeof globalUsers === "object") {
-                Object.entries(globalUsers).forEach(([uid, u]) => {
-                    if (u && typeof u === "object") usersMap[uid] = { ...u };
-                });
-            }
-            if (clubUsers && typeof clubUsers === "object") {
-                Object.entries(clubUsers).forEach(([uid, u]) => {
-                    if (u && typeof u === "object") usersMap[uid] = { ...(usersMap[uid] || {}), ...u };
-                });
-            }
-
-            const entries = Object.entries(usersMap);
-            const nextMembers = {};
-            const nextPending = {};
-
-            entries.forEach(([uid, u]) => {
-                if (!u || typeof u !== "object") return;
-                if (u.clubId && String(u.clubId).trim() !== String(clubId).trim()) return;
-                if (u.banned === true || u.role === "none") return;
-
-                const deptIds = Array.isArray(u.departmentIds)
-                    ? u.departmentIds.map(String)
-                    : (u.departmentIds && typeof u.departmentIds === "object"
-                        ? Object.values(u.departmentIds).map(String)
-                        : []);
-
+            if (globalUsers && typeof globalUsers === "object") Object.entries(globalUsers).forEach(([uid, u]) => { if (u && typeof u === "object") usersMap[uid] = { ...u }; });
+            if (clubUsers && typeof clubUsers === "object") Object.entries(clubUsers).forEach(([uid, u]) => { if (u && typeof u === "object") usersMap[uid] = { ...(usersMap[uid] || {}), ...u }; });
+            const nextMembers = {}, nextPending = {};
+            Object.entries(usersMap).forEach(([uid, u]) => {
+                if (!u || (u.clubId && String(u.clubId) !== String(clubId)) || u.banned === true || u.role === "none") return;
+                const deptIds = Array.isArray(u.departmentIds) ? u.departmentIds.map(String) : [];
                 const deptRoles = (u.departmentRoles && typeof u.departmentRoles === "object") ? u.departmentRoles : {};
-                const requestedDeptId = String(u.requestedDepartmentId || "").trim();
-
-                const isExplicitlyInDept =
-                    deptIds.includes(departmentId) ||
-                    Object.prototype.hasOwnProperty.call(deptRoles, departmentId);
-
-                const belongsToDept =
-                    isExplicitlyInDept || (departmentId === "allgemein" && deptIds.length === 0);
-
-                const fallbackName = splitNameFallback(u.name);
-                const record = {
-                    uid,
-                    lastName: u.lastName ?? fallbackName.lastName,
-                    firstName: u.firstName ?? fallbackName.firstName,
-                    email: u.email || "",
-                    role: normalizeRole(deptRoles[departmentId] || u.role || "Mitglied"),
-                    departmentIds: deptIds,
-                    departmentRoles: deptRoles,
-                    requestedDepartmentId: requestedDeptId,
-                    requestedDepartmentName: u.requestedDepartmentName || "",
-                    createdAt: u.createdAt || ""
-                };
-
-                if (u.approved === true) {
-                    if (belongsToDept) nextMembers[uid] = record;
-                } else {
-                    if (requestedDeptId === departmentId) {
-                        nextPending[uid] = record;
-                    }
-                }
+                const belongs = deptIds.includes(departmentId) || Object.prototype.hasOwnProperty.call(deptRoles, departmentId) || (departmentId === "allgemein" && deptIds.length === 0);
+                const record = { uid, lastName: u.lastName || "", firstName: u.firstName || u.name || "", email: u.email || "", role: deptRoles[departmentId] || u.role || "Mitglied", departmentIds: deptIds, departmentRoles: deptRoles, requestedDepartmentId: u.requestedDepartmentId || "" };
+                if (u.approved === true) { if (belongs) nextMembers[uid] = record; }
+                else if (record.requestedDepartmentId === departmentId) nextPending[uid] = record;
             });
-
-            appState.members = nextMembers;
-            appState.pendingRequests = nextPending;
-            saveState();
-        } catch (err) {
-            console.warn("Firebase-Sync fehlgeschlagen, nutze lokalen Stand:", err);
-        }
+            appState.members = nextMembers; appState.pendingRequests = nextPending;
+        } catch {}
     }
 
-    async function persistUserToFirebase(uid, payload, isDelete = false) {
-        const clubId = await resolveClubId();
-        if (!clubId) return;
-        const key = payload?.email ? emailToKey(payload.email) : uid;
-        if (isDelete) {
-            try { await dbDelete(`/clubs/${clubId}/users/${uid}`); } catch {}
-            try { await dbDelete(`/users/${uid}`); } catch {}
-            if (key !== uid) {
-                try { await dbDelete(`/clubs/${clubId}/users/${key}`); } catch {}
-                try { await dbDelete(`/users/${key}`); } catch {}
-            }
-            return;
-        }
-        try { await dbPatch(`/clubs/${clubId}/users/${uid}`, payload); } catch {}
-        try { await dbPatch(`/users/${uid}`, payload); } catch {}
-    }
-
-    /* --- Sidebar & Tab-Navigation --- */
-    const sidebar = document.getElementById("sidebar");
-    const sidebarOverlay = document.getElementById("sidebarOverlay");
-    const headerSubtitleEl = document.getElementById("headerSubtitle");
-    const isStandaloneMitglieder =
-        !window.__hauptseiteEmbedMode &&
-        document.getElementById("sidebarMitgliederBtn") !== null;
-
-    function applyHeaderTabOnly() {
-        if (!isStandaloneMitglieder) return;
-        const expected = TAB_LABELS[activeTab] || "Spartenverwaltung";
-        if (headerSubtitleEl && headerSubtitleEl.textContent !== expected) {
-            headerSubtitleEl.textContent = expected;
-        }
-    }
-
-    if (isStandaloneMitglieder && headerSubtitleEl && typeof MutationObserver !== "undefined") {
-        new MutationObserver(() => applyHeaderTabOnly()).observe(headerSubtitleEl, {
-            childList: true,
-            characterData: true,
-            subtree: true
+    function renderMembers() {
+        const tbody = document.getElementById("membersTableBody"); tbody.innerHTML = "";
+        const entries = Object.entries(appState.members || {});
+        if (!entries.length) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">Keine Mitglieder für „${escapeHtml(getActiveClubName())}“ (Sparte: ${escapeHtml(getActiveDepartmentName(getActiveDepartmentId()))}) vorhanden.</td></tr>`; return; }
+        entries.forEach(([uid, m]) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${escapeHtml(m.lastName || "–")}</td><td>${escapeHtml(m.firstName || "–")}</td><td>${escapeHtml(m.email || "–")}</td><td><span class="role-pill-inline">${escapeHtml(m.role || "Mitglied")}</span></td>`;
+            const tdAct = document.createElement("td");
+            const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn btn-danger member-delete-btn"; btn.textContent = "Entfernen";
+            btn.onclick = async () => {
+                const deptId = getActiveDepartmentId();
+                if (!confirm(`Mitglied aus der Sparte „${getActiveDepartmentName(deptId)}“ entfernen?`)) return;
+                const nextIds = (m.departmentIds || []).filter(id => id !== deptId);
+                const nextRoles = { ...(m.departmentRoles || {}) }; delete nextRoles[deptId];
+                delete appState.members[uid]; renderMembers();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbPatch(`/clubs/${clubId}/users/${uid}`, { departmentIds: nextIds, departmentRoles: nextRoles }); } catch {} }
+                setFeedback("membersFeedback", "Mitglied aus der Sparte entfernt.");
+            };
+            tdAct.appendChild(btn); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
 
-    function toggleSidebar(open) {
-        sidebar.classList.toggle("open", open);
-        sidebarOverlay.style.display = open ? "block" : "none";
+    function renderPendingRequests() {
+        const tbody = document.getElementById("pendingRequestsTableBody"); tbody.innerHTML = "";
+        const entries = Object.entries(appState.pendingRequests || {});
+        if (!entries.length) { tbody.innerHTML = `<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Freigaben für diese Sparte (${escapeHtml(getActiveDepartmentName(getActiveDepartmentId()))}).</td></tr>`; return; }
+        entries.forEach(([uid, entry]) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${escapeHtml(entry.email || uid)}</td><td><span class="status-pending">Ausstehend · Mitglied</span></td>`;
+            const tdAct = document.createElement("td");
+            const wrap = document.createElement("div"); wrap.className = "member-actions-cell";
+            const approveBtn = document.createElement("button"); approveBtn.type = "button"; approveBtn.className = "btn btn-success member-delete-btn"; approveBtn.textContent = "Freigeben";
+            approveBtn.onclick = async () => {
+                const deptId = entry.requestedDepartmentId || getActiveDepartmentId();
+                const nextIds = Array.from(new Set([...(entry.departmentIds || []), deptId]));
+                const nextRoles = { ...(entry.departmentRoles || {}), [deptId]: "Mitglied" };
+                appState.members[uid] = { ...entry, role: "Mitglied", approved: true, departmentIds: nextIds, departmentRoles: nextRoles };
+                delete appState.pendingRequests[uid];
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbPatch(`/clubs/${clubId}/users/${uid}`, { role: "Mitglied", approved: true, banned: false, departmentIds: nextIds, departmentRoles: nextRoles, requestedDepartmentId: null }); } catch {} }
+                renderPendingRequests(); renderMembers(); setFeedback("pendingFeedback", "Freigegeben.");
+            };
+            const rejectBtn = document.createElement("button"); rejectBtn.type = "button"; rejectBtn.className = "btn btn-danger member-delete-btn"; rejectBtn.textContent = "Ablehnen";
+            rejectBtn.onclick = async () => {
+                if (!confirm("Anfrage ablehnen und löschen?")) return;
+                delete appState.pendingRequests[uid];
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/users/${uid}`); } catch {} }
+                renderPendingRequests(); setFeedback("pendingFeedback", "Abgelehnt.");
+            };
+            wrap.append(approveBtn, rejectBtn); tdAct.appendChild(wrap); tr.appendChild(tdAct); tbody.appendChild(tr);
+        });
     }
 
+    const sidebar = document.getElementById("sidebar"), sidebarOverlay = document.getElementById("sidebarOverlay");
+    function toggleSidebar(open) { sidebar.classList.toggle("open", open); sidebarOverlay.style.display = open ? "block" : "none"; }
     document.getElementById("openSidebar")?.addEventListener("click", () => toggleSidebar(true));
     document.getElementById("closeSidebar")?.addEventListener("click", () => toggleSidebar(false));
     sidebarOverlay?.addEventListener("click", () => toggleSidebar(false));
-    document.getElementById("sidebarMitgliederBtn")?.addEventListener("click", () => {
-        switchTab("berechtigungen");
-        toggleSidebar(false);
-    });
-    document.getElementById("logoutBtn")?.addEventListener("click", () => {
-        toggleSidebar(false);
-        localStorage.removeItem(USER_SESSION_KEY);
-        sessionStorage.clear();
-        window.location.href = "index.html";
-    });
+    document.getElementById("logoutBtn")?.addEventListener("click", () => { toggleSidebar(false); localStorage.removeItem(USER_SESSION_KEY); sessionStorage.clear(); window.location.href = "index.html"; });
 
-    async function switchTab(tabKey) {
-        activeTab = TAB_LABELS[tabKey] ? tabKey : "berechtigungen";
-
-        document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-            btn.classList.toggle("active", btn.dataset.mgmtTab === activeTab);
-        });
-        document.getElementById("tabPanelBerechtigungen")?.classList.remove("hidden");
-
-        const clubName = getActiveClubName();
-        const headerTitleEl = document.getElementById("headerTitle");
-        if (headerTitleEl && isStandaloneMitglieder) {
-            headerTitleEl.textContent = clubName;
-        }
-        const session = getActiveSession();
-        if (session?.email && isStandaloneMitglieder) {
-            document.getElementById("sidebarUserEmail").textContent = session.email;
-        }
-        applyHeaderTabOnly();
-
-        await syncClubUsersFromFirebase();
-        renderMembers();
-        renderPendingRequests();
-    }
-
-    document.querySelectorAll(".mgmt-tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab));
-    });
-
-    /* --- Render: Mitglieder --- */
-    function renderMembers() {
-        const tbody = document.getElementById("membersTableBody");
-        tbody.innerHTML = "";
-
-        const entries = Object.entries(appState.members || {});
-        if (!entries.length) {
-            const deptName = getActiveDepartmentName(getActiveDepartmentId());
-            const tr = document.createElement("tr");
-            const td = document.createElement("td");
-            td.colSpan = 5;
-            td.style.color = "var(--text-muted)";
-            td.textContent = `Keine Mitglieder für „${getActiveClubName()}“ (Sparte: ${deptName}) vorhanden.`;
-            tr.appendChild(td);
-            tbody.appendChild(tr);
-            return;
-        }
-
-        entries.forEach(([uid, m]) => {
-            const tr = document.createElement("tr");
-
-            const tdLastName = document.createElement("td");
-            tdLastName.textContent = m.lastName || "–";
-
-            const tdFirstName = document.createElement("td");
-            tdFirstName.textContent = m.firstName || "–";
-
-            const tdEmail = document.createElement("td");
-            tdEmail.textContent = m.email || "–";
-
-            const tdRole = document.createElement("td");
-            const rolePill = document.createElement("span");
-            rolePill.className = "role-pill-inline";
-            rolePill.textContent = getRoleLabel(m.role);
-            tdRole.appendChild(rolePill);
-
-            const tdActions = document.createElement("td");
-            const actionsWrap = document.createElement("div");
-            actionsWrap.className = "member-actions-cell";
-            const removeBtn = document.createElement("button");
-            removeBtn.type = "button";
-            removeBtn.className = "btn btn-danger member-delete-btn";
-            removeBtn.textContent = "Entfernen";
-            removeBtn.addEventListener("click", () => removeMemberFromDepartment(uid));
-            actionsWrap.appendChild(removeBtn);
-            tdActions.appendChild(actionsWrap);
-
-            tr.append(tdLastName, tdFirstName, tdEmail, tdRole, tdActions);
-            tbody.appendChild(tr);
-        });
-    }
-
-    async function removeMemberFromDepartment(uid) {
-        const m = appState.members[uid];
-        if (!m) return;
-        const departmentId = getActiveDepartmentId();
-        const label = getMemberDisplayLabel(uid, m);
-        if (!confirm(`Mitglied ${label} aus der Sparte „${getActiveDepartmentName(departmentId)}“ entfernen?`)) return;
-
-        const nextDepartmentIds = (Array.isArray(m.departmentIds) ? m.departmentIds : [])
-            .map(String)
-            .filter(id => id !== departmentId);
-        const nextDepartmentRoles = { ...(m.departmentRoles || {}) };
-        delete nextDepartmentRoles[departmentId];
-
-        delete appState.members[uid];
-        saveState();
-
-        try {
-            await persistUserToFirebase(uid, {
-                departmentIds: nextDepartmentIds,
-                departmentRoles: nextDepartmentRoles
-            });
-        } catch (err) {
-            console.warn("Firebase-Aktualisierung fehlgeschlagen:", err);
-        }
-
-        renderMembers();
-        setFeedback("membersFeedback", `${label} wurde aus der Sparte entfernt.`);
-    }
-
-    /* --- Render: Offene Freigaben --- */
-    function renderPendingRequests() {
-        const tbody = document.getElementById("pendingRequestsTableBody");
-        tbody.innerHTML = "";
-        const entries = Object.entries(appState.pendingRequests || {});
-        if (!entries.length) {
-            const deptName = getActiveDepartmentName(getActiveDepartmentId());
-            const tr = document.createElement("tr");
-            const td = document.createElement("td");
-            td.colSpan = 3;
-            td.style.color = "var(--text-muted)";
-            td.textContent = `Keine offenen Freigaben für diese Sparte (${deptName}).`;
-            tr.appendChild(td);
-            tbody.appendChild(tr);
-            return;
-        }
-
-        entries.forEach(([uid, entry]) => {
-            const tr = document.createElement("tr");
-            const tdUser = document.createElement("td");
-            tdUser.textContent = getMemberDisplayLabel(uid, entry);
-
-            const tdStatus = document.createElement("td");
-            const pill = document.createElement("span");
-            pill.className = "status-pending";
-            pill.textContent = "Ausstehend · Mitglied";
-            tdStatus.appendChild(pill);
-
-            const tdActions = document.createElement("td");
-            const wrap = document.createElement("div");
-            wrap.className = "member-actions-cell";
-
-            const approveBtn = document.createElement("button");
-            approveBtn.type = "button";
-            approveBtn.className = "btn btn-success member-delete-btn";
-            approveBtn.textContent = "Freigeben";
-            approveBtn.onclick = async () => {
-                if (!canApproveRegistrations()) {
-                    setFeedback("pendingFeedback", "Kein Recht: Du benötigst das Recht „Beitrittsfreigaben“ aus der Rollen & Rechte Matrix.", true);
-                    return;
-                }
-                const approvedAt = new Date().toISOString();
-                const departmentId = String(entry.requestedDepartmentId || getActiveDepartmentId()).trim();
-                const existingDeptIds = Array.isArray(entry.departmentIds) ? entry.departmentIds.map(String) : [];
-                const nextDeptIds = existingDeptIds.includes(departmentId) ? existingDeptIds : [...existingDeptIds, departmentId];
-                const nextDeptRoles = { ...(entry.departmentRoles || {}), [departmentId]: "Mitglied" };
-
-                const memberRecord = {
-                    ...entry,
-                    uid,
-                    role: "Mitglied",
-                    approved: true,
-                    banned: false,
-                    departmentIds: nextDeptIds,
-                    departmentRoles: nextDeptRoles,
-                    requestedDepartmentId: null,
-                    requestedDepartmentName: null,
-                    approvedAt
-                };
-                appState.members[uid] = memberRecord;
-                delete appState.pendingRequests[uid];
-                saveState();
-
-                try {
-                    await persistUserToFirebase(uid, {
-                        role: "Mitglied",
-                        approved: true,
-                        banned: false,
-                        departmentIds: nextDeptIds,
-                        departmentRoles: nextDeptRoles,
-                        requestedDepartmentId: null,
-                        requestedDepartmentName: null,
-                        approvedAt
-                    });
-                } catch (err) {
-                    console.warn("Firebase-Freigabe fehlgeschlagen:", err);
-                }
-
-                renderPendingRequests();
-                renderMembers();
-                setFeedback("pendingFeedback", `${entry.email || uid} wurde freigegeben und hat nun das Recht Mitglied.`);
-            };
-
-            const rejectBtn = document.createElement("button");
-            rejectBtn.type = "button";
-            rejectBtn.className = "btn btn-danger member-delete-btn";
-            rejectBtn.textContent = "Ablehnen";
-            rejectBtn.onclick = async () => {
-                if (!canApproveRegistrations()) {
-                    setFeedback("pendingFeedback", "Kein Recht: Du benötigst das Recht „Beitrittsfreigaben“ aus der Rollen & Rechte Matrix.", true);
-                    return;
-                }
-                if (!confirm(`Anfrage von ${entry.email || uid} ablehnen und löschen?`)) return;
-                delete appState.pendingRequests[uid];
-                saveState();
-
-                try {
-                    await persistUserToFirebase(uid, entry, true);
-                } catch (err) {
-                    console.warn("Firebase-Löschen fehlgeschlagen:", err);
-                }
-
-                renderPendingRequests();
-                setFeedback("pendingFeedback", `${entry.email || uid} wurde abgelehnt.`);
-            };
-
-            wrap.append(approveBtn, rejectBtn);
-            tdActions.appendChild(wrap);
-            tr.append(tdUser, tdStatus, tdActions);
-            tbody.appendChild(tr);
-        });
-    }
-
-    /* --- Initialisierung --- */
     applyClubTheme(resolveInitialTheme(), getActiveClubId());
-    switchTab("berechtigungen");
+    syncClubUsersFromFirebase().then(() => { renderMembers(); renderPendingRequests(); });
 </script>
 </body>
 </html>
