@@ -66,15 +66,15 @@
 
 <nav class="mgmt-tabs-bar" aria-label="Verwaltungsbereiche">
     <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
-        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="berechtigungen">Mitglieder</button>
-        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="beitragsmodelle">Beitragsmodelle</button>
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="berechtigungen">Mitglieder</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="beitragsmodelle">Beitragsmodelle</button>
     </div>
 </nav>
 
 <main class="mgmt-scroll-body" id="mgmtScrollBody">
     <div class="page-stack">
 
-        <section id="tabPanelBerechtigungen" class="hidden">
+        <section id="tabPanelBerechtigungen">
             <div class="page-stack">
                 <div class="panel-card" id="membersCard">
                     <div class="cashbook-header">
@@ -132,7 +132,7 @@
             </div>
         </section>
 
-        <section id="tabPanelBeitragsmodelle">
+        <section id="tabPanelBeitragsmodelle" class="hidden">
             <div class="panel-card">
                 <div class="cashbook-header">
                     <div>
@@ -418,13 +418,18 @@
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return createInitialState();
             const parsed = JSON.parse(raw);
-            return { departments: loadDynamicDepartments(), members: parsed.members || {}, pendingRequests: parsed.pendingRequests || {}, bannedUsers: parsed.bannedUsers || {}, feeModels: Array.isArray(parsed.feeModels) ? parsed.feeModels : [] };
+            return { departments: loadDynamicDepartments(), members: parsed.members || {}, pendingRequests: parsed.pendingRequests || {}, bannedUsers: parsed.bannedUsers || {}, feeModels: [] };
         } catch { return createInitialState(); }
     }
-    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (err) { console.warn(err); } }
+    function saveState() {
+        try {
+            const { feeModels, ...rest } = appState;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+        } catch (err) { console.warn(err); }
+    }
 
     let appState = loadState();
-    let activeTab = "beitragsmodelle";
+    let activeTab = "berechtigungen";
     let editingMemberUid = null;
     let isCreatingNewMember = false;
     let selectedPartnerMembers = [];
@@ -475,9 +480,32 @@
         return "";
     }
 
+    async function syncFeeModelsFromFirebase(clubId = resolvedClubId) {
+        const id = clubId || await resolveClubId();
+        if (!id) return;
+        try {
+            const raw = await dbGet(`/clubs/${id}/feeModels`);
+            const list = Array.isArray(raw)
+                ? raw.filter(Boolean)
+                : Object.entries((raw && typeof raw === "object") ? raw : {}).map(([key, val]) => ({ id: key, ...(val || {}) }));
+            appState.feeModels = list.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "de"));
+        } catch (err) { console.warn("Beitragsmodelle-Sync fehlgeschlagen:", err); }
+    }
+
+    async function persistFeeModelToFirebase(model, isDelete = false) {
+        const clubId = await resolveClubId();
+        if (!clubId || !model?.id) throw new Error("Kein Verein aktiv.");
+        if (isDelete) {
+            await dbDelete(`/clubs/${clubId}/feeModels/${model.id}`);
+            return;
+        }
+        await dbPatch(`/clubs/${clubId}/feeModels/${model.id}`, model);
+    }
+
     async function syncClubUsersFromFirebase() {
         const clubId = await resolveClubId();
         if (!clubId) return;
+        await syncFeeModelsFromFirebase(clubId);
         try {
             const clubUsers = await dbGet(`/clubs/${clubId}/users`);
             const entries = Object.entries((clubUsers && typeof clubUsers === "object") ? clubUsers : {});
@@ -522,7 +550,7 @@
     }
 
     async function switchTab(tabKey) {
-        activeTab = TAB_LABELS[tabKey] ? tabKey : "beitragsmodelle";
+        activeTab = TAB_LABELS[tabKey] ? tabKey : "berechtigungen";
         document.querySelectorAll(".mgmt-tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.mgmtTab === activeTab));
         document.getElementById("tabPanelBerechtigungen")?.classList.toggle("hidden", activeTab !== "berechtigungen");
         document.getElementById("tabPanelBeitragsmodelle")?.classList.toggle("hidden", activeTab !== "beitragsmodelle");
@@ -532,6 +560,7 @@
             await syncClubUsersFromFirebase();
             renderMembers(); renderPendingRequests(); renderBannedUsers();
         } else {
+            await syncFeeModelsFromFirebase();
             renderFeeModels();
         }
         setTimeout(notifyHostHeight, 80);
@@ -867,7 +896,7 @@
     document.getElementById("cancelFeeModelModalBtn").addEventListener("click", closeFeeModelModal);
     feeModelModalBackdrop.addEventListener("click", e => { if (e.target === feeModelModalBackdrop) closeFeeModelModal(); });
 
-    feeModelForm.addEventListener("submit", e => {
+    feeModelForm.addEventListener("submit", async e => {
         e.preventDefault();
         const name = document.getElementById("feeModelName").value.trim();
         let monthlyAmount = feeModelMonthlyInput.value !== "" ? Number(feeModelMonthlyInput.value) : NaN;
@@ -875,10 +904,16 @@
         if (!name || (Number.isNaN(monthlyAmount) && Number.isNaN(yearlyAmount))) return;
         if (Number.isNaN(yearlyAmount)) yearlyAmount = roundTwo(monthlyAmount * 12);
         if (Number.isNaN(monthlyAmount)) monthlyAmount = roundTwo(yearlyAmount / 12);
-        appState.feeModels.push({ id: `fee_${Date.now()}`, name, monthlyAmount: roundTwo(monthlyAmount), yearlyAmount: roundTwo(yearlyAmount), partnerTariff: Boolean(feeModelPartnerTariffInput.checked), createdAt: Date.now() });
-        appState.feeModels.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
-        saveState(); renderFeeModels(); closeFeeModelModal();
-        setFeedback("feeModelsFeedback", `Beitragsmodell „${name}“ gespeichert.`);
+        const newModel = { id: `fee_${Date.now()}`, name, monthlyAmount: roundTwo(monthlyAmount), yearlyAmount: roundTwo(yearlyAmount), partnerTariff: Boolean(feeModelPartnerTariffInput.checked), createdAt: Date.now() };
+        try {
+            await persistFeeModelToFirebase(newModel);
+            appState.feeModels.push(newModel);
+            appState.feeModels.sort((a, b) => String(a.name).localeCompare(String(b.name), "de"));
+            renderFeeModels(); closeFeeModelModal();
+            setFeedback("feeModelsFeedback", `Beitragsmodell „${name}“ in Firebase gespeichert.`);
+        } catch (err) {
+            setFeedback("feeModelFormFeedback", `Speichern fehlgeschlagen: ${err.message || err}`, true);
+        }
     });
 
     function renderFeeModels() {
@@ -890,7 +925,16 @@
             tr.innerHTML = `<td><span class="fee-model-title">${escapeHtml(model.name)}</span>${model.partnerTariff ? '<span class="partner-badge">Partnertarif</span>' : ""}</td><td class="num fee-model-amount">${formatEur(monthlyAmount)}</td><td class="num fee-model-amount">${formatEur(yearlyAmount)}</td>`;
             const tdAct = document.createElement("td"); tdAct.className = "center";
             const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn team-move-btn"; delBtn.textContent = "✕";
-            delBtn.onclick = () => { if (!confirm(`Beitragsmodell „${model.name}“ löschen?`)) return; appState.feeModels = appState.feeModels.filter(f => f.id !== model.id); saveState(); renderFeeModels(); renderMembers(); };
+            delBtn.onclick = async () => {
+                if (!confirm(`Beitragsmodell „${model.name}“ löschen?`)) return;
+                try {
+                    await persistFeeModelToFirebase(model, true);
+                    appState.feeModels = appState.feeModels.filter(f => f.id !== model.id);
+                    renderFeeModels(); renderMembers();
+                } catch (err) {
+                    setFeedback("feeModelsFeedback", `Löschen fehlgeschlagen: ${err.message || err}`, true);
+                }
+            };
             tdAct.appendChild(delBtn); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
@@ -903,7 +947,7 @@
         }
     });
 
-    switchTab("beitragsmodelle");
+    switchTab("berechtigungen");
 </script>
 </body>
 </html>
