@@ -124,7 +124,7 @@
             <div class="panel-card">
                 <h2>Rollen &amp; Rechte – Berechtigungsmatrix</h2>
                 <p class="admin-note">
-                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Rollen in der Verwaltung und in den Sparten können getrennt vergeben werden.
+                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Rollen in der Verwaltung und in den Sparten können getrennt vergeben werden. Die Zuweisung von Rollen &amp; Sparten erfolgt im Reiter Mitglieder.
                 </p>
 
                 <div class="perm-toolbar">
@@ -157,14 +157,6 @@
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
     const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
     const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
-
-    const RESERVED_CLUB_DEPT_KEYS = new Set([
-        "verwaltung",
-        "admin",
-        "gesamtverein",
-        "verein",
-        "club"
-    ]);
 
     const SUBMENU_PAGES = {
         verein: { url: "Verein.html", title: "Verein" },
@@ -263,12 +255,6 @@
             .replace(/^_|_$/g, "");
     }
 
-    function isReservedClubDeptKey(keyOrName) {
-        const raw = String(keyOrName || "").trim().toLowerCase();
-        const slug = slugKey(raw);
-        return RESERVED_CLUB_DEPT_KEYS.has(raw) || RESERVED_CLUB_DEPT_KEYS.has(slug);
-    }
-
     function humanizeDeptKey(key) {
         const base = String(key || "").replace(/-[a-z0-9]{3,}$/i, "");
         const map = {
@@ -342,7 +328,7 @@
         if (!rawDeptRoles || typeof rawDeptRoles !== "object") return out;
         Object.entries(rawDeptRoles).forEach(([k, v]) => {
             const key = String(k || "").trim();
-            if (!key || isReservedClubDeptKey(key) || isNoneOrDisabledRoleValue(v)) return;
+            if (!key || isNoneOrDisabledRoleValue(v)) return;
             out[key] = typeof v === "string" ? v.trim() : "Mitglied";
         });
         return out;
@@ -476,7 +462,6 @@
     }
 
     function extractDepartmentRoleFromSources(deptOrId, userKey = getCurrentUserKey()) {
-        if (isReservedClubDeptKey(deptOrId)) return { assigned: false, role: "" };
         const tokens = buildDeptCandidateTokens(deptOrId);
         if (!tokens.size) return { assigned: false, role: "" };
 
@@ -492,7 +477,6 @@
         for (const src of sources) {
             const deptRoles = getRecordDeptRoles(src);
             for (const [k, val] of Object.entries(deptRoles)) {
-                if (isReservedClubDeptKey(k)) continue;
                 const keyLower = String(k || "").trim().toLowerCase();
                 const keySlug = slugKey(k);
                 if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
@@ -505,7 +489,6 @@
 
             if (Array.isArray(src.departmentIds)) {
                 const hit = src.departmentIds.some(item => {
-                    if (isReservedClubDeptKey(item)) return false;
                     const t = String(item || "").trim().toLowerCase();
                     return t && (tokens.has(t) || tokens.has(slugKey(t)));
                 });
@@ -517,7 +500,6 @@
     }
 
     function isUserAssignedToDepartment(deptOrId, userKey = getCurrentUserKey()) {
-        if (isReservedClubDeptKey(deptOrId)) return false;
         const info = extractDepartmentRoleFromSources(deptOrId, userKey);
         return Boolean(info.assigned && !isNoneOrDisabledRoleValue(info.role));
     }
@@ -544,11 +526,11 @@
                 return resolveMatrixRoleName(session.role || session.clubRole);
             }
         }
-        return "Kein Zugriff";
+        return "Mitglied";
     }
 
     function resolveDepartmentRoleForUser(deptId, userKey = getCurrentUserKey()) {
-        if (!deptId || isReservedClubDeptKey(deptId)) return resolveClubRoleForUser(userKey);
+        if (!deptId) return resolveClubRoleForUser(userKey);
         const info = extractDepartmentRoleFromSources(deptId, userKey);
         if (!info.assigned || isNoneOrDisabledRoleValue(info.role)) return "";
         return resolveMatrixRoleName(info.role);
@@ -698,7 +680,6 @@
             const cleanId = String(id || "").trim();
             const cleanName = String(name || humanizeDeptKey(cleanId)).trim();
             if (!cleanId && !cleanName) return;
-            if (isReservedClubDeptKey(cleanId) || isReservedClubDeptKey(cleanName)) return;
             const slug = slugKey(cleanName || cleanId) || "sparte";
             const dedupeKey = `${cleanId || slug}::${slug}`;
             if (seenIds.has(dedupeKey)) return;
@@ -781,7 +762,7 @@
     function buildDeptNavFromDepartments(departments) {
         const userKey = getCurrentUserKey();
         return departments
-            .filter(dept => !isReservedClubDeptKey(dept.id) && !isReservedClubDeptKey(dept.slug) && isUserAssignedToDepartment(dept, userKey))
+            .filter(dept => isUserAssignedToDepartment(dept, userKey))
             .map(dept => {
                 const deptPrefix = `sparte__${dept.slug}`;
                 const deptRole = resolveDepartmentRoleForUser(dept.id, userKey);
@@ -955,8 +936,8 @@
             const parsed = JSON.parse(raw);
             const roles = Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : defaultRoles;
             if (!roles.includes("Admin")) roles.unshift("Admin");
-            const activeRole = roles.includes(parsed.activeRole) ? parsed.activeRole : roles[0];
-            return { roles, activeRole, matrix: parsed.matrix || buildDefaultMatrix(roles) };
+            if (!roles.includes("Mitglied")) roles.push("Mitglied");
+            return { roles, activeRole: "Mitglied", matrix: parsed.matrix || buildDefaultMatrix(roles) };
         } catch {
             return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
         }
@@ -1038,7 +1019,7 @@
                 memberRolesMap[matchedUid] = {
                     name: userRecord.name || session.name || session.email || matchedUid,
                     email: userRecord.email || session.email || "",
-                    clubRole: userRecord.role || localEntry.clubRole || session.role || "",
+                    clubRole: userRecord.role || localEntry.clubRole || session.role || "Mitglied",
                     deptRoles: remoteDeptRoles
                 };
                 saveMemberRolesMap();
@@ -1165,6 +1146,33 @@
         return match || document.getElementById("pageEmbedFrame");
     }
 
+    function injectHideDeptInRolesModal(frame) {
+        try {
+            const fDoc = frame?.contentDocument;
+            if (!fDoc?.head) return;
+            if (!fDoc.querySelector('style[data-hide-roles-modal-dept="1"]')) {
+                const st = fDoc.createElement("style");
+                st.setAttribute("data-hide-roles-modal-dept", "1");
+                st.textContent = `
+                    .roles-dept-col,
+                    .role-dept-row,
+                    [data-role-dept-field],
+                    [data-field="department"],
+                    [data-field="deptId"],
+                    #roleDeptSelect,
+                    #deptSelectInRolesModal,
+                    .perm-dept-row,
+                    .member-roles-modal .dept-row,
+                    .member-roles-modal select[name*="dept"],
+                    .member-roles-modal label[for*="dept"] {
+                        display: none !important;
+                    }
+                `;
+                fDoc.head.appendChild(st);
+            }
+        } catch (_) {}
+    }
+
     function sendHostViewportToFrame(frame) {
         if (!frame?.contentWindow) return;
         const headerEl = document.getElementById("mainHeader");
@@ -1184,13 +1192,15 @@
             frameTop: rect.top,
             headerBottom,
             topPx: Math.round(topPx),
-            maxHeightPx: Math.round(availableHeight)
+            maxHeightPx: Math.round(availableHeight),
+            hideDeptInRolesModal: true
         }, "*");
 
         frame.contentWindow.postMessage({
             type: "teamplay:modalOffset",
             topPx: Math.round(topPx),
-            maxHeightPx: Math.round(availableHeight)
+            maxHeightPx: Math.round(availableHeight),
+            hideDeptInRolesModal: true
         }, "*");
     }
 
@@ -1249,12 +1259,16 @@
         } else if (data.type === "teamplay:modalState") {
             activeChildModalOpen = Boolean(data.open);
             if (activeChildModalOpen && frame) {
+                injectHideDeptInRolesModal(frame);
                 sendHostViewportToFrame(frame);
             } else if (!activeChildModalOpen) {
                 scheduleRolesRefresh({ forceFrameReload: false });
             }
         } else if (data.type === "teamplay:requestModalPosition" || data.type === "teamplay:requestModalOffset") {
-            if (frame) sendHostViewportToFrame(frame);
+            if (frame) {
+                injectHideDeptInRolesModal(frame);
+                sendHostViewportToFrame(frame);
+            }
         } else if (data.type === "teamplay:rolesUpdated") {
             lastLocalRoleWriteTs = Date.now();
             scheduleRolesRefresh({ forceFrameReload: false });
@@ -1298,15 +1312,19 @@
         const existingFrame = document.getElementById("pageEmbedFrame");
 
         if (isSamePage && existingFrame && currentFrameSignature === signature && !forceReload) {
+            injectHideDeptInRolesModal(existingFrame);
             existingFrame.contentWindow?.postMessage({
                 type: "teamplay:rolesSynced",
                 clubId,
                 deptId,
                 pageKey,
                 role: effectiveRole,
+                defaultClubRole: "Mitglied",
+                hideDeptInRolesModal: true,
                 readOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
+                matrix: permState.matrix,
                 memberRolesMap
             }, "*");
             return;
@@ -1323,6 +1341,7 @@
             `embed=1`,
             `readonly=${readOnly ? "1" : "0"}`,
             `role=${encodeURIComponent(effectiveRole)}`,
+            `hideDeptModal=1`,
             `_ts=${Date.now()}`
         ];
         if (clubId) queryParts.push(`club=${encodeURIComponent(clubId)}`);
@@ -1396,6 +1415,7 @@
                         `;
                         fDoc.head?.appendChild(hideStyle);
                     }
+                    injectHideDeptInRolesModal(frame);
 
                     attachFrameResizeObserver(frame);
                     resizeEmbedFrame(frame);
@@ -1410,6 +1430,8 @@
                 deptId,
                 pageKey,
                 role: effectiveRole,
+                defaultClubRole: "Mitglied",
+                hideDeptInRolesModal: true,
                 readOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
@@ -1590,7 +1612,7 @@
     document.getElementById("resetMatrixBtn").addEventListener("click", () => {
         if (!confirm("Rollen- und Rechtematrix auf Standard zurücksetzen?")) return;
         const roles = ["Admin", "Mitglied"];
-        permState = { roles, activeRole: "Admin", matrix: buildDefaultMatrix(roles) };
+        permState = { roles, activeRole: "Mitglied", matrix: buildDefaultMatrix(roles) };
         savePermState();
         renderPermissionsMatrix();
         enforcePermissions(false);
@@ -1624,7 +1646,7 @@
                     if (rowObj && typeof rowObj === "object") delete rowObj[roleToDelete];
                 });
             });
-            if (permState.activeRole === roleToDelete) permState.activeRole = "Admin";
+            if (permState.activeRole === roleToDelete) permState.activeRole = "Mitglied";
             savePermState();
             renderPermissionsMatrix();
             cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
