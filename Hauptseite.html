@@ -83,7 +83,7 @@
         </div>
     </div>
 
-    <div class="sidebar-section-label">Sparten</div>
+    <div class="sidebar-section-label" id="sidebarDeptSectionLabel">Sparten</div>
     <div id="sidebarDepartmentsContainer"></div>
 
     <div class="sidebar-spacer"></div>
@@ -328,10 +328,13 @@
         const session = loadUserSession() || {};
         const keys = [
             currentFirebaseUserRecord?.uid,
+            currentFirebaseUserRecord?.id,
             session.uid,
+            session.userId,
+            session.memberId,
             session.email ? emailToKey(session.email) : "",
             currentFirebaseUserRecord?.email ? emailToKey(currentFirebaseUserRecord.email) : ""
-        ].map(k => String(k || "").trim()).filter(Boolean);
+        ].map(k => String(k || "").trim().toLowerCase()).filter(Boolean);
         return Array.from(new Set(keys));
     }
 
@@ -351,7 +354,7 @@
         Object.entries(rawDeptRoles).forEach(([k, v]) => {
             const key = String(k || "").trim();
             if (!key || isNoneOrDisabledRoleValue(v)) return;
-            out[key] = String(v).trim();
+            out[key] = typeof v === "string" ? v.trim() : "Mitglied";
         });
         return out;
     }
@@ -378,100 +381,149 @@
         try { localStorage.setItem(MEMBER_ROLES_STORAGE_KEY, JSON.stringify(memberRolesMap)); } catch {}
     }
 
-    function findLocalMemberEntryForCurrentUser() {
-        const keys = new Set(getCurrentUserKeys());
-        const session = loadUserSession() || {};
-        const sessionEmail = String(session.email || "").trim().toLowerCase();
+    function getAllLocalMembers() {
         try {
             const raw = localStorage.getItem(MEMBERS_LOCAL_STORAGE_KEY);
             const parsed = raw ? JSON.parse(raw) : null;
-            const arr = Array.isArray(parsed)
-                ? parsed
-                : (Array.isArray(parsed?.members) ? parsed.members : Object.values(parsed?.members || parsed || {}));
-            return arr.find(m => {
-                if (!m || typeof m !== "object") return false;
-                const mEmail = String(m.email || "").trim().toLowerCase();
-                const mKeys = [m.id, m.uid, mEmail ? emailToKey(mEmail) : ""].filter(Boolean);
-                return mKeys.some(k => keys.has(k)) || (sessionEmail && mEmail === sessionEmail);
-            }) || null;
+            if (!parsed) return [];
+            if (Array.isArray(parsed)) return parsed;
+            if (Array.isArray(parsed.members)) return parsed.members;
+            return Object.entries(parsed.members || parsed).map(([k, v]) =>
+                v && typeof v === "object" ? { id: v.id || k, ...v } : null
+            ).filter(Boolean);
         } catch {
-            return null;
+            return [];
         }
     }
 
-    function getMemberRoleRecord(userKey = getCurrentUserKey()) {
-        const keys = Array.from(new Set([userKey, ...getCurrentUserKeys()].filter(Boolean)));
-        for (const k of keys) {
-            if (memberRolesMap?.[k] && typeof memberRolesMap[k] === "object") {
-                return memberRolesMap[k];
-            }
-        }
+    function findLocalMemberEntryForCurrentUser() {
+        const keys = new Set(getCurrentUserKeys());
         const session = loadUserSession() || {};
-        const sessionEmail = String(session.email || "").trim().toLowerCase();
-        const byEmail = Object.values(memberRolesMap || {}).find(entry =>
-            entry && typeof entry === "object" && sessionEmail && String(entry.email || "").trim().toLowerCase() === sessionEmail
-        );
-        return byEmail || null;
+        const sessionEmail = String(session.email || currentFirebaseUserRecord?.email || "").trim().toLowerCase();
+        return getAllLocalMembers().find(m => {
+            if (!m || typeof m !== "object") return false;
+            const mEmail = String(m.email || "").trim().toLowerCase();
+            const mKeys = [m.id, m.uid, m.userId, mEmail ? emailToKey(mEmail) : ""]
+                .map(x => String(x || "").trim().toLowerCase())
+                .filter(Boolean);
+            return mKeys.some(k => keys.has(k)) || (sessionEmail && mEmail === sessionEmail);
+        }) || null;
+    }
+
+    function getMatchingMemberRoleRecords() {
+        const keys = new Set(getCurrentUserKeys());
+        const session = loadUserSession() || {};
+        const sessionEmail = String(session.email || currentFirebaseUserRecord?.email || "").trim().toLowerCase();
+        const matches = [];
+        Object.entries(memberRolesMap || {}).forEach(([mapKey, entry]) => {
+            if (!entry || typeof entry !== "object") return;
+            const entryEmail = String(entry.email || "").trim().toLowerCase();
+            const entryKeys = [mapKey, entry.id, entry.uid, entryEmail ? emailToKey(entryEmail) : ""]
+                .map(x => String(x || "").trim().toLowerCase())
+                .filter(Boolean);
+            if (entryKeys.some(k => keys.has(k)) || (sessionEmail && entryEmail === sessionEmail)) {
+                matches.push(entry);
+            }
+        });
+        return matches;
+    }
+
+    function getMemberRoleRecord(userKey = getCurrentUserKey()) {
+        const matches = getMatchingMemberRoleRecords();
+        if (matches.length) return matches[0];
+        const clean = String(userKey || "").trim().toLowerCase();
+        return memberRolesMap?.[userKey] || memberRolesMap?.[clean] || null;
     }
 
     function findDepartmentMeta(deptOrId) {
         if (deptOrId && typeof deptOrId === "object") return deptOrId;
         const target = String(deptOrId || "").trim();
-        return loadedDepartments.find(d => d.id === target || d.slug === target || d.name === target) || null;
+        const targetSlug = slugKey(target);
+        return loadedDepartments.find(d =>
+            d.id === target ||
+            d.slug === target ||
+            d.name === target ||
+            (targetSlug && (d.slug === targetSlug || slugKey(d.name) === targetSlug))
+        ) || null;
     }
 
-    function extractDepartmentRoleFromSources(deptOrId, userKey = getCurrentUserKey()) {
+    function buildDeptCandidateTokens(deptOrId) {
         const dept = findDepartmentMeta(deptOrId);
-        const candidateKeys = Array.from(new Set([
+        const rawTokens = [
             dept?.id,
             dept?.slug,
             dept?.name,
-            typeof deptOrId === "string" ? deptOrId : ""
-        ].map(v => String(v || "").trim()).filter(Boolean)));
+            dept?.name ? slugKey(dept.name) : "",
+            typeof deptOrId === "string" ? deptOrId : "",
+            typeof deptOrId === "string" ? slugKey(deptOrId) : ""
+        ].map(v => String(v || "").trim().toLowerCase()).filter(Boolean);
+        return new Set(rawTokens);
+    }
+
+    function extractDepartmentRoleFromSources(deptOrId, userKey = getCurrentUserKey()) {
+        const tokens = buildDeptCandidateTokens(deptOrId);
+        if (!tokens.size) return { assigned: false, role: "" };
 
         const sources = [
+            ...getMatchingMemberRoleRecords(),
             getMemberRoleRecord(userKey),
             currentFirebaseUserRecord,
             findLocalMemberEntryForCurrentUser(),
             loadUserSession()
         ].filter(Boolean);
 
+        let foundExplicitDisable = false;
+
         for (const src of sources) {
-            const deptRoles = src.deptRoles;
+            const deptRoles = src.deptRoles || src.departmentRoles || src.memberDeptRoles;
             if (deptRoles && typeof deptRoles === "object") {
-                for (const key of candidateKeys) {
-                    if (Object.prototype.hasOwnProperty.call(deptRoles, key)) {
-                        const val = deptRoles[key];
-                        if (isNoneOrDisabledRoleValue(val)) return { assigned: false, role: "" };
-                        return { assigned: true, role: String(val).trim() };
+                for (const [k, val] of Object.entries(deptRoles)) {
+                    const keyLower = String(k || "").trim().toLowerCase();
+                    const keySlug = slugKey(k);
+                    if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
+                        if (isNoneOrDisabledRoleValue(val)) {
+                            foundExplicitDisable = true;
+                        } else {
+                            return { assigned: true, role: typeof val === "string" ? val.trim() : "Mitglied" };
+                        }
                     }
                 }
             }
 
             const assignedDepts = src.departments ?? src.assignedDepartments ?? src.sparten;
             if (Array.isArray(assignedDepts)) {
-                const matched = assignedDepts.some(item => {
-                    if (typeof item === "string") return candidateKeys.includes(item.trim());
-                    if (item && typeof item === "object") {
-                        const id = String(item.id || item.deptId || item.key || item.slug || "").trim();
-                        return candidateKeys.includes(id) && item.enabled !== false && item.assigned !== false;
+                for (const item of assignedDepts) {
+                    if (typeof item === "string") {
+                        const t = item.trim().toLowerCase();
+                        if (tokens.has(t) || tokens.has(slugKey(t))) {
+                            return { assigned: true, role: src.role || src.clubRole || "Mitglied" };
+                        }
+                    } else if (item && typeof item === "object") {
+                        const id = String(item.id || item.deptId || item.key || item.slug || item.name || "").trim().toLowerCase();
+                        if ((tokens.has(id) || tokens.has(slugKey(id))) && item.enabled !== false && item.assigned !== false) {
+                            const roleVal = item.role || src.role || src.clubRole || "Mitglied";
+                            if (!isNoneOrDisabledRoleValue(roleVal)) {
+                                return { assigned: true, role: String(roleVal).trim() };
+                            }
+                        }
                     }
-                    return false;
-                });
-                if (matched) {
-                    return { assigned: true, role: src.role || src.clubRole || "Mitglied" };
                 }
             } else if (assignedDepts && typeof assignedDepts === "object") {
-                for (const key of candidateKeys) {
-                    if (Object.prototype.hasOwnProperty.call(assignedDepts, key)) {
-                        const val = assignedDepts[key];
-                        if (isNoneOrDisabledRoleValue(val)) return { assigned: false, role: "" };
-                        return { assigned: true, role: typeof val === "string" ? val.trim() : (src.role || "Mitglied") };
+                for (const [k, val] of Object.entries(assignedDepts)) {
+                    const keyLower = String(k || "").trim().toLowerCase();
+                    const keySlug = slugKey(k);
+                    if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
+                        if (isNoneOrDisabledRoleValue(val)) {
+                            foundExplicitDisable = true;
+                        } else {
+                            return { assigned: true, role: typeof val === "string" ? val.trim() : (src.role || src.clubRole || "Mitglied") };
+                        }
                     }
                 }
             }
         }
 
+        if (foundExplicitDisable) return { assigned: false, role: "" };
         return { assigned: false, role: "" };
     }
 
@@ -492,17 +544,12 @@
             list.push({ id: key, name: name || email || key, email, clubRole, deptRoles: normalizeDeptRolesMap(deptRoles) });
         };
 
-        try {
-            const raw = localStorage.getItem(MEMBERS_LOCAL_STORAGE_KEY);
-            const parsed = raw ? JSON.parse(raw) : null;
-            const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.members) ? parsed.members : Object.values(parsed?.members || parsed || {}));
-            arr.forEach((m, idx) => {
-                if (!m || typeof m !== "object") return;
-                const fullName = `${m.firstName || m.vorname || ""} ${m.lastName || m.nachname || ""}`.trim() || m.name || m.email || `Mitglied ${idx + 1}`;
-                const key = m.id || m.uid || (m.email ? emailToKey(m.email) : `member_${idx}`);
-                addMember(key, fullName, m.email || "", m.role || "", m.deptRoles || {});
-            });
-        } catch {}
+        getAllLocalMembers().forEach((m, idx) => {
+            if (!m || typeof m !== "object") return;
+            const fullName = `${m.firstName || m.vorname || ""} ${m.lastName || m.nachname || ""}`.trim() || m.name || m.email || `Mitglied ${idx + 1}`;
+            const key = m.id || m.uid || (m.email ? emailToKey(m.email) : `member_${idx}`);
+            addMember(key, fullName, m.email || "", m.role || "", m.deptRoles || {});
+        });
 
         Object.entries(memberRolesMap || {}).forEach(([key, entry]) => {
             if (!entry || typeof entry !== "object") return;
@@ -789,6 +836,7 @@
 
     function renderDepartmentSidebarMenus() {
         const container = document.getElementById("sidebarDepartmentsContainer");
+        const labelEl = document.getElementById("sidebarDeptSectionLabel");
         if (!container) return;
         const expandedGroups = new Set(
             Array.from(container.querySelectorAll(".menu-group:not(.is-collapsed)"))
@@ -796,9 +844,12 @@
         );
 
         if (!cfg.deptNav.length) {
-            container.innerHTML = '<div class="admin-note" style="padding:0.25rem 0.6rem;">Keine Sparten zugeteilt oder freigeschaltet.</div>';
+            if (labelEl) labelEl.classList.add("hidden");
+            container.innerHTML = "";
             return;
         }
+        if (labelEl) labelEl.classList.remove("hidden");
+
         container.innerHTML = cfg.deptNav.map(group => {
             const groupKey = `sparte-${group.deptSlug || slugKey(group.label)}`;
             const isExpanded = expandedGroups.has(groupKey) || activeMenuSelection?.deptId === group.deptId;
@@ -971,32 +1022,46 @@
         const session = loadUserSession();
         if (!session) return;
         const clubId = getActiveClubId();
-        const uid = session.uid || (session.email ? emailToKey(session.email) : "");
-        if (!uid) return;
+        const candidateUids = Array.from(new Set([
+            session.uid,
+            session.userId,
+            session.email ? emailToKey(session.email) : ""
+        ].map(x => String(x || "").trim()).filter(Boolean)));
+        if (!candidateUids.length) return;
         const syncStartTs = Date.now();
         try {
-            const userRecord = clubId
-                ? await fetchFirebaseJson(`/clubs/${clubId}/users/${uid}`)
-                : await fetchFirebaseJson(`/users/${uid}`);
+            let userRecord = null;
+            let matchedUid = candidateUids[0];
+            for (const uid of candidateUids) {
+                try {
+                    const rec = clubId
+                        ? await fetchFirebaseJson(`/clubs/${clubId}/users/${uid}`)
+                        : await fetchFirebaseJson(`/users/${uid}`);
+                    if (rec && typeof rec === "object") {
+                        userRecord = rec;
+                        matchedUid = uid;
+                        break;
+                    }
+                } catch {}
+            }
             if (lastLocalRoleWriteTs > syncStartTs) return;
             if (userRecord && typeof userRecord === "object") {
-                currentFirebaseUserRecord = { uid, clubId, ...userRecord };
-                if (userRecord.role || userRecord.deptRoles || userRecord.departments || userRecord.assignedDepartments) {
-                    const localEntry = memberRolesMap[uid] || {};
-                    const mergedDeptRoles = normalizeDeptRolesMap({
-                        ...(userRecord.deptRoles || {}),
-                        ...(localEntry.deptRoles || {})
-                    });
-                    memberRolesMap[uid] = {
-                        ...localEntry,
-                        name: userRecord.name || session.name || session.email || uid,
-                        email: userRecord.email || session.email || "",
-                        clubRole: localEntry.clubRole || userRecord.role || session.role || "Admin",
-                        deptRoles: mergedDeptRoles
-                    };
-                    saveMemberRolesMap();
-                }
-                applyUserSessionFromLogin(memberRolesMap[uid]?.clubRole || userRecord.role || session.role);
+                currentFirebaseUserRecord = { uid: matchedUid, clubId, ...userRecord };
+                const localEntry = getMemberRoleRecord(matchedUid) || {};
+                const remoteDeptRoles = userRecord.deptRoles || userRecord.departmentRoles || userRecord.memberDeptRoles || {};
+                const mergedDeptRoles = normalizeDeptRolesMap({
+                    ...remoteDeptRoles,
+                    ...(localEntry.deptRoles || {})
+                });
+                memberRolesMap[matchedUid] = {
+                    ...localEntry,
+                    name: userRecord.name || session.name || session.email || matchedUid,
+                    email: userRecord.email || session.email || "",
+                    clubRole: localEntry.clubRole || userRecord.role || session.role || "Admin",
+                    deptRoles: mergedDeptRoles
+                };
+                saveMemberRolesMap();
+                applyUserSessionFromLogin(memberRolesMap[matchedUid]?.clubRole || userRecord.role || session.role);
             }
         } catch {}
     }
