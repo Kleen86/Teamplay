@@ -125,7 +125,7 @@
             <div class="panel-card">
                 <h2>Rollen &amp; Rechte – Berechtigungsmatrix</h2>
                 <p class="admin-note">
-                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Rollen in der Verwaltung und in den Sparten können getrennt vergeben werden.
+                    Steuert Sichtbarkeit sowie Lese-/Schreibrechte für Menüpunkte und Reiter. Rollen in der Verwaltung und in den Sparten können getrennt vergeben werden. Die Zuweisung von Rollen &amp; Sparten erfolgt im Reiter Mitglieder.
                 </p>
 
                 <div class="perm-toolbar">
@@ -133,7 +133,6 @@
                         <input type="text" id="newRoleInput" class="perm-input" placeholder="Neue Rolle (z. B. Kassenwart)">
                         <button type="button" id="addRoleBtn" class="perm-btn">+ Rolle anlegen</button>
                         <button type="button" id="resetMatrixBtn" class="perm-btn perm-btn-secondary">Standard</button>
-                        <button type="button" id="openMemberRolesModalBtn" class="perm-btn">Mitglieder-Rollen zuteilen</button>
                     </div>
                 </div>
 
@@ -176,27 +175,6 @@
     </div>
 </main>
 
-<!-- Zusatzfenster: Rollen & Rechte aus Mitgliederliste zuteilen -->
-<div class="perm-modal-backdrop" id="memberRolesModal" aria-hidden="true">
-    <div class="perm-modal" role="dialog" aria-modal="true" aria-labelledby="memberRolesModalTitle">
-        <div class="perm-modal-header">
-            <h3 id="memberRolesModalTitle" style="margin:0;">Mitglieder – Rollen &amp; Rechte zuteilen</h3>
-            <button type="button" class="btn" id="closeMemberRolesModal">✕</button>
-        </div>
-        <div class="perm-assignment-field" style="margin-bottom:0.75rem;">
-            <label for="modalRoleScopeSelect">Bereich</label>
-            <select id="modalRoleScopeSelect">
-                <option value="club">Verwaltung (Gesamtverein)</option>
-            </select>
-        </div>
-        <div class="perm-modal-rows" id="memberRolesModalRows"></div>
-        <div class="perm-modal-actions">
-            <button type="button" class="btn" id="cancelMemberRolesModal">Abbrechen</button>
-            <button type="button" class="perm-btn" id="applyMemberRolesModalBtn">Rollen übernehmen</button>
-        </div>
-    </div>
-</div>
-
 <script>
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
@@ -223,6 +201,15 @@
         { baseKey: "kapitaen", label: "Kapitän" },
         { baseKey: "spartenverwaltung", label: "Spartenverwaltung" }
     ];
+
+    const PERM_KEY_ALIASES = {
+        mitgliederverwaltung: "mitglieder",
+        mitglieder_liste: "mitglieder",
+        kassenbuch_verwaltung: "kassenbuch",
+        sparten_mitglieder: "spartenverwaltung",
+        sparten_termine: "termine",
+        kapitaen_bereich: "kapitaen"
+    };
 
     window.__embeddedPageHooks = window.__embeddedPageHooks || {};
     window.__hauptseiteEmbedMode = true;
@@ -610,6 +597,15 @@
                 return normalized;
             }
         } catch {}
+        try {
+            const clubObj = await fetchFirebaseJson(`/clubs/${clubId}`);
+            const data = clubObj?.departments;
+            if (data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0)) {
+                const normalized = normalizeDepartments(data);
+                saveDepartmentsCache(normalized);
+                return normalized;
+            }
+        } catch {}
         return null;
     }
 
@@ -795,6 +791,14 @@
         return trimmed;
     }
 
+    function normalizeMatrixPermKey(rawKey) {
+        const base = String(rawKey || "").includes("__")
+            ? String(rawKey).split("__").pop()
+            : String(rawKey || "");
+        const slug = slugKey(base);
+        return PERM_KEY_ALIASES[slug] || slug;
+    }
+
     function applyUserSessionFromLogin(overrideRole = "") {
         const session = loadUserSession();
         if (session?.clubName) setClubDisplayName(session.clubName);
@@ -866,7 +870,7 @@
         const role = resolveMatrixRoleName(roleName);
         if (role === "Admin") return true;
         const m = permState.matrix || {};
-        const effectiveKey = fallbackKey || (permKey.includes("__") ? permKey.split("__").pop() : permKey);
+        const effectiveKey = normalizeMatrixPermKey(fallbackKey || permKey);
         const inAdmin = !!m.admin?.[effectiveKey]?.[role];
         const inEdit = !!m.sparte_edit?.[effectiveKey]?.[role];
         const inRead = !!m.sparte_read?.[effectiveKey]?.[role];
@@ -879,7 +883,7 @@
         const role = resolveMatrixRoleName(roleName);
         if (role === "Admin") return true;
         const m = permState.matrix || {};
-        const effectiveKey = permKey.includes("__") ? permKey.split("__").pop() : permKey;
+        const effectiveKey = normalizeMatrixPermKey(permKey);
         if (scope === "dept") return !!m.sparte_edit?.[effectiveKey]?.[role];
         return !!m.admin?.[effectiveKey]?.[role];
     }
@@ -972,61 +976,6 @@
         } catch {}
     }
 
-    function computeHostModalTopOffset() {
-        const headerEl = document.getElementById("mainHeader");
-        const headerBottom = headerEl ? Math.max(0, headerEl.getBoundingClientRect().bottom) : 0;
-        const scrollTop = window.scrollY || window.pageYOffset || 0;
-        return `${Math.round(Math.max(16, headerBottom + 16, scrollTop + 24))}px`;
-    }
-
-    function openMemberRolesModal() {
-        const modal = document.getElementById("memberRolesModal");
-        const scopeSel = document.getElementById("modalRoleScopeSelect");
-        if (!modal || !scopeSel) return;
-
-        scopeSel.innerHTML = [
-            `<option value="club">Verwaltung (Gesamtverein)</option>`,
-            ...loadedDepartments.map(d => `<option value="dept:${escapeAttr(d.id)}">Sparte: ${escapeHtml(d.name)}</option>`)
-        ].join("");
-
-        renderMemberRolesModalRows();
-        modal.style.setProperty("--host-modal-top-offset", computeHostModalTopOffset());
-        modal.classList.add("is-open");
-        modal.setAttribute("aria-hidden", "false");
-    }
-
-    function closeMemberRolesModal() {
-        const modal = document.getElementById("memberRolesModal");
-        if (!modal) return;
-        modal.classList.remove("is-open");
-        modal.setAttribute("aria-hidden", "true");
-    }
-
-    function renderMemberRolesModalRows() {
-        const scopeVal = document.getElementById("modalRoleScopeSelect")?.value || "club";
-        const rowsEl = document.getElementById("memberRolesModalRows");
-        if (!rowsEl) return;
-        const members = loadMembersList();
-        const isDept = scopeVal.startsWith("dept:");
-        const deptId = isDept ? scopeVal.slice(5) : "";
-
-        rowsEl.innerHTML = members.map(m => {
-            const currentRole = isDept
-                ? resolveDepartmentRoleForUser(deptId, m.id)
-                : resolveClubRoleForUser(m.id);
-            const opts = permState.roles.map(r => `<option value="${escapeAttr(r)}" ${r === currentRole ? "selected" : ""}>${escapeHtml(r)}</option>`).join("");
-            return `
-                <div class="perm-modal-row" data-member-id="${escapeAttr(m.id)}" data-member-name="${escapeAttr(m.name)}" data-member-email="${escapeAttr(m.email)}">
-                    <div>
-                        <strong>${escapeHtml(m.name)}</strong>
-                        ${m.email ? `<div style="font-size:0.78rem;opacity:0.75;">${escapeHtml(m.email)}</div>` : ""}
-                    </div>
-                    <select class="modal-role-select">${opts}</select>
-                </div>
-            `;
-        }).join("");
-    }
-
     function resizeEmbedFrame(frame) {
         if (!frame) return;
         try {
@@ -1091,10 +1040,6 @@
     }
 
     window.addEventListener("scroll", () => {
-        const modal = document.getElementById("memberRolesModal");
-        if (modal?.classList.contains("is-open")) {
-            modal.style.setProperty("--host-modal-top-offset", computeHostModalTopOffset());
-        }
         if (activeChildModalOpen) {
             const frame = document.getElementById("pageEmbedFrame");
             sendHostViewportToFrame(frame);
@@ -1102,10 +1047,6 @@
     }, { passive: true });
 
     window.addEventListener("resize", () => {
-        const modal = document.getElementById("memberRolesModal");
-        if (modal?.classList.contains("is-open")) {
-            modal.style.setProperty("--host-modal-top-offset", computeHostModalTopOffset());
-        }
         if (activeChildModalOpen) {
             const frame = document.getElementById("pageEmbedFrame");
             sendHostViewportToFrame(frame);
@@ -1126,6 +1067,13 @@
             }
         } else if (data.type === "teamplay:requestModalPosition" || data.type === "teamplay:requestModalOffset") {
             if (frame) sendHostViewportToFrame(frame);
+        } else if (data.type === "teamplay:rolesUpdated") {
+            memberRolesMap = loadMemberRolesMap();
+            applyUserSessionFromLogin();
+            cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
+            renderDepartmentSidebarMenus();
+            populateRoleAssignmentControls();
+            enforcePermissions(false);
         }
     });
 
@@ -1239,7 +1187,9 @@
                 deptId,
                 pageKey,
                 readOnly,
-                theme: currentClubTheme
+                theme: currentClubTheme,
+                roles: permState.roles,
+                matrix: permState.matrix
             }, "*");
         });
         syncHostHeaderNow();
@@ -1370,6 +1320,7 @@
         syncMatrixWithMenu();
         savePermState();
         renderPermissionsMatrix();
+        enforcePermissions(false);
     });
 
     document.getElementById("resetMatrixBtn").addEventListener("click", () => {
@@ -1379,6 +1330,43 @@
         savePermState();
         renderPermissionsMatrix();
         enforcePermissions(false);
+    });
+
+    document.getElementById("permissionsMatrixHead").addEventListener("click", (e) => {
+        const moveBtn = e.target.closest(".role-move-btn");
+        if (moveBtn && !moveBtn.disabled) {
+            const idx = Number(moveBtn.dataset.move);
+            const dir = Number(moveBtn.dataset.dir);
+            const targetIdx = idx + dir;
+            if (idx < 0 || targetIdx < 0 || idx >= permState.roles.length || targetIdx >= permState.roles.length) return;
+            const nextRoles = permState.roles.slice();
+            const [moved] = nextRoles.splice(idx, 1);
+            nextRoles.splice(targetIdx, 0, moved);
+            permState.roles = nextRoles;
+            savePermState();
+            renderPermissionsMatrix();
+            return;
+        }
+
+        const delBtn = e.target.closest(".role-del-btn");
+        if (delBtn) {
+            const roleToDelete = delBtn.dataset.delRole;
+            if (!roleToDelete || roleToDelete === "Admin") return;
+            if (!confirm(`Rolle „${roleToDelete}“ wirklich löschen?`)) return;
+            permState.roles = permState.roles.filter(r => r !== roleToDelete);
+            Object.values(permState.matrix || {}).forEach(areaObj => {
+                if (!areaObj || typeof areaObj !== "object") return;
+                Object.values(areaObj).forEach(rowObj => {
+                    if (rowObj && typeof rowObj === "object") delete rowObj[roleToDelete];
+                });
+            });
+            if (permState.activeRole === roleToDelete) permState.activeRole = "Admin";
+            savePermState();
+            renderPermissionsMatrix();
+            cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
+            renderDepartmentSidebarMenus();
+            enforcePermissions(false);
+        }
     });
 
     document.getElementById("permissionsMatrixBody").addEventListener("change", (e) => {
@@ -1418,49 +1406,6 @@
         document.getElementById("permAssignmentStatus").textContent =
             `Gespeichert: ${mObj.name || memberId} → Verwaltung: ${clubRole}${deptId ? `, Sparte: ${deptRole}` : ""}.`;
 
-        cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
-        renderDepartmentSidebarMenus();
-        enforcePermissions(false);
-    });
-
-    const memberRolesModalBackdrop = document.getElementById("memberRolesModal");
-    document.getElementById("openMemberRolesModalBtn").addEventListener("click", openMemberRolesModal);
-    document.getElementById("closeMemberRolesModal").addEventListener("click", closeMemberRolesModal);
-    document.getElementById("cancelMemberRolesModal").addEventListener("click", closeMemberRolesModal);
-    memberRolesModalBackdrop?.addEventListener("click", (e) => {
-        if (e.target === memberRolesModalBackdrop) closeMemberRolesModal();
-    });
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeMemberRolesModal();
-    });
-    document.getElementById("modalRoleScopeSelect").addEventListener("change", renderMemberRolesModalRows);
-
-    document.getElementById("applyMemberRolesModalBtn").addEventListener("click", async () => {
-        const scopeVal = document.getElementById("modalRoleScopeSelect")?.value || "club";
-        const isDept = scopeVal.startsWith("dept:");
-        const deptId = isDept ? scopeVal.slice(5) : "";
-
-        const rows = Array.from(document.querySelectorAll("#memberRolesModalRows .perm-modal-row"));
-        for (const row of rows) {
-            const memberId = row.dataset.memberId;
-            const roleVal = row.querySelector(".modal-role-select")?.value || "Mitglied";
-            const current = memberRolesMap[memberId] || {
-                name: row.dataset.memberName || memberId,
-                email: row.dataset.memberEmail || "",
-                clubRole: "Mitglied",
-                deptRoles: {}
-            };
-            if (isDept) {
-                current.deptRoles = { ...(current.deptRoles || {}), [deptId]: roleVal };
-            } else {
-                current.clubRole = roleVal;
-            }
-            memberRolesMap[memberId] = current;
-            await persistMemberRoleToFirebase(memberId, current.clubRole, current.deptRoles || {});
-        }
-        saveMemberRolesMap();
-        closeMemberRolesModal();
-        populateRoleAssignmentControls();
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
         enforcePermissions(false);
