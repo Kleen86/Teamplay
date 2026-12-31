@@ -202,6 +202,18 @@
         { baseKey: "spartenverwaltung", label: "Spartenverwaltung" }
     ];
 
+    const FRAME_TAB_SELECTOR = [
+        ".mgmt-tabs-bar .mgmt-tab-btn",
+        "[data-club-tab]",
+        "[data-mgmt-tab]",
+        "[data-tab]",
+        "[data-view]",
+        "[role='tab']",
+        ".tabs .tab-btn",
+        ".view-tabs button",
+        ".sub-tabs button"
+    ].join(", ");
+
     window.__embeddedPageHooks = window.__embeddedPageHooks || {};
     window.__hauptseiteEmbedMode = true;
     window.__activeDepartmentContext = null;
@@ -990,33 +1002,51 @@
         } catch (_) {}
     }
 
+    function collectFrameTabButtons(fDoc) {
+        if (!fDoc) return [];
+        const raw = Array.from(fDoc.querySelectorAll(FRAME_TAB_SELECTOR));
+        const unique = [];
+        const seen = new Set();
+        raw.forEach(btn => {
+            if (seen.has(btn)) return;
+            // Nur echte Tab-Leisten berücksichtigen, nicht beliebige Action-Buttons
+            const parent = btn.closest(".mgmt-tabs-bar, .tabs, .tab-bar, .view-tabs, .sub-tabs, [role='tablist']");
+            const hasTabAttr = btn.hasAttribute("data-club-tab") || btn.hasAttribute("data-mgmt-tab") || btn.hasAttribute("data-tab") || btn.getAttribute("role") === "tab";
+            if (!parent && !hasTabAttr) return;
+            if (btn.closest("header, nav.sidebar, aside")) return;
+            seen.add(btn);
+            unique.push(btn);
+        });
+        return unique;
+    }
+
     function syncTabsBarFromFrame(frame, pageKey, onSelectTab) {
         const bar = document.getElementById("mgmtTabsBar");
         const wrap = document.getElementById("mgmtTabsBarWrap");
         if (!bar || !wrap) return;
         try {
             const fDoc = frame?.contentDocument;
-            const frameTabs = fDoc ? Array.from(fDoc.querySelectorAll(".mgmt-tabs-bar .mgmt-tab-btn, [data-club-tab], [data-mgmt-tab]")) : [];
+            const frameTabs = collectFrameTabButtons(fDoc);
             if (!frameTabs.length) {
                 bar.innerHTML = "";
                 wrap.classList.add("hidden");
                 return;
             }
             const tabDefs = frameTabs.map((btn, idx) => ({
-                id: btn.dataset.clubTab || btn.dataset.mgmtTab || btn.id || `tab_${idx}`,
+                id: btn.dataset.clubTab || btn.dataset.mgmtTab || btn.dataset.tab || btn.dataset.view || btn.id || `tab_${idx}`,
                 label: (btn.textContent || `Reiter ${idx + 1}`).trim(),
-                active: btn.classList.contains("active") || idx === 0
+                active: btn.classList.contains("active") || btn.classList.contains("is-active") || btn.getAttribute("aria-selected") === "true" || idx === 0
             }));
             bar.innerHTML = tabDefs.map(t => `
                 <button type="button" class="mgmt-tab-btn ${t.active ? "active" : ""}" data-embed-tab="${escapeAttr(t.id)}" data-perm-key="${escapeAttr(pageKey)}">${escapeHtml(t.label)}</button>
             `).join("");
             wrap.classList.remove("hidden");
-            bar.querySelectorAll("[data-embed-tab]").forEach(btn => {
+            bar.querySelectorAll("[data-embed-tab]").forEach((btn, idx) => {
                 btn.addEventListener("click", () => {
                     const targetId = btn.dataset.embedTab;
                     const tabLabel = btn.textContent.trim();
                     bar.querySelectorAll("[data-embed-tab]").forEach(b => b.classList.toggle("active", b === btn));
-                    onSelectTab(targetId, tabLabel);
+                    onSelectTab(targetId, tabLabel, idx);
                 });
             });
         } catch (_) {
@@ -1079,11 +1109,20 @@
                         const hideStyle = fDoc.createElement("style");
                         hideStyle.setAttribute("data-host-embed-hide", "1");
                         hideStyle.textContent = `
-                            .mgmt-tabs-bar { display: none !important; }
-                            body { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; }
+                            header, .sidebar, .sidebar-overlay,
+                            .mgmt-tabs-bar, .tabs, .tab-bar, .view-tabs, .sub-tabs, [role="tablist"] {
+                                display: none !important;
+                            }
+                            body {
+                                padding: 0 !important;
+                                margin: 0 !important;
+                                background: transparent !important;
+                            }
                             main, .mgmt-scroll-body, .page-stack, .container {
-                                max-width: 100% !important; width: 100% !important;
-                                padding-top: 0.25rem !important; padding-left: 0.35rem !important; padding-right: 0.35rem !important;
+                                max-width: 100% !important;
+                                width: 100% !important;
+                                padding: 0.75rem 0.9rem 1.25rem !important;
+                                margin: 0 !important;
                             }
                             ${readOnly ? `
                                 button[type="submit"], .btn-primary, .btn-danger, #openSpecialTrainingBtn,
@@ -1093,17 +1132,28 @@
                         fDoc.head?.appendChild(hideStyle);
                     }
 
-                    syncTabsBarFromFrame(frame, pageKey, (targetId, tabLabel) => {
+                    const frameTabs = collectFrameTabButtons(fDoc);
+                    syncTabsBarFromFrame(frame, pageKey, (targetId, tabLabel, idx) => {
                         const targetBtn =
                             fDoc.querySelector(`[data-club-tab="${targetId}"]`) ||
                             fDoc.querySelector(`[data-mgmt-tab="${targetId}"]`) ||
-                            fDoc.getElementById(targetId);
-                        if (targetBtn && typeof targetBtn.click === "function") targetBtn.click();
+                            fDoc.querySelector(`[data-tab="${targetId}"]`) ||
+                            fDoc.querySelector(`[data-view="${targetId}"]`) ||
+                            fDoc.getElementById(targetId) ||
+                            frameTabs[idx];
+                        if (targetBtn && typeof targetBtn.click === "function") {
+                            targetBtn.click();
+                            targetBtn.dispatchEvent(new Event("change", { bubbles: true }));
+                        }
                         if (tabLabel) setHeaderTabSubtitle(tabLabel);
                         setTimeout(() => resizeEmbedFrame(frame), 120);
                     });
 
-                    const activeFrameTab = fDoc.querySelector(".mgmt-tabs-bar .mgmt-tab-btn.active, [data-club-tab].active, [data-mgmt-tab].active");
+                    const activeFrameTab = frameTabs.find(btn =>
+                        btn.classList.contains("active") ||
+                        btn.classList.contains("is-active") ||
+                        btn.getAttribute("aria-selected") === "true"
+                    ) || frameTabs[0];
                     if (activeFrameTab?.textContent?.trim()) setHeaderTabSubtitle(activeFrameTab.textContent.trim());
 
                     resizeEmbedFrame(frame);
