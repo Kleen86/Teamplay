@@ -16,6 +16,12 @@
         })();
     </script>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        .perm-modal-backdrop.is-open {
+            align-items: flex-start;
+            padding-top: var(--host-modal-top-offset, 4.5rem);
+        }
+    </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
@@ -209,6 +215,7 @@
 
     let embedResizeObserver = null;
     let currentFramePageKey = "";
+    let activeChildModalOpen = false;
 
     const cfg = {
         activeRole: "Admin",
@@ -949,6 +956,13 @@
         } catch {}
     }
 
+    function computeHostModalTopOffset() {
+        const headerEl = document.getElementById("mainHeader");
+        const headerBottom = headerEl ? Math.max(0, headerEl.getBoundingClientRect().bottom) : 0;
+        const scrollTop = window.scrollY || window.pageYOffset || 0;
+        return `${Math.round(Math.max(16, headerBottom + 16, scrollTop + 24))}px`;
+    }
+
     function openMemberRolesModal() {
         const modal = document.getElementById("memberRolesModal");
         const scopeSel = document.getElementById("modalRoleScopeSelect");
@@ -960,6 +974,7 @@
         ].join("");
 
         renderMemberRolesModalRows();
+        modal.style.setProperty("--host-modal-top-offset", computeHostModalTopOffset());
         modal.classList.add("is-open");
         modal.setAttribute("aria-hidden", "false");
     }
@@ -1026,6 +1041,57 @@
         return match || document.getElementById("pageEmbedFrame");
     }
 
+    function sendHostViewportToFrame(frame) {
+        if (!frame?.contentWindow) return;
+        const headerEl = document.getElementById("mainHeader");
+        const headerBottom = headerEl ? Math.max(0, headerEl.getBoundingClientRect().bottom) : 0;
+        const rect = frame.getBoundingClientRect();
+        const scrollTop = window.scrollY || window.pageYOffset || 0;
+        const viewportHeight = window.innerHeight || 800;
+        const safeTop = Math.max(16, headerBottom + 12);
+        const topPx = Math.max(safeTop, -rect.top + safeTop);
+        const visibleBottom = Math.min(viewportHeight - 16, rect.bottom);
+        const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
+
+        frame.contentWindow.postMessage({
+            type: "teamplay:hostViewport",
+            scrollTop,
+            viewportHeight,
+            frameTop: rect.top,
+            headerBottom,
+            topPx: Math.round(topPx),
+            maxHeightPx: Math.round(availableHeight)
+        }, "*");
+
+        frame.contentWindow.postMessage({
+            type: "teamplay:modalOffset",
+            topPx: Math.round(topPx),
+            maxHeightPx: Math.round(availableHeight)
+        }, "*");
+    }
+
+    window.addEventListener("scroll", () => {
+        const modal = document.getElementById("memberRolesModal");
+        if (modal?.classList.contains("is-open")) {
+            modal.style.setProperty("--host-modal-top-offset", computeHostModalTopOffset());
+        }
+        if (activeChildModalOpen) {
+            const frame = document.getElementById("pageEmbedFrame");
+            sendHostViewportToFrame(frame);
+        }
+    }, { passive: true });
+
+    window.addEventListener("resize", () => {
+        const modal = document.getElementById("memberRolesModal");
+        if (modal?.classList.contains("is-open")) {
+            modal.style.setProperty("--host-modal-top-offset", computeHostModalTopOffset());
+        }
+        if (activeChildModalOpen) {
+            const frame = document.getElementById("pageEmbedFrame");
+            sendHostViewportToFrame(frame);
+        }
+    }, { passive: true });
+
     window.addEventListener("message", (event) => {
         const data = event.data;
         if (!data || typeof data !== "object") return;
@@ -1033,20 +1099,13 @@
 
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
             if (frame && data.height > 200) frame.style.height = `${data.height + 24}px`;
-        } else if (data.type === "teamplay:requestModalOffset" && frame) {
-            const headerEl = document.getElementById("mainHeader");
-            const headerBottom = headerEl ? Math.max(0, headerEl.getBoundingClientRect().bottom) : 0;
-            const rect = frame.getBoundingClientRect();
-            const safeTop = Math.max(16, headerBottom + 12);
-            const topPx = Math.max(safeTop, -rect.top + safeTop);
-            const visibleBottom = Math.min(window.innerHeight - 16, rect.bottom);
-            const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
-
-            frame.contentWindow?.postMessage({
-                type: "teamplay:modalOffset",
-                topPx: Math.round(topPx),
-                maxHeightPx: Math.round(availableHeight)
-            }, "*");
+        } else if (data.type === "teamplay:modalState") {
+            activeChildModalOpen = Boolean(data.open);
+            if (activeChildModalOpen && frame) {
+                sendHostViewportToFrame(frame);
+            }
+        } else if (data.type === "teamplay:requestModalPosition" || data.type === "teamplay:requestModalOffset") {
+            if (frame) sendHostViewportToFrame(frame);
         }
     });
 
@@ -1059,6 +1118,7 @@
         hideHostTabsBar();
         if (scrollBody) scrollBody.classList.add("is-embedded");
         currentFramePageKey = pageKey;
+        activeChildModalOpen = false;
         const clubId = getActiveClubId();
         if (clubId) sessionStorage.setItem("activeClubId", clubId);
         if (deptContext?.deptId) sessionStorage.setItem("activeDeptId", deptContext.deptId);
@@ -1136,6 +1196,7 @@
                     setTimeout(() => resizeEmbedFrame(frame), 900);
                 }
             } catch (_) {}
+            sendHostViewportToFrame(frame);
             frame.contentWindow?.postMessage({
                 type: "teamplay:refresh",
                 clubId,
@@ -1326,9 +1387,16 @@
         enforcePermissions();
     });
 
+    const memberRolesModalBackdrop = document.getElementById("memberRolesModal");
     document.getElementById("openMemberRolesModalBtn").addEventListener("click", openMemberRolesModal);
     document.getElementById("closeMemberRolesModal").addEventListener("click", closeMemberRolesModal);
     document.getElementById("cancelMemberRolesModal").addEventListener("click", closeMemberRolesModal);
+    memberRolesModalBackdrop?.addEventListener("click", (e) => {
+        if (e.target === memberRolesModalBackdrop) closeMemberRolesModal();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeMemberRolesModal();
+    });
     document.getElementById("modalRoleScopeSelect").addEventListener("change", renderMemberRolesModalRows);
 
     document.getElementById("applyMemberRolesModalBtn").addEventListener("click", async () => {
