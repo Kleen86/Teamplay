@@ -221,6 +221,7 @@
     let activeChildModalOpen = false;
     let refreshTimer = null;
     let lastLocalRoleWriteTs = 0;
+    let hasFirebaseUserSyncCompleted = false;
 
     const cfg = {
         activeRole: "Mitglied",
@@ -361,13 +362,18 @@
 
     function getRecordDeptRoles(src) {
         if (!src || typeof src !== "object") return {};
+        // Bevorzuge departmentRoles / deptRoles; veraltete lokale Maps nur als Fallback, wenn Firebase noch nicht synchronisiert wurde
+        if (src.departmentRoles && typeof src.departmentRoles === "object") {
+            return normalizeDeptRolesMap(src.departmentRoles);
+        }
+        if (src.deptRoles && typeof src.deptRoles === "object") {
+            return normalizeDeptRolesMap(src.deptRoles);
+        }
         return normalizeDeptRolesMap({
             ...(src.departments || {}),
             ...(src.assignedDepartments || {}),
             ...(src.sparten || {}),
-            ...(src.memberDeptRoles || {}),
-            ...(src.deptRoles || {}),
-            ...(src.departmentRoles || {})
+            ...(src.memberDeptRoles || {})
         });
     }
 
@@ -486,16 +492,15 @@
         const tokens = buildDeptCandidateTokens(deptOrId);
         if (!tokens.size) return { assigned: false, role: "" };
 
-        // WICHTIG: Kein Fallback auf user.role ("Admin") – Spartenrollen kommen nur aus departmentRoles / deptRoles!
-        const sources = [
-            currentFirebaseUserRecord,
-            ...getMatchingMemberRoleRecords(),
-            getMemberRoleRecord(userKey),
-            findLocalMemberEntryForCurrentUser()
-        ].filter(Boolean);
-
-        let foundExplicitDisable = false;
-        let listedInDepartmentIds = false;
+        // Nach dem Firebase-Sync ist currentFirebaseUserRecord die maßgebliche Quelle für departmentRoles & departmentIds.
+        const sources = hasFirebaseUserSyncCompleted && currentFirebaseUserRecord
+            ? [currentFirebaseUserRecord]
+            : [
+                currentFirebaseUserRecord,
+                ...getMatchingMemberRoleRecords(),
+                getMemberRoleRecord(userKey),
+                findLocalMemberEntryForCurrentUser()
+            ].filter(Boolean);
 
         for (const src of sources) {
             const deptRoles = getRecordDeptRoles(src);
@@ -504,25 +509,21 @@
                 const keySlug = slugKey(k);
                 if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
                     if (isNoneOrDisabledRoleValue(val)) {
-                        foundExplicitDisable = true;
-                    } else {
-                        return { assigned: true, role: typeof val === "string" ? val.trim() : "Mitglied" };
+                        return { assigned: false, role: "" };
                     }
+                    return { assigned: true, role: typeof val === "string" ? val.trim() : "Mitglied" };
                 }
             }
 
-            const deptIds = src.departmentIds;
-            if (Array.isArray(deptIds)) {
-                const hit = deptIds.some(item => {
+            if (Array.isArray(src.departmentIds)) {
+                const hit = src.departmentIds.some(item => {
                     const t = String(item || "").trim().toLowerCase();
                     return t && (tokens.has(t) || tokens.has(slugKey(t)));
                 });
-                if (hit) listedInDepartmentIds = true;
+                if (hit) return { assigned: true, role: "Mitglied" };
             }
         }
 
-        if (foundExplicitDisable) return { assigned: false, role: "" };
-        if (listedInDepartmentIds) return { assigned: true, role: "Mitglied" };
         return { assigned: false, role: "" };
     }
 
@@ -564,15 +565,15 @@
     }
 
     function resolveClubRoleForUser(userKey = getCurrentUserKey()) {
+        if (currentFirebaseUserRecord && !isNoneOrDisabledRoleValue(currentFirebaseUserRecord.role)) {
+            return resolveMatrixRoleName(currentFirebaseUserRecord.role);
+        }
         const records = getMatchingMemberRoleRecords();
         for (const rec of records) {
             const rawClub = rec?.clubRole ?? rec?.role;
             if (!isNoneOrDisabledRoleValue(rawClub)) {
                 return resolveMatrixRoleName(rawClub);
             }
-        }
-        if (currentFirebaseUserRecord && !isNoneOrDisabledRoleValue(currentFirebaseUserRecord.role)) {
-            return resolveMatrixRoleName(currentFirebaseUserRecord.role);
         }
         const localMember = findLocalMemberEntryForCurrentUser();
         const rawLocal = localMember?.clubRole ?? localMember?.role;
@@ -1072,18 +1073,15 @@
             if (lastLocalRoleWriteTs > syncStartTs) return;
             if (userRecord && typeof userRecord === "object") {
                 currentFirebaseUserRecord = { uid: matchedUid, clubId, ...userRecord };
-                const localEntry = getMemberRoleRecord(matchedUid) || {};
+                hasFirebaseUserSyncCompleted = true;
+                // Firebase ist führend – entfernte Sparten (z. B. allgemein) dürfen nicht aus alten lokalen Caches zurückkehren
                 const remoteDeptRoles = getRecordDeptRoles(userRecord);
-                const mergedDeptRoles = normalizeDeptRolesMap({
-                    ...remoteDeptRoles,
-                    ...(localEntry.deptRoles || {})
-                });
+                const localEntry = getMemberRoleRecord(matchedUid) || {};
                 memberRolesMap[matchedUid] = {
-                    ...localEntry,
                     name: userRecord.name || session.name || session.email || matchedUid,
                     email: userRecord.email || session.email || "",
-                    clubRole: localEntry.clubRole || userRecord.role || session.role || "",
-                    deptRoles: mergedDeptRoles
+                    clubRole: userRecord.role || localEntry.clubRole || session.role || "",
+                    deptRoles: remoteDeptRoles
                 };
                 saveMemberRolesMap();
                 applyUserSessionFromLogin();
@@ -1213,10 +1211,16 @@
         }
     }
 
-    async function persistMemberRoleToFirebase(memberId, clubRole, deptRoles) {
+    async function persistMemberRoleToFirebase(memberId, clubRole, deptRoles, previousDeptRoles = {}) {
         const clubId = getActiveClubId();
         if (!clubId || !memberId) return;
         const cleanDeptRoles = normalizeDeptRolesMap(deptRoles);
+        const patchDeptRoles = { ...cleanDeptRoles };
+        Object.keys(previousDeptRoles || {}).forEach(prevKey => {
+            if (!Object.prototype.hasOwnProperty.call(cleanDeptRoles, prevKey)) {
+                patchDeptRoles[prevKey] = null;
+            }
+        });
         const departmentIds = Object.keys(cleanDeptRoles);
         try {
             await fetch(`${DB_URL}/clubs/${clubId}/users/${encodeURIComponent(memberId)}.json`, {
@@ -1224,7 +1228,7 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     role: clubRole,
-                    departmentRoles: cleanDeptRoles,
+                    departmentRoles: patchDeptRoles,
                     departmentIds
                 })
             });
@@ -1756,8 +1760,10 @@
         const deptRole = document.getElementById("permDeptRoleSelect").value;
         const members = loadMembersList();
         const mObj = members.find(m => m.id === memberId) || {};
+        const prevEntry = memberRolesMap[memberId] || {};
+        const previousDeptRoles = normalizeDeptRolesMap(prevEntry.deptRoles || {});
 
-        const nextDeptRoles = normalizeDeptRolesMap(memberRolesMap[memberId]?.deptRoles || {});
+        const nextDeptRoles = { ...previousDeptRoles };
         if (deptId) {
             if (isNoneOrDisabledRoleValue(deptRole)) {
                 delete nextDeptRoles[deptId];
@@ -1773,7 +1779,7 @@
             deptRoles: nextDeptRoles
         };
         saveMemberRolesMap();
-        await persistMemberRoleToFirebase(memberId, clubRole, nextDeptRoles);
+        await persistMemberRoleToFirebase(memberId, clubRole, nextDeptRoles, previousDeptRoles);
 
         document.getElementById("permAssignmentStatus").textContent = deptId
             ? `Gespeichert: ${mObj.name || memberId} → Verwaltung: ${clubRole}, Sparte: ${deptRole || "nicht zugeteilt"}.`
