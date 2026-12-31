@@ -17,6 +17,13 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        .modal-backdrop:not(.hidden),
+        .modal-overlay.open {
+            align-items: flex-start;
+            padding-top: var(--modal-top-offset, 3.5rem);
+        }
+    </style>
 </head>
 <body data-theme="blue" class="theme-blue">
 
@@ -178,6 +185,61 @@
     const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
 
+    /* --- Modal-Positionierung über Host-Frame --- */
+    let hostScrollTop = 0;
+    let hostViewportHeight = 0;
+    let hostFrameTop = 0;
+
+    function computeModalTopOffset() {
+        const rect = document.documentElement.getBoundingClientRect();
+        const frameTop = hostFrameTop || rect.top || 0;
+        const viewportH = hostViewportHeight || window.innerHeight || 800;
+        const visibleTopInFrame = Math.max(0, -frameTop + hostScrollTop);
+        const target = Math.max(24, Math.min(visibleTopInFrame + Math.min(96, viewportH * 0.12), Math.max(24, (document.body?.scrollHeight || 600) - 240)));
+        return `${Math.round(target)}px`;
+    }
+
+    function applyModalOffsetToOpenModals() {
+        const offset = computeModalTopOffset();
+        document.querySelectorAll(".modal-backdrop:not(.hidden), .modal-overlay.open").forEach(el => {
+            el.style.setProperty("--modal-top-offset", offset);
+        });
+    }
+
+    function notifyHostModalState(isOpen) {
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:modalState", open: Boolean(isOpen) }, "*");
+                if (isOpen) window.parent.postMessage({ type: "teamplay:requestModalPosition" }, "*");
+            }
+        } catch (_) {}
+    }
+
+    function openBackdropModal(el) {
+        if (!el) return;
+        el.style.setProperty("--modal-top-offset", computeModalTopOffset());
+        el.classList.remove("hidden");
+        notifyHostModalState(true);
+    }
+
+    function closeBackdropModal(el) {
+        if (!el) return;
+        el.classList.add("hidden");
+        const anyOpen = Boolean(document.querySelector(".modal-backdrop:not(.hidden), .modal-overlay.open"));
+        notifyHostModalState(anyOpen);
+    }
+
+    window.addEventListener("message", (event) => {
+        const data = event?.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
+            if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
+            if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
+            if (typeof data.frameTop === "number") hostFrameTop = data.frameTop;
+            applyModalOffsetToOpenModals();
+        }
+    });
+
     function loadEntries() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -226,6 +288,8 @@
         docPreviewBody.classList.remove("pdf-mode"); previewDownloadBtn.classList.add("hidden");
         previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download");
         clearPreviewBlobUrl();
+        const anyOpen = Boolean(document.querySelector(".modal-backdrop:not(.hidden), .modal-overlay.open"));
+        notifyHostModalState(anyOpen);
     }
     document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
     docPreviewModal.addEventListener("click", e => { if (e.target === docPreviewModal) closeDocPreview(); });
@@ -238,7 +302,10 @@
         docPreviewTitle.textContent = title; docPreviewBody.classList.add("pdf-mode");
         docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
         previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename;
-        previewDownloadBtn.classList.remove("hidden"); docPreviewModal.classList.add("open");
+        previewDownloadBtn.classList.remove("hidden");
+        docPreviewModal.style.setProperty("--modal-top-offset", computeModalTopOffset());
+        docPreviewModal.classList.add("open");
+        notifyHostModalState(true);
         try {
             const pdfjsLib = await ensurePdfJsLoaded();
             const pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
@@ -271,7 +338,9 @@
             previewDownloadBtn.href = entry.docDataUrl;
             previewDownloadBtn.download = entry.docFileName || "beleg";
             previewDownloadBtn.classList.remove("hidden");
+            docPreviewModal.style.setProperty("--modal-top-offset", computeModalTopOffset());
             docPreviewModal.classList.add("open");
+            notifyHostModalState(true);
         } else if (mime === "application/pdf") {
             fetch(entry.docDataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, entry.docFileName || "beleg.pdf"));
         } else {
@@ -369,10 +438,19 @@
         document.getElementById("cbDate").value = new Date().toISOString().slice(0, 10);
         cbDocFileInfo.textContent = "Keine Datei ausgewählt.";
         setFeedback("cashbookFormFeedback", "");
-        cashbookModalBackdrop.classList.remove("hidden");
+        openBackdropModal(cashbookModalBackdrop);
     });
-    document.getElementById("closeCashbookModalBtn").addEventListener("click", () => cashbookModalBackdrop.classList.add("hidden"));
-    document.getElementById("cancelCashbookModalBtn").addEventListener("click", () => cashbookModalBackdrop.classList.add("hidden"));
+    document.getElementById("closeCashbookModalBtn").addEventListener("click", () => closeBackdropModal(cashbookModalBackdrop));
+    document.getElementById("cancelCashbookModalBtn").addEventListener("click", () => closeBackdropModal(cashbookModalBackdrop));
+    cashbookModalBackdrop.addEventListener("click", e => { if (e.target === cashbookModalBackdrop) closeBackdropModal(cashbookModalBackdrop); });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeBackdropModal(cashbookModalBackdrop);
+            closeDocPreview();
+        }
+    });
+
     cbDocFileInput.addEventListener("change", () => {
         const f = cbDocFileInput.files?.[0];
         cbDocFileInfo.textContent = f ? `${f.name} (${Math.round(f.size / 1024)} KB)` : "Keine Datei ausgewählt.";
@@ -412,7 +490,7 @@
                     });
                 } catch {}
             }
-            cashbookModalBackdrop.classList.add("hidden");
+            closeBackdropModal(cashbookModalBackdrop);
             renderCashbook();
             setFeedback("cashbookFeedback", `Buchung „${description}“ gespeichert.`);
         };
