@@ -293,6 +293,37 @@
     const VALID_THEMES = new Set(CLUB_THEMES.map(t => t.key));
     const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
 
+    function weekdaySortRank(weekday) {
+        const wd = Number(weekday);
+        if (!Number.isInteger(wd) || wd < 0 || wd > 6) return 99;
+        return wd === 0 ? 7 : wd; // Mo=1, Di=2, Mi=3, Do=4, Fr=5, Sa=6, So=7
+    }
+
+    function timeToMinutes(timeStr) {
+        const match = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || "").trim());
+        if (!match) return Number.MAX_SAFE_INTEGER;
+        const hours = Number(match[1]);
+        const minutes = Number(match[2]);
+        if (hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return Number.MAX_SAFE_INTEGER;
+        return hours * 60 + minutes;
+    }
+
+    function compareTrainingSchedules(a, b) {
+        const dayDiff = weekdaySortRank(a?.weekday) - weekdaySortRank(b?.weekday);
+        if (dayDiff !== 0) return dayDiff;
+
+        const startDiff = timeToMinutes(a?.startTime) - timeToMinutes(b?.startTime);
+        if (startDiff !== 0) return startDiff;
+
+        const endDiff = timeToMinutes(a?.endTime) - timeToMinutes(b?.endTime);
+        if (endDiff !== 0) return endDiff;
+
+        const deptDiff = String(a?.departmentId || "").localeCompare(String(b?.departmentId || ""), "de");
+        if (deptDiff !== 0) return deptDiff;
+
+        return String(a?.hall || "").localeCompare(String(b?.hall || ""), "de");
+    }
+
     function getThemeCacheKey(clubId) { return `clubTheme_${clubId || "default"}`; }
 
     function applyThemeClassToDoc(doc, themeKey) {
@@ -428,7 +459,7 @@
                 ...base, ...parsed, logoDataUrl, theme,
                 departments: sanitizeDepartmentList(parsed.departments),
                 halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
-                trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules : [],
+                trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules.slice().sort(compareTrainingSchedules) : [],
                 clubDocuments: Array.isArray(parsed.clubDocuments) ? parsed.clubDocuments : []
             };
         } catch { return base; }
@@ -789,7 +820,8 @@
         list.innerHTML = "";
         if (!appState.trainingSchedules.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Regeltrainingszeiten hinterlegt.</li>'; return; }
         const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
-        appState.trainingSchedules.forEach(sch => {
+        const sortedSchedules = appState.trainingSchedules.slice().sort(compareTrainingSchedules);
+        sortedSchedules.forEach(sch => {
             const dept = deptMap.get(sch.departmentId) || { name: sch.departmentId || DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON };
             const li = document.createElement("li"); li.className = "schedule-item";
             const info = document.createElement("div");
@@ -815,7 +847,9 @@
         if (!hall) { setFeedback("scheduleFeedback", "Bitte zuerst eine Sporthalle anlegen.", true); return; }
         const targetGroup = scheduleTargetMode.value === "__CUSTOM__" ? (document.getElementById("scheduleTargetCustom").value.trim() || "Alle") : "Alle";
         const entry = { id: `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, departmentId, weekday, startTime, endTime, hall, targetGroup };
-        appState.trainingSchedules.push(entry); saveState(); renderTrainingSchedules();
+        appState.trainingSchedules.push(entry);
+        appState.trainingSchedules.sort(compareTrainingSchedules);
+        saveState(); renderTrainingSchedules();
         const clubId = getActiveClubId();
         if (clubId) { try { await dbPatch(`/clubs/${clubId}/trainingSchedules/${entry.id}`, entry); } catch {} }
         document.getElementById("scheduleTargetCustom").value = "";
@@ -1044,7 +1078,8 @@
             if (Array.isArray(club.halls)) appState.halls = club.halls;
             else if (club.halls && typeof club.halls === "object") appState.halls = Object.values(club.halls).filter(Boolean);
             if (club.trainingSchedules && typeof club.trainingSchedules === "object") {
-                appState.trainingSchedules = Array.isArray(club.trainingSchedules) ? club.trainingSchedules : Object.values(club.trainingSchedules);
+                const rawSchedules = Array.isArray(club.trainingSchedules) ? club.trainingSchedules : Object.values(club.trainingSchedules);
+                appState.trainingSchedules = rawSchedules.filter(Boolean).slice().sort(compareTrainingSchedules);
             }
             if (club.documents && typeof club.documents === "object") {
                 appState.clubDocuments = Array.isArray(club.documents) ? club.documents : Object.values(club.documents);
