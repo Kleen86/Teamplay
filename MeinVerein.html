@@ -258,21 +258,37 @@
             min-width: 22px;
         }
         .hall-day-row {
-            display: flex;
-            align-items: flex-start;
-            gap: 0.6rem;
-            flex-wrap: wrap;
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: stretch !important;
+            gap: 0 !important;
+            border-bottom: 1px solid var(--crest-border, #c6d8ec);
+        }
+        .hall-day-row:last-child {
+            border-bottom: none;
         }
         .hall-day-label {
-            background: #ffffff !important;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            border-radius: 8px;
-            flex: 0 0 auto;
-            min-width: 112px;
+            background: transparent !important;
+            border: none !important;
+            border-right: 1px solid var(--crest-border, #c6d8ec) !important;
+            border-radius: 0 !important;
+            flex: 0 0 96px !important;
+            width: 96px !important;
+            padding: 0.85rem 0.5rem !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
         }
         .hall-day-row > .hall-day-sessions {
-            flex: 1 1 220px;
-            min-width: 0;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+            padding: 0.65rem 0.55rem 0.65rem 0.75rem !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 0.65rem !important;
         }
         .doc-origin-pill {
             display: inline-flex;
@@ -1187,7 +1203,7 @@
                     cell.appendChild(card);
                 });
 
-                row.append(cell, dayLabel);
+                row.append(dayLabel, cell);
                 hallCard.appendChild(row);
             });
             container.appendChild(hallCard);
