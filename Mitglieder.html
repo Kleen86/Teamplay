@@ -39,9 +39,9 @@
             z-index: 120 !important;
             background: rgba(15, 23, 42, 0.56) !important;
             display: flex !important;
-            align-items: center !important;
+            align-items: flex-start !important;
             justify-content: center !important;
-            padding: 1rem !important;
+            padding: var(--modal-offset-top, 1.5rem) 1rem 1.5rem !important;
             overflow-y: auto !important;
         }
         .modal-backdrop.hidden {
@@ -53,10 +53,9 @@
             right: auto !important;
             top: auto !important;
             transform: none !important;
-            margin: auto !important;
-            width: 100% !important;
-            max-width: 600px !important;
-            max-height: calc(100vh - 2rem) !important;
+            margin: 0 auto !important;
+            width: min(100%, 600px) !important;
+            max-height: var(--modal-max-height, calc(100dvh - 3rem)) !important;
         }
         body.modal-open {
             overflow: hidden !important;
@@ -265,14 +264,26 @@
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
 
     function syncModalBodyLock() {
-        const anyOpen = Array.from(document.querySelectorAll(".modal-backdrop")).some(el => !el.classList.contains("hidden"));
+        const anyOpen = Array.from(document.querySelectorAll(".modal-backdrop"))
+            .some(el => !el.classList.contains("hidden"));
         document.body.classList.toggle("modal-open", anyOpen);
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:modalLockScroll", locked: anyOpen }, "*");
+            }
+        } catch (_) {}
     }
 
     function openBackdrop(backdrop) {
         if (!backdrop) return;
         backdrop.classList.remove("hidden");
+        backdrop.scrollTop = 0;
         syncModalBodyLock();
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:requestModalOffset" }, "*");
+            }
+        } catch (_) {}
     }
 
     function closeBackdrop(backdrop) {
@@ -280,6 +291,15 @@
         backdrop.classList.add("hidden");
         syncModalBodyLock();
     }
+
+    window.addEventListener("message", (event) => {
+        const d = event.data;
+        if (!d || typeof d !== "object" || d.type !== "teamplay:modalOffset") return;
+        document.documentElement.style.setProperty("--modal-offset-top", `${Math.max(12, Number(d.topPx) || 24)}px`);
+        if (d.maxHeightPx) {
+            document.documentElement.style.setProperty("--modal-max-height", `${Math.max(240, Number(d.maxHeightPx))}px`);
+        }
+    });
 
     function getThemeCacheKey(clubId) { return `clubTheme_${clubId || "default"}`; }
 
