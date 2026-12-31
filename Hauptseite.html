@@ -17,6 +17,22 @@
     </script>
     <link rel="stylesheet" href="styles.css">
     <style>
+        html,
+        body {
+            max-width: 100%;
+            overflow-x: clip;
+            overscroll-behavior-y: none;
+        }
+        .mgmt-scroll-body {
+            min-height: 0;
+            height: auto;
+            overflow: visible;
+            overscroll-behavior-y: none;
+        }
+        .page-stack > section.hidden,
+        .hidden {
+            display: none !important;
+        }
         .perm-modal-backdrop.is-open {
             align-items: flex-start;
             padding-top: var(--host-modal-top-offset, 4.5rem);
@@ -25,12 +41,13 @@
         #embeddedSection {
             max-width: 100%;
             min-width: 0;
-            overflow-x: clip;
+            overflow: hidden;
         }
         .page-embed-frame {
             display: block;
             width: 100%;
             max-width: 100%;
+            height: 360px;
             border: 0;
             margin: 0;
             padding: 0;
@@ -1112,17 +1129,33 @@
         });
     }
 
+    function applyFrameHeightValue(frame, heightPx) {
+        if (!frame) return;
+        const h = Math.max(180, Math.min(4000, Math.round(Number(heightPx) || 0)));
+        if (!h) return;
+        frame.dataset.reportedHeight = String(h);
+        frame.style.height = `${h + 6}px`;
+    }
+
     function resizeEmbedFrame(frame) {
         if (!frame) return;
+        const reported = Number(frame.dataset.reportedHeight || 0);
+        if (reported > 120) {
+            frame.style.height = `${reported + 6}px`;
+            return;
+        }
         try {
             const fDoc = frame.contentDocument;
             if (!fDoc) return;
+            const main = fDoc.getElementById("mgmtScrollBody") || fDoc.body;
+            const rect = main ? main.getBoundingClientRect() : null;
+            const nav = fDoc.querySelector(".mgmt-tabs-bar");
+            const navH = nav ? nav.getBoundingClientRect().height : 0;
             const h = Math.max(
-                fDoc.body?.scrollHeight || 0,
-                fDoc.documentElement?.scrollHeight || 0,
+                rect ? Math.ceil(navH + rect.height + 12) : 0,
                 fDoc.body?.offsetHeight || 0
             );
-            if (h > 120) frame.style.height = `${h + 24}px`;
+            if (h > 120) frame.style.height = `${h + 6}px`;
         } catch (_) {}
     }
 
@@ -1134,9 +1167,13 @@
         try {
             const fDoc = frame?.contentDocument;
             const fWin = frame?.contentWindow;
-            if (!fDoc?.body || !fWin?.ResizeObserver) return;
-            embedResizeObserver = new fWin.ResizeObserver(() => resizeEmbedFrame(frame));
-            embedResizeObserver.observe(fDoc.body);
+            const target = fDoc?.getElementById("mgmtScrollBody") || fDoc?.body;
+            if (!target || !fWin?.ResizeObserver) return;
+            embedResizeObserver = new fWin.ResizeObserver(() => {
+                delete frame.dataset.reportedHeight;
+                resizeEmbedFrame(frame);
+            });
+            embedResizeObserver.observe(target);
         } catch (_) {}
     }
 
@@ -1199,7 +1236,6 @@
             const clampedTop = Math.max(16, Math.min(180, Math.round(Number(topPx) || 72)));
             fDoc.documentElement.style.setProperty("--host-fixed-modal-top", `${clampedTop}px`);
 
-            // Entfernt den Hinweis zur Ablage neuer Sparten
             fDoc.querySelectorAll("p, small, span, div, li").forEach(el => {
                 if (el.children.length > 0) return;
                 const txt = (el.textContent || "").trim();
@@ -1208,7 +1244,6 @@
                 }
             });
 
-            // Button "Umbenennen" in der Spartenanlage auf Stiftsymbol ändern
             fDoc.querySelectorAll("button, a").forEach(btn => {
                 const txt = (btn.textContent || "").trim();
                 if (txt === "Umbenennen") {
@@ -1218,7 +1253,6 @@
                 }
             });
 
-            // Im Reiter Dokumente: Sparten-ID auf Namen mappen & Dateinamen aus der Zuordnung entfernen
             fDoc.querySelectorAll("select option").forEach(opt => {
                 const val = (opt.value || "").trim();
                 const lbl = (opt.textContent || "").trim();
@@ -1254,7 +1288,6 @@
         const scrollTop = window.scrollY || window.pageYOffset || 0;
         const viewportHeight = window.innerHeight || 800;
         const safeTop = Math.max(16, headerBottom + 12);
-        // Deckeln statt endlos addieren, damit das Modalfenster nicht nach unten wegläuft
         const topPx = Math.max(safeTop, Math.min(180, safeTop));
         const visibleBottom = Math.min(viewportHeight - 16, rect.bottom);
         const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
@@ -1333,7 +1366,7 @@
         const frame = findFrameForMessageSource(event.source);
 
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
-            if (frame && data.height > 120) frame.style.height = `${data.height + 24}px`;
+            applyFrameHeightValue(frame, data.height);
         } else if (data.type === "teamplay:modalState") {
             activeChildModalOpen = Boolean(data.open);
             if (activeChildModalOpen && frame) {
@@ -1469,7 +1502,10 @@
                                 padding: 0 !important;
                                 margin: 0 !important;
                                 max-width: 100% !important;
+                                height: auto !important;
+                                min-height: 0 !important;
                                 overflow-x: clip !important;
+                                overscroll-behavior-y: none !important;
                                 background: transparent !important;
                             }
                             #clubViewWrapper {
@@ -1626,6 +1662,7 @@
         btn.classList.add("is-active");
         activeMenuSelection = { permKey: key, baseKey, deptId };
         setHeaderTabSubtitle(btn.dataset.section || "");
+        window.scrollTo(0, 0);
         enforcePermissions(true);
         toggleSidebar(false);
     }
