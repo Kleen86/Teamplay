@@ -969,15 +969,29 @@
         return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
     }
 
+    function hasJoinApprovalRight(roleName) {
+        const role = resolveMatrixRoleName(roleName);
+        if (!role || role === "Kein Zugriff") return false;
+        if (role === "Admin") return true;
+        return Boolean(permState.matrix?.admin?.beitrittsfreigaben?.[role]);
+    }
+
     function broadcastPermissionsToEmbedFrame(frame = document.getElementById("pageEmbedFrame")) {
         if (!frame?.contentWindow) return;
         const clubId = getActiveClubId();
         const deptId = currentFrameDeptId || "";
+        const clubRole = resolveClubRoleForUser();
+        const deptRole = deptId ? resolveDepartmentRoleForUser(deptId) : clubRole;
+        const effectiveRole = deptRole || clubRole;
         const payload = {
             type: "teamplay:permissions",
             clubId,
             deptId,
             pageKey: currentFramePageKey || "",
+            role: effectiveRole,
+            deptRole,
+            clubRole,
+            canApproveJoinRequests: hasJoinApprovalRight(effectiveRole),
             permissions: permState.matrix,
             matrix: permState.matrix,
             roles: permState.roles
@@ -1402,6 +1416,8 @@
             if (frame) {
                 sendHostViewportToFrame(frame);
             }
+        } else if (data.type === "teamplay:requestPermissions" || data.type === "teamplay:requestMatrix") {
+            broadcastPermissionsToEmbedFrame(frame);
         } else if (data.type === "teamplay:requestUserSession") {
             if (frame?.contentWindow) {
                 frame.contentWindow.postMessage({
@@ -1443,8 +1459,12 @@
         hideHostTabsBar();
         if (scrollBody) scrollBody.classList.add("is-embedded");
         const clubId = getActiveClubId();
-        const effectiveRole = deptId ? resolveDepartmentRoleForUser(deptId) : resolveClubRoleForUser();
-        const signature = `${clubId}::${deptId}::${pageKey}::${effectiveRole}::${readOnly ? "1" : "0"}`;
+        const clubRole = resolveClubRoleForUser();
+        const deptRole = deptId ? resolveDepartmentRoleForUser(deptId) : clubRole;
+        const effectiveRole = deptRole || clubRole;
+        const allowJoinApproval = hasJoinApprovalRight(effectiveRole);
+        const effectiveReadOnly = pageKey === "spartenverwaltung" && allowJoinApproval ? false : readOnly;
+        const signature = `${clubId}::${deptId}::${pageKey}::${effectiveRole}::${effectiveReadOnly ? "1" : "0"}`;
         const isSamePage = currentFramePageKey === pageKey && currentFrameDeptId === deptId;
         const existingFrame = document.getElementById("pageEmbedFrame");
 
@@ -1457,11 +1477,14 @@
                 deptId,
                 pageKey,
                 role: effectiveRole,
+                deptRole,
+                clubRole,
+                canApproveJoinRequests: allowJoinApproval,
                 defaultClubRole: "Mitglied",
                 maxDepartmentsAllowed: null,
                 hideDocAssignmentFilename: true,
                 departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
-                readOnly,
+                readOnly: effectiveReadOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
                 matrix: permState.matrix,
@@ -1485,7 +1508,7 @@
 
         const queryParts = [
             `embed=1`,
-            `readonly=${readOnly ? "1" : "0"}`,
+            `readonly=${effectiveReadOnly ? "1" : "0"}`,
             `role=${encodeURIComponent(effectiveRole)}`,
             `_ts=${Date.now()}`
         ];
@@ -1550,9 +1573,9 @@
                                 width: 100% !important;
                                 z-index: 30 !important;
                             }
-                            ${readOnly ? `
-                                button[type="submit"],
-                                .btn-primary,
+                            ${effectiveReadOnly ? `
+                                button[type="submit"]:not([data-allow-readonly="true"]),
+                                .btn-primary:not([data-allow-readonly="true"]),
                                 .btn-danger:not([data-allow-readonly="true"]):not(.training-leave-btn),
                                 #openSpecialTrainingBtn,
                                 #openCreatePollBtn,
@@ -1583,11 +1606,14 @@
                 deptId,
                 pageKey,
                 role: effectiveRole,
+                deptRole,
+                clubRole,
+                canApproveJoinRequests: allowJoinApproval,
                 defaultClubRole: "Mitglied",
                 maxDepartmentsAllowed: null,
                 hideDocAssignmentFilename: true,
                 departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
-                readOnly,
+                readOnly: effectiveReadOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
                 matrix: permState.matrix,
