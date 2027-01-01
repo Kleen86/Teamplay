@@ -115,7 +115,7 @@
             font-size: 0.86rem;
             font-weight: 700;
             cursor: pointer;
-            max-width: 140px;
+            max-width: 150px;
             transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
         .team-filter-select.has-selection {
@@ -560,9 +560,10 @@
         <div class="toolbar-group">
             <button type="button" class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
             <button type="button" class="btn" id="exportBtn">Export</button>
-            <select id="calendarTeamFilter" class="team-filter-select hidden" title="Sperrtermine öffnen" aria-label="Sperrtermine öffnen">
-                <option value="">Alle</option>
+            <select id="calendarTeamFilter" class="team-filter-select hidden" title="Sperrtermine öffnen" aria-label="Sperrtermine">
+                <option value="">Sperrtermine</option>
             </select>
+            <button type="button" class="btn btn-danger hidden" id="deleteSperrtermineBtn" title="Sperrtermine löschen">Sperrtermine löschen</button>
         </div>
         <div class="toolbar-group">
             <button type="button" class="btn" id="prevBtn">◀</button>
@@ -702,6 +703,10 @@
     const DEFAULT_DEPARTMENT_ID = "allgemein";
     const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
 
+    const DEFAULT_ROLE_MATRIX = {
+        dept_captain: { admin: true, vorstand: true, kassenwart: false, spartenleiter: true, captain: true, reader: false }
+    };
+
     const dayNamesShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
     const monthNames = [
         "Januar", "Februar", "März", "April", "Mai", "Juni",
@@ -714,6 +719,9 @@
     let hostFrameTop = 0;
     let hostAllowedMenuItems = null;
     let hostEffectiveRole = "";
+    let hostCaptainMatrix = null;
+    let hostPermissionsMap = null;
+    let membersLookup = {};
 
     function computeModalTopOffset() {
         const rect = document.documentElement.getBoundingClientRect();
@@ -754,6 +762,23 @@
         notifyHostModalState(anyOpen);
     }
 
+    function normalizeRole(role) {
+        const r = String(role || "reader").toLowerCase().trim();
+        if (r === "admin" || r === "verein_admin" || r === "club_admin") return "admin";
+        if (r === "vorstand" || r === "board" || r === "president") return "vorstand";
+        if (r === "kassenwart" || r === "treasurer") return "kassenwart";
+        if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
+        if (r === "captain" || r === "kapitän" || r === "kapitaen") return "captain";
+        return "reader";
+    }
+
+    function extractCaptainMatrix(source) {
+        if (!source || typeof source !== "object") return null;
+        if (source.dept_captain && typeof source.dept_captain === "object") return source.dept_captain;
+        if (source.roleMatrix?.dept_captain && typeof source.roleMatrix.dept_captain === "object") return source.roleMatrix.dept_captain;
+        return null;
+    }
+
     window.addEventListener("message", (event) => {
         const data = event?.data;
         if (!data || typeof data !== "object") return;
@@ -767,6 +792,9 @@
             if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
             if (Array.isArray(data.allowedMenuItems)) hostAllowedMenuItems = data.allowedMenuItems;
             else if (Array.isArray(data.menuItems)) hostAllowedMenuItems = data.menuItems;
+            const extractedMatrix = extractCaptainMatrix(data);
+            if (extractedMatrix) hostCaptainMatrix = { ...DEFAULT_ROLE_MATRIX.dept_captain, ...extractedMatrix };
+            if (data.permissions && typeof data.permissions === "object") hostPermissionsMap = data.permissions;
             syncCaptainSperrtermineVisibility();
             render();
         }
@@ -912,45 +940,71 @@
         const qRole = params.get("role");
         if (qRole && ["admin", "captain", "reader"].includes(qRole)) return qRole;
         const session = loadUserSession();
-        const clubId = getActiveClubId();
-        const role = session?.memberships?.[clubId]?.role || session?.role || window.parent?.__activeDepartmentContext?.role || "admin";
+        const cId = getActiveClubId();
+        const role = session?.memberships?.[cId]?.role || session?.role || window.parent?.__activeDepartmentContext?.role || "admin";
         return ["admin", "captain", "reader"].includes(role) ? role : "admin";
-    }
-
-    function canSeeCaptainMenu() {
-        const allowedList = hostAllowedMenuItems || window.parent?.__allowedMenuItems;
-        if (Array.isArray(allowedList)) {
-            return allowedList.some(item => String(item || "").trim().toLowerCase().includes("kapit"));
-        }
-        const deptId = getActiveDepartmentId();
-        const session = loadUserSession();
-        const clubId = getActiveClubId();
-        const candidates = [
-            hostEffectiveRole,
-            window.parent?.__activeDepartmentContext?.deptRole,
-            session?.departmentRoles?.[deptId],
-            session?.memberships?.[clubId]?.role,
-            session?.role,
-            currentRole
-        ].map(r => String(r || "").trim().toLowerCase());
-
-        return candidates.some(r => ["captain", "kapitän", "kapitaen", "admin"].includes(r));
     }
 
     function getProfileData() {
         const session = loadUserSession();
-        const clubId = getActiveClubId();
+        const cId = getActiveClubId();
         return {
             uid: session?.uid || "local_user",
             email: session?.email || "",
             firstName: session?.firstName || "",
             lastName: session?.lastName || "",
-            team: session?.memberships?.[clubId]?.team || session?.team || ""
+            team: session?.memberships?.[cId]?.team || session?.team || ""
         };
     }
 
+    function resolveEffectiveRoleForCaptainMatrix() {
+        const deptId = getActiveDepartmentId();
+        const session = loadUserSession();
+        const cId = getActiveClubId();
+        const uid = profileData?.uid || session?.uid || "";
+        const perm = (hostPermissionsMap && uid) ? hostPermissionsMap[uid] : null;
+
+        const candidate =
+            hostEffectiveRole ||
+            perm?.departments?.[deptId]?.role ||
+            perm?.scopes?.[deptId]?.role ||
+            perm?.scopes?.[`dept:${deptId}`]?.role ||
+            perm?.roles?.[deptId] ||
+            perm?.roles?.[`dept:${deptId}`] ||
+            window.parent?.__activeDepartmentContext?.deptRole ||
+            session?.departmentRoles?.[deptId] ||
+            perm?.role ||
+            session?.memberships?.[cId]?.role ||
+            session?.role ||
+            currentRole;
+
+        return normalizeRole(candidate);
+    }
+
+    function canEditCaptainColumns() {
+        const role = resolveEffectiveRoleForCaptainMatrix();
+        const matrix = hostCaptainMatrix
+            || extractCaptainMatrix(window.parent?.__roleMatrix || window.parent?.roleMatrixState || null)
+            || DEFAULT_ROLE_MATRIX.dept_captain;
+
+        if (matrix && typeof matrix[role] === "boolean") {
+            return matrix[role];
+        }
+
+        const allowedList = hostAllowedMenuItems || window.parent?.__allowedMenuItems;
+        if (Array.isArray(allowedList)) {
+            return allowedList.some(item => String(item || "").trim().toLowerCase().includes("kapit"));
+        }
+
+        return Boolean(DEFAULT_ROLE_MATRIX.dept_captain[role]);
+    }
+
+    function canSeeCaptainMenu() {
+        return canEditCaptainColumns();
+    }
+
     function canEditEvents() {
-        return currentRole === "admin" || currentRole === "captain";
+        return currentRole === "admin" || currentRole === "captain" || canEditCaptainColumns();
     }
 
     function syncCreateButtonsVisibility() {
@@ -1039,6 +1093,22 @@
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
+    function resolveMemberName(identifier, fallbackEmail = "") {
+        const key = String(identifier || "").trim();
+        const emailKey = String(fallbackEmail || "").trim().toLowerCase();
+        const byUid = membersLookup[key];
+        const byEmail = Object.values(membersLookup).find(m =>
+            m && (String(m.email || "").trim().toLowerCase() === key.toLowerCase() || (emailKey && String(m.email || "").trim().toLowerCase() === emailKey))
+        );
+        const rec = byUid || byEmail;
+        if (rec) {
+            const full = `${rec.firstName || ""} ${rec.lastName || ""}`.trim();
+            if (full) return full;
+        }
+        if (key && !key.includes("@")) return key;
+        return rec?.name || rec?.displayName || fallbackEmail || key || "–";
+    }
+
     function normalizeTeamNames(raw) {
         if (!raw) return [];
         const arr = Array.isArray(raw) ? raw : Object.values(raw);
@@ -1060,11 +1130,14 @@
             const startDate = normalizeDateToISO(item.startDate || item.dateFrom || item.from || item.date || item.datum || "");
             const endDate = normalizeDateToISO(item.endDate || item.dateTo || item.to || item.date || item.datum || startDate);
             if (!startDate) return;
-            const team = String(item.team || item.teamName || item.mannschaft || item.playerName || "").trim();
-            const reason = String(item.reason || item.title || item.note || item.label || item.grund || "Sperrtermin").trim();
+            const team = String(item.team || item.teamName || item.mannschaft || "").trim();
+            const rawPlayer = String(item.playerName || item.player || item.name || "").trim();
+            const playerDisplay = rawPlayer ? resolveMemberName(rawPlayer, item.email || "") : "";
+            const reason = String(item.reason || item.title || item.note || item.label || item.grund || playerDisplay || "Sperrtermin").trim();
             list.push({
                 id: item.id || `${startDate}_${team}`,
                 team,
+                playerName: playerDisplay,
                 startDate,
                 endDate: endDate || startDate,
                 reason
@@ -1093,9 +1166,9 @@
 
     function getEventCreatorLabel(ev) {
         const storedName = `${ev?.createdByName || ""}`.trim();
-        if (storedName) return storedName;
-        const storedEmail = `${ev?.createdByEmail || ""}`.trim();
-        if (storedEmail) return storedEmail;
+        if (storedName && !storedName.includes("@")) return storedName;
+        const storedUidOrEmail = `${ev?.createdByUid || ev?.createdByEmail || storedName}`.trim();
+        if (storedUidOrEmail) return resolveMemberName(storedUidOrEmail, ev?.createdByEmail || "");
         return "";
     }
 
@@ -1141,6 +1214,7 @@
             .map(ev => ({
                 id: ev.id,
                 team: ev.team,
+                playerName: ev.playerName ? resolveMemberName(ev.playerName) : "",
                 startDate: normalizeDateToISO(ev.date),
                 endDate: normalizeDateToISO(ev.endDate || ev.date),
                 reason: ev.note || ev.opponent || "Sperrtermin"
@@ -1177,19 +1251,23 @@
 
     function syncCalendarTeamFilterSelect() {
         const sel = document.getElementById("calendarTeamFilter");
-        const allowed = canSeeCaptainMenu();
+        const delBtn = document.getElementById("deleteSperrtermineBtn");
+        const allowed = canEditCaptainColumns();
 
         sel.title = "Sperrtermine öffnen";
         sel.classList.toggle("hidden", !allowed);
+        delBtn.classList.toggle("hidden", !allowed);
+
         if (!allowed) {
             selectedCalendarTeam = "";
             sel.value = "";
             sel.classList.remove("has-selection");
+            delBtn.disabled = true;
             return;
         }
 
         const prev = selectedCalendarTeam;
-        sel.innerHTML = '<option value="">Alle</option>';
+        sel.innerHTML = '<option value="">Sperrtermine</option>';
         teams.forEach((t) => {
             const opt = document.createElement("option");
             opt.value = t;
@@ -1206,6 +1284,12 @@
         }
 
         sel.classList.toggle("has-selection", Boolean(selectedCalendarTeam));
+
+        const matchingCount = teamSperrtermine.filter((sp) => {
+            if (!selectedCalendarTeam) return true;
+            return String(sp.team || "").trim().toLowerCase() === selectedCalendarTeam.toLowerCase();
+        }).length;
+        delBtn.disabled = matchingCount === 0;
     }
 
     function syncCaptainSperrtermineVisibility() {
@@ -1214,6 +1298,37 @@
 
     document.getElementById("calendarTeamFilter").addEventListener("change", (e) => {
         selectedCalendarTeam = String(e.target.value || "").trim();
+        syncCalendarTeamFilterSelect();
+        render();
+    });
+
+    document.getElementById("deleteSperrtermineBtn").addEventListener("click", async () => {
+        if (!canEditCaptainColumns()) return;
+        const targetTeam = selectedCalendarTeam;
+        const toDelete = teamSperrtermine.filter((sp) => {
+            if (!targetTeam) return true;
+            return String(sp.team || "").trim().toLowerCase() === targetTeam.toLowerCase();
+        });
+        if (!toDelete.length) return;
+
+        const msg = targetTeam
+            ? `Alle ${toDelete.length} Sperrtermine für „${targetTeam}“ wirklich löschen?`
+            : `Alle ${toDelete.length} Sperrtermine wirklich löschen?`;
+        if (!confirm(msg)) return;
+
+        const deleteIds = new Set(toDelete.map(x => x.id).filter(Boolean));
+        if (clubId) {
+            for (const sp of toDelete) {
+                if (!sp.id) continue;
+                try {
+                    await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates/${sp.id}`);
+                } catch (err) {
+                    console.warn("Firebase Sperrtermin-Löschen fehlgeschlagen:", err);
+                }
+            }
+        }
+        teamSperrtermine = teamSperrtermine.filter(sp => !deleteIds.has(sp.id));
+        saveLocalEvents();
         syncCalendarTeamFilterSelect();
         render();
     });
@@ -1258,8 +1373,8 @@
         dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? "Eintrag" : "Einträge"}`;
 
         if (canSeeCaptainMenu() && selectedCalendarTeam && daySperrtermine.length) {
-            const reasons = daySperrtermine.map(sp => sp.reason).filter(Boolean);
-            const detail = reasons.length ? ` (${reasons.join(", ")})` : "";
+            const labels = daySperrtermine.map(sp => sp.playerName || sp.reason).filter(Boolean);
+            const detail = labels.length ? ` (${labels.join(", ")})` : "";
             dayTeamSperrterminAlert.textContent = `⚠️ Sperrtermin für ${selectedCalendarTeam} am ${formatDateDE(normDate)}${detail}!`;
             dayTeamSperrterminAlert.style.display = "block";
         } else {
@@ -1394,7 +1509,8 @@
         div.className = "event-ticket event-sperre-team";
         const label = document.createElement("span");
         label.className = "event-team";
-        label.textContent = `Sperrtermin: ${sp.reason || selectedCalendarTeam}`;
+        const person = sp.playerName || sp.reason || selectedCalendarTeam;
+        label.textContent = `Sperrtermin: ${person}`;
         div.appendChild(label);
         div.onclick = (e) => {
             e.stopPropagation();
@@ -1601,8 +1717,8 @@
             : [];
 
         if (matches.length) {
-            const reasons = matches.map(m => m.reason).filter(Boolean);
-            const detail = reasons.length ? ` (${reasons.join(", ")})` : "";
+            const labels = matches.map(m => m.playerName || m.reason).filter(Boolean);
+            const detail = labels.length ? ` (${labels.join(", ")})` : "";
             teamSperrterminAlert.textContent = `⚠️ Sperrtermin für ${activeTeam} am ${formatDateDE(eventDate.value)}${detail}!`;
             teamSperrterminAlert.style.display = "block";
         } else {
@@ -1680,7 +1796,7 @@
         }
         const id = document.getElementById("eventId").value || Date.now().toString();
         const existingEvent = events.find(ev => ev.id === id);
-        const fullName = `${profileData.firstName || ""} ${profileData.lastName || ""}`.trim();
+        const fullName = resolveMemberName(profileData.uid, profileData.email) || `${profileData.firstName || ""} ${profileData.lastName || ""}`.trim();
 
         const newEvent = {
             id,
@@ -2059,19 +2175,52 @@
         if (!clubId) return;
 
         try {
-            const [clubSnap, eventsSnap] = await Promise.all([
+            const [clubSnap, eventsSnap, roleMatrixSnap, permsSnap, membersSnap] = await Promise.all([
                 dbGet(`/clubs/${clubId}`).catch(() => null),
-                dbGet(`/clubs/${clubId}/events`).catch(() => null)
+                dbGet(`/clubs/${clubId}/events`).catch(() => null),
+                dbGet(`/clubs/${clubId}/roleMatrix`).catch(() => null),
+                dbGet(`/clubs/${clubId}/permissions`).catch(() => null),
+                dbGet(`/clubs/${clubId}/members`).catch(() => null)
             ]);
+
+            if (roleMatrixSnap && typeof roleMatrixSnap === "object") {
+                const extracted = extractCaptainMatrix(roleMatrixSnap);
+                if (extracted) hostCaptainMatrix = { ...DEFAULT_ROLE_MATRIX.dept_captain, ...extracted };
+            }
+            if (permsSnap && typeof permsSnap === "object") {
+                hostPermissionsMap = permsSnap;
+            }
+            if (membersSnap && typeof membersSnap === "object") {
+                membersLookup = { ...membersLookup, ...membersSnap };
+            }
 
             if (clubSnap && typeof clubSnap === "object") {
                 if (clubSnap.info?.name || clubSnap.name) clubName = String(clubSnap.info?.name || clubSnap.name).trim();
                 const remoteTheme = clubSnap.theme || clubSnap.settings?.theme;
                 if (remoteTheme && VALID_THEMES.has(remoteTheme)) applyClubTheme(remoteTheme, clubId);
 
+                if (clubSnap.members && typeof clubSnap.members === "object") {
+                    membersLookup = { ...membersLookup, ...clubSnap.members };
+                }
+                if (clubSnap.users && typeof clubSnap.users === "object") {
+                    Object.entries(clubSnap.users).forEach(([uid, u]) => {
+                        if (u && typeof u === "object") {
+                            membersLookup[uid] = { ...(membersLookup[uid] || {}), ...u };
+                        }
+                    });
+                }
+
                 const deptObj = clubSnap.departments?.[activeDepartmentId]
                     || clubSnap.departments?.[DEFAULT_DEPARTMENT_ID]
                     || null;
+                if (deptObj?.members && typeof deptObj.members === "object") {
+                    Object.entries(deptObj.members).forEach(([uid, m]) => {
+                        if (m && typeof m === "object") {
+                            membersLookup[uid] = { ...(membersLookup[uid] || {}), ...m };
+                        }
+                    });
+                }
+
                 const deptTeams = normalizeTeamNames(deptObj?.teams);
                 const clubTeams = normalizeTeamNames(clubSnap.teams);
                 if (deptTeams.length) teams = deptTeams;
