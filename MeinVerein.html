@@ -659,7 +659,7 @@
 
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const USER_SESSION_KEY = "teamplay_user_session";
-    const STORAGE_KEY = "mein_verein_local_v1";
+    const STORAGE_KEY = "mein_verein_local_v2";
     const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
     const POLL_MIN_OPTIONS = 1;
     const POLL_MAX_OPTIONS = 20;
@@ -803,8 +803,7 @@
     let trainingSessions = [];
     let pollsList = [];
     let pollOptionCount = POLL_DEFAULT_OPTIONS;
-    let membersMap = {};
-    let extraUsersMap = {};
+    let clubUsersMap = {};
     let downloadsList = [];
     let clubDocumentsList = [];
     let linksList = [];
@@ -877,8 +876,7 @@
                 trainingSchedules,
                 trainingSessions,
                 pollsList,
-                membersMap,
-                extraUsersMap,
+                clubUsersMap,
                 downloadsList,
                 clubDocumentsList,
                 linksList,
@@ -892,8 +890,7 @@
     if (Array.isArray(localInit.trainingSchedules)) trainingSchedules = localInit.trainingSchedules;
     if (Array.isArray(localInit.trainingSessions)) trainingSessions = localInit.trainingSessions;
     if (Array.isArray(localInit.pollsList)) pollsList = localInit.pollsList;
-    if (localInit.membersMap && typeof localInit.membersMap === "object") membersMap = localInit.membersMap;
-    if (localInit.extraUsersMap && typeof localInit.extraUsersMap === "object") extraUsersMap = localInit.extraUsersMap;
+    if (localInit.clubUsersMap && typeof localInit.clubUsersMap === "object") clubUsersMap = localInit.clubUsersMap;
     if (Array.isArray(localInit.downloadsList)) downloadsList = localInit.downloadsList;
     if (Array.isArray(localInit.clubDocumentsList)) clubDocumentsList = localInit.clubDocumentsList;
     if (Array.isArray(localInit.linksList)) linksList = localInit.linksList;
@@ -919,19 +916,15 @@
             || "Mitglied";
     }
 
-    function getAllMembersLookup() {
-        return { ...(extraUsersMap || {}), ...(membersMap || {}) };
-    }
-
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
-        const lookup = getAllMembersLookup();
-        const m = lookup[uid] || Object.values(lookup).find(item => item && (item.uid === uid || item.email === uid));
-        if (m) {
-            const full = `${m.firstName || m.vorname || ""} ${m.lastName || m.nachname || ""}`.trim();
+        const u = clubUsersMap?.[uid]
+            || Object.values(clubUsersMap || {}).find(item => item && (item.uid === uid || item.email === uid));
+        if (u) {
+            const full = `${u.firstName || u.vorname || ""} ${u.lastName || u.nachname || ""}`.trim();
             if (full) return full;
-            if (m.name) return String(m.name).trim();
-            if (m.displayName) return String(m.displayName).trim();
-            if (m.email) return m.email;
+            if (u.name) return String(u.name).trim();
+            if (u.displayName) return String(u.displayName).trim();
+            if (u.email) return u.email;
         }
         if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
         if (uid === currentUser?.uid || (currentUser?.email && uid === currentUser.email)) return getCurrentUserDisplayName();
@@ -975,77 +968,22 @@
         return [];
     }
 
-    function collectDepartmentRefs(member) {
-        if (!member || typeof member !== "object") return [];
-        const refs = new Set();
-
-        const addRef = (val) => {
-            if (!val) return;
-            if (typeof val === "string" || typeof val === "number") {
-                const s = String(val).trim().toLowerCase();
-                if (s) refs.add(s);
-                return;
-            }
-            if (typeof val === "object") {
-                [val.id, val.departmentId, val.sparteId, val.deptId, val.slug, val.name, val.departmentName, val.sparte]
-                    .forEach(addRef);
-            }
-        };
-
-        const addCollection = (raw) => {
-            if (!raw) return;
-            if (Array.isArray(raw)) {
-                raw.forEach(addRef);
-                return;
-            }
-            if (typeof raw === "object") {
-                Object.entries(raw).forEach(([k, v]) => {
-                    if (v === false || v === null) return;
-                    addRef(k);
-                    if (typeof v === "string" && v.trim()) {
-                        if (v.includes("/") || v.includes("_")) addRef(v);
-                    } else {
-                        addRef(v);
-                    }
-                });
-            }
-        };
-
-        [
-            member.departments,
-            member.departmentIds,
-            member.sparten,
-            member.sparteIds,
-            member.rolesByDepartment,
-            member.departmentRoles,
-            member.spartenRollen,
-            member.memberships,
-            member.assignments
-        ].forEach(addCollection);
-
-        [member.departmentId, member.sparteId, member.department, member.sparte].forEach(addRef);
-
-        return Array.from(refs);
-    }
-
-    function isMemberInActiveDepartment(member) {
-        if (!member || typeof member !== "object") return false;
-        const refs = collectDepartmentRefs(member);
-        if (!refs.length) return false;
-
-        const activeDept = departments.find(d => d.id === activeDepartmentId);
-        const targets = new Set(
-            [activeDepartmentId, activeDept?.id, activeDept?.name, activeDept?.slug]
-                .filter(Boolean)
-                .map(s => String(s).trim().toLowerCase())
-        );
-
-        return refs.some(ref => targets.has(ref));
-    }
-
-    function getMemberBirthRaw(member) {
-        if (!member || typeof member !== "object") return "";
-        return member.birthDate || member.birthday || member.dateOfBirth || member.geburtsdatum || member.gebDatum || member.birth || member.dob || "";
+    /* Ausschließliche Suche unter /clubs/{clubId}/users/{userId}/departments/{departmentId} */
+    function hasDepartmentIdInUser(userObj, targetDeptId) {
+        if (!userObj || typeof userObj !== "object" || !targetDeptId) return false;
+        const depts = userObj.departments;
+        if (!depts) return false;
+        if (Array.isArray(depts)) {
+            return depts.some(entry => {
+                if (!entry) return false;
+                if (typeof entry === "string") return entry === targetDeptId;
+                return (entry.id || entry.departmentId) === targetDeptId;
+            });
+        }
+        if (typeof depts === "object") {
+            return Object.prototype.hasOwnProperty.call(depts, targetDeptId) && depts[targetDeptId] !== false && depts[targetDeptId] !== null;
+        }
+        return false;
     }
 
     function parseBirthDateParts(rawBirthDate) {
@@ -1583,23 +1521,21 @@
         });
     }
 
-    /* --- Geburtstage (streng nur aktive Sparte, kein vereinsweiter Fallback) --- */
-    function buildBirthdayEntries(filterFn) {
+    /* --- Geburtstage: ausschließlich /clubs/{clubId}/users/{userId}/departments/{departmentId} -> birthDate --- */
+    function buildBirthdayEntriesForDepartment(deptId) {
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const lookup = getAllMembersLookup();
-        return Object.entries(lookup)
-            .filter(([, m]) => m && typeof m === "object" && (!filterFn || filterFn(m)))
-            .map(([uid, m]) => {
-                const rawBirth = getMemberBirthRaw(m);
-                const parts = parseBirthDateParts(rawBirth);
+        return Object.entries(clubUsersMap || {})
+            .filter(([, userObj]) => hasDepartmentIdInUser(userObj, deptId))
+            .map(([uid, userObj]) => {
+                const parts = parseBirthDateParts(userObj?.birthDate);
                 if (!parts || parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > 31) return null;
                 let nextDate = new Date(now.getFullYear(), parts.month - 1, parts.day);
                 if (nextDate < todayStart) nextDate = new Date(now.getFullYear() + 1, parts.month - 1, parts.day);
                 const diffDays = Math.round((nextDate - todayStart) / 86400000);
                 const dd = String(parts.day).padStart(2, "0");
                 const mm = String(parts.month).padStart(2, "0");
-                return { uid, name: getMemberDisplayName(uid, m.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
+                return { uid, name: getMemberDisplayName(uid, userObj?.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
             })
             .filter(Boolean)
             .sort((a, b) => a.diffDays - b.diffDays || a.name.localeCompare(b.name, "de"));
@@ -1608,7 +1544,7 @@
     function renderBirthdaysTab() {
         const container = document.getElementById("birthdayCardContainer");
         const activeDept = getActiveDepartmentObj();
-        const entries = buildBirthdayEntries(m => isMemberInActiveDepartment(m));
+        const entries = buildBirthdayEntriesForDepartment(activeDepartmentId);
 
         container.innerHTML = "";
         if (!entries.length) {
@@ -1949,18 +1885,24 @@
                     ? club.documents.filter(Boolean)
                     : Object.entries(club.documents).map(([id, d]) => ({ id, ...(d || {}) }));
             }
-            if (club.members && typeof club.members === "object") membersMap = club.members;
-            if (club.users && typeof club.users === "object") extraUsersMap = { ...extraUsersMap, ...club.users };
-            if (club.profiles && typeof club.profiles === "object") extraUsersMap = { ...extraUsersMap, ...club.profiles };
+
+            if (club.users && typeof club.users === "object") {
+                clubUsersMap = club.users;
+            } else {
+                try {
+                    const usersData = await dbGet(`/clubs/${clubId}/users`);
+                    clubUsersMap = (usersData && typeof usersData === "object") ? usersData : {};
+                } catch (_) {
+                    clubUsersMap = {};
+                }
+            }
+
             if (club.departments && typeof club.departments === "object") {
                 departments = Object.entries(club.departments).map(([id, d]) => ({
                     id, name: d?.name || id, icon: d?.icon || DEFAULT_DEPARTMENT_ICON
                 }));
                 const deptData = club.departments[activeDepartmentId];
                 if (deptData && typeof deptData === "object") {
-                    if (deptData.members && typeof deptData.members === "object") {
-                        extraUsersMap = { ...extraUsersMap, ...deptData.members };
-                    }
                     if (deptData.trainingSessions) {
                         const rawSessions = deptData.trainingSessions;
                         trainingSessions = Array.isArray(rawSessions)
