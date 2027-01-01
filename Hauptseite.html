@@ -331,6 +331,12 @@
         return normalized === "" || normalized === "none" || normalized === "kein" || normalized === "keine" || normalized === "ohne" || normalized === "false";
     }
 
+    function isAllDepartmentsToken(val) {
+        if (val === true) return true;
+        const normalized = String(val || "").trim().toLowerCase();
+        return normalized === "all" || normalized === "alle" || normalized === "*";
+    }
+
     function normalizeDeptRolesMap(rawDeptRoles) {
         const out = {};
         if (!rawDeptRoles || typeof rawDeptRoles !== "object") return out;
@@ -351,10 +357,10 @@
             return normalizeDeptRolesMap(src.deptRoles);
         }
         return normalizeDeptRolesMap({
-            ...(src.departments || {}),
-            ...(src.assignedDepartments || {}),
-            ...(src.sparten || {}),
-            ...(src.memberDeptRoles || {})
+            ...(src.departments && typeof src.departments === "object" ? src.departments : {}),
+            ...(src.assignedDepartments && typeof src.assignedDepartments === "object" ? src.assignedDepartments : {}),
+            ...(src.sparten && typeof src.sparten === "object" ? src.sparten : {}),
+            ...(src.memberDeptRoles && typeof src.memberDeptRoles === "object" ? src.memberDeptRoles : {})
         });
     }
 
@@ -440,6 +446,7 @@
             currentFirebaseUserRecord.deptRoles ||
             currentFirebaseUserRecord.departmentIds ||
             currentFirebaseUserRecord.departments ||
+            currentFirebaseUserRecord.allDepartments ||
             currentFirebaseUserRecord.role
         ));
     }
@@ -483,8 +490,17 @@
             ].filter(Boolean);
 
         for (const src of sources) {
+            if (isAllDepartmentsToken(src.allDepartments) || isAllDepartmentsToken(src.departments) || isAllDepartmentsToken(src.departmentIds)) {
+                const fallbackRole = typeof src.role === "string" && !isNoneOrDisabledRoleValue(src.role) ? src.role.trim() : "Mitglied";
+                return { assigned: true, role: fallbackRole };
+            }
+
             const deptRoles = getRecordDeptRoles(src);
             for (const [k, val] of Object.entries(deptRoles)) {
+                if (isAllDepartmentsToken(k)) {
+                    const roleVal = typeof val === "string" && !isNoneOrDisabledRoleValue(val) ? val.trim() : "Mitglied";
+                    return { assigned: true, role: roleVal };
+                }
                 const keyLower = String(k || "").trim().toLowerCase();
                 const keySlug = slugKey(k);
                 if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
@@ -497,6 +513,7 @@
 
             if (Array.isArray(src.departmentIds)) {
                 const hit = src.departmentIds.some(item => {
+                    if (isAllDepartmentsToken(item)) return true;
                     const t = String(item || "").trim().toLowerCase();
                     return t && (tokens.has(t) || tokens.has(slugKey(t)));
                 });
@@ -1222,19 +1239,6 @@
                 const st = fDoc.createElement("style");
                 st.setAttribute("data-host-minimal-patches", "1");
                 st.textContent = `
-                    .roles-dept-col,
-                    .role-dept-row,
-                    [data-role-dept-field],
-                    [data-field="department"],
-                    [data-field="deptId"],
-                    #roleDeptSelect,
-                    #deptSelectInRolesModal,
-                    .perm-dept-row,
-                    .member-roles-modal .dept-row,
-                    .member-roles-modal select[name*="dept"],
-                    .member-roles-modal label[for*="dept"] {
-                        display: none !important;
-                    }
                     .doc-assignment-filename,
                     .document-assignment-filename,
                     [data-doc-filename],
@@ -1261,14 +1265,6 @@
             const clampedTop = Math.max(16, Math.min(180, Math.round(Number(topPx) || 72)));
             fDoc.documentElement.style.setProperty("--host-fixed-modal-top", `${clampedTop}px`);
 
-            fDoc.querySelectorAll("p, small, span, div, li").forEach(el => {
-                if (el.children.length > 0) return;
-                const txt = (el.textContent || "").trim();
-                if (txt.includes("Neue Sparten werden unter /clubs/")) {
-                    el.remove();
-                }
-            });
-
             fDoc.querySelectorAll("button, a").forEach(btn => {
                 const txt = (btn.textContent || "").trim();
                 if (txt === "Umbenennen") {
@@ -1285,22 +1281,6 @@
                 if (meta && (lbl === val || lbl === meta.id)) {
                     opt.textContent = meta.name;
                 }
-            });
-            fDoc.querySelectorAll("[data-dept-id], .doc-dept-label, .dept-badge, .doc-assignment-row").forEach(el => {
-                const rawId = el.getAttribute("data-dept-id") || (el.textContent || "").trim();
-                const meta = findDepartmentMeta(rawId);
-                if (meta && (el.textContent || "").trim() === meta.id) {
-                    el.textContent = meta.name;
-                }
-            });
-            fDoc.querySelectorAll(".doc-assignment-box, .doc-assignment-card, .doc-assign-panel").forEach(box => {
-                box.querySelectorAll("strong, span, small, p").forEach(node => {
-                    if (node.children.length > 0) return;
-                    const t = (node.textContent || "").trim();
-                    if (/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|webp|txt|csv)$/i.test(t)) {
-                        node.remove();
-                    }
-                });
             });
         } catch (_) {}
     }
@@ -1327,7 +1307,7 @@
             headerBottom,
             topPx: Math.round(topPx),
             maxHeightPx: Math.round(availableHeight),
-            hideDeptInRolesModal: true,
+            maxDepartmentsAllowed: null,
             hideDocAssignmentFilename: true,
             departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name]))
         }, "*");
@@ -1336,7 +1316,7 @@
             type: "teamplay:modalOffset",
             topPx: Math.round(topPx),
             maxHeightPx: Math.round(availableHeight),
-            hideDeptInRolesModal: true
+            maxDepartmentsAllowed: null
         }, "*");
     }
 
@@ -1452,7 +1432,7 @@
                 pageKey,
                 role: effectiveRole,
                 defaultClubRole: "Mitglied",
-                hideDeptInRolesModal: true,
+                maxDepartmentsAllowed: null,
                 hideDocAssignmentFilename: true,
                 departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
                 readOnly,
@@ -1474,7 +1454,6 @@
             `embed=1`,
             `readonly=${readOnly ? "1" : "0"}`,
             `role=${encodeURIComponent(effectiveRole)}`,
-            `hideDeptModal=1`,
             `_ts=${Date.now()}`
         ];
         if (clubId) queryParts.push(`club=${encodeURIComponent(clubId)}`);
@@ -1561,7 +1540,7 @@
                 pageKey,
                 role: effectiveRole,
                 defaultClubRole: "Mitglied",
-                hideDeptInRolesModal: true,
+                maxDepartmentsAllowed: null,
                 hideDocAssignmentFilename: true,
                 departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
                 readOnly,
