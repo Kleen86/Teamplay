@@ -89,6 +89,14 @@
       font-weight: 800;
       letter-spacing: -0.5px;
       background: var(--white);
+      overflow: hidden;
+    }
+
+    .tp-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .brand-title {
@@ -162,6 +170,11 @@
       color: var(--slate-900);
       outline: none;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="file"] {
+      padding: 10px 12px;
+      font-size: 0.94rem;
     }
 
     input:focus, select:focus, textarea:focus {
@@ -366,6 +379,7 @@
 
     .admin-nav {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       padding: 5px;
       border-radius: 16px;
@@ -374,11 +388,11 @@
     }
 
     .admin-nav-btn {
-      flex: 1;
+      flex: 1 1 180px;
       border: none;
       background: transparent;
       color: var(--blue-700);
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 700;
       padding: 12px 14px;
       border-radius: 12px;
@@ -388,6 +402,53 @@
     .admin-nav-btn.active {
       background: linear-gradient(180deg, #1b69b8 0%, #0f4f8e 100%);
       color: var(--white);
+    }
+
+    .logo-box {
+      border: 1.5px solid var(--slate-300);
+      background: var(--slate-100);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .logo-preview-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .logo-preview-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2px solid var(--blue-700);
+      background: var(--white);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-weight: 800;
+      color: var(--blue-700);
+    }
+
+    .logo-preview-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .logo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     .grid-2 {
@@ -440,7 +501,7 @@
 
   <main class="card" id="authCard">
     <div class="brand-header">
-      <div class="tp-badge" aria-hidden="true">TP</div>
+      <div class="tp-badge" id="indexBrandBadge" aria-hidden="true">TP</div>
       <div>
         <h1 class="brand-title">Teamplay</h1>
         <p class="brand-subtitle">Vereinsarbeit leicht gemacht</p>
@@ -518,9 +579,28 @@
       <button type="button" class="admin-nav-btn" id="adminNavApprovals" role="tab" aria-selected="false">
         2. Nutzer freigeben
       </button>
+      <button type="button" class="admin-nav-btn" id="adminNavBoardAdmins" role="tab" aria-selected="false">
+        3. Boardadmins
+      </button>
     </div>
 
     <div id="adminPageClubs">
+      <div class="logo-box" aria-label="Startseiten-Logo verwalten">
+        <div class="logo-preview-wrap">
+          <div class="logo-preview-thumb" id="adminLogoPreview">TP</div>
+          <div>
+            <strong>Logo für Hauptseite (index)</strong>
+            <div class="club-meta" id="adminLogoMeta">Standard (TP) aktiv – Bild bis 1 MB hochladen.</div>
+          </div>
+        </div>
+        <div class="logo-actions">
+          <input type="file" id="platformLogoInput" accept="image/*" style="max-width:240px;" />
+          <button type="button" class="secondary-btn" id="uploadLogoBtn">Logo speichern</button>
+          <button type="button" class="danger-btn" id="removeLogoBtn">Logo entfernen</button>
+        </div>
+        <div class="status" id="logoStatus" role="status" style="width:100%;margin-top:6px;"></div>
+      </div>
+
       <form id="createClubForm">
         <div class="grid-2">
           <div class="field">
@@ -558,6 +638,35 @@
         <div class="club-meta">Lade offene Vereins-Admins…</div>
       </div>
     </div>
+
+    <div id="adminPageBoardAdmins" class="hidden">
+      <p class="lead" style="margin-top:0;">
+        Lege weitere Nutzer mit vollen <strong>Boardadmin</strong>-Rechten an. Sie können sich über den Admin-Button mit E-Mail und Passwort anmelden.
+      </p>
+
+      <form id="createBoardAdminForm">
+        <div class="grid-2">
+          <div class="field">
+            <label for="newBoardAdminName">Name (optional)</label>
+            <input type="text" id="newBoardAdminName" placeholder="z. B. Anna Muster" />
+          </div>
+          <div class="field">
+            <label for="newBoardAdminEmail">E-Mail-Adresse *</label>
+            <input type="email" id="newBoardAdminEmail" placeholder="boardadmin@teamplay.de" required />
+          </div>
+          <div class="field">
+            <label for="newBoardAdminPassword">Passwort *</label>
+            <input type="password" id="newBoardAdminPassword" minlength="6" placeholder="Mind. 6 Zeichen" required />
+          </div>
+        </div>
+        <button type="submit" class="primary-btn">Boardadmin anlegen</button>
+        <div class="status" id="boardAdminStatus" role="status"></div>
+      </form>
+
+      <div class="club-list" id="boardAdminList">
+        <div class="club-meta">Lade Boardadmins aus Firebase…</div>
+      </div>
+    </div>
   </section>
 
   <div class="modal-backdrop" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
@@ -592,6 +701,8 @@
 
     const SESSION_KEY = "teamplay_boardadmin_session";
     const USER_SESSION_KEY = "teamplay_user_session";
+    const LOGO_CACHE_KEY = "teamplay_platform_logo_v1";
+    const MAX_LOGO_BYTES = 1024 * 1024;
 
     let authMode = "login";
     let adminModalMode = "login";
@@ -599,12 +710,21 @@
     let selectedClubId = "";
     let selectedClubName = "";
     let currentDepartments = [];
+    let platformLogoDataUrl = "";
 
     const authCard = document.getElementById("authCard");
     const adminDashboard = document.getElementById("adminDashboard");
     const adminModal = document.getElementById("adminModal");
     const openAdminBtn = document.getElementById("openAdminBtn");
     const closeAdminModal = document.getElementById("closeAdminModal");
+
+    const indexBrandBadge = document.getElementById("indexBrandBadge");
+    const adminLogoPreview = document.getElementById("adminLogoPreview");
+    const adminLogoMeta = document.getElementById("adminLogoMeta");
+    const platformLogoInput = document.getElementById("platformLogoInput");
+    const uploadLogoBtn = document.getElementById("uploadLogoBtn");
+    const removeLogoBtn = document.getElementById("removeLogoBtn");
+    const logoStatus = document.getElementById("logoStatus");
 
     const tabLogin = document.getElementById("tabLogin");
     const tabRegister = document.getElementById("tabRegister");
@@ -621,10 +741,16 @@
 
     const adminNavClubs = document.getElementById("adminNavClubs");
     const adminNavApprovals = document.getElementById("adminNavApprovals");
+    const adminNavBoardAdmins = document.getElementById("adminNavBoardAdmins");
     const adminPageClubs = document.getElementById("adminPageClubs");
     const adminPageApprovals = document.getElementById("adminPageApprovals");
+    const adminPageBoardAdmins = document.getElementById("adminPageBoardAdmins");
     const approvalList = document.getElementById("approvalList");
     const approvalStatus = document.getElementById("approvalStatus");
+
+    const createBoardAdminForm = document.getElementById("createBoardAdminForm");
+    const boardAdminStatus = document.getElementById("boardAdminStatus");
+    const boardAdminList = document.getElementById("boardAdminList");
 
     const adminModalTitle = document.getElementById("adminModalTitle");
     const adminModalHint = document.getElementById("adminModalHint");
@@ -693,6 +819,89 @@
       const res = await fetch(url, { method: "DELETE" });
       if (!res.ok) throw new Error(`DELETE ${url} -> ${res.status}`);
     }
+
+    function renderPlatformLogo(dataUrl, fileName = "") {
+      platformLogoDataUrl = typeof dataUrl === "string" ? dataUrl : "";
+      try {
+        if (platformLogoDataUrl) localStorage.setItem(LOGO_CACHE_KEY, platformLogoDataUrl);
+        else localStorage.removeItem(LOGO_CACHE_KEY);
+      } catch (_) {}
+
+      if (platformLogoDataUrl) {
+        indexBrandBadge.innerHTML = `<img src="${platformLogoDataUrl}" alt="Vereins-Logo" />`;
+        adminLogoPreview.innerHTML = `<img src="${platformLogoDataUrl}" alt="Logo-Vorschau" />`;
+        adminLogoMeta.textContent = fileName ? `Aktives Logo: ${fileName}` : "Eigenes Logo aktiv (auf index sichtbar).";
+      } else {
+        indexBrandBadge.textContent = "TP";
+        adminLogoPreview.textContent = "TP";
+        adminLogoMeta.textContent = "Standard (TP) aktiv – Bild bis 1 MB hochladen.";
+      }
+    }
+
+    async function loadPlatformLogo() {
+      try {
+        const cached = localStorage.getItem(LOGO_CACHE_KEY);
+        if (cached) renderPlatformLogo(cached);
+      } catch (_) {}
+
+      try {
+        const logoObj = await dbGet("/platformSettings/logo");
+        if (logoObj && typeof logoObj.dataUrl === "string" && logoObj.dataUrl) {
+          renderPlatformLogo(logoObj.dataUrl, logoObj.fileName || "");
+        } else {
+          renderPlatformLogo("");
+        }
+      } catch (_) {}
+    }
+
+    uploadLogoBtn.addEventListener("click", async () => {
+      clearStatus(logoStatus);
+      const file = platformLogoInput.files?.[0];
+      if (!file) {
+        setStatus(logoStatus, "Bitte zuerst eine Bilddatei auswählen.", "error");
+        return;
+      }
+      if (!file.type.startsWith("image/")) {
+        setStatus(logoStatus, "Bitte nur Bilddateien (PNG, JPG, WebP, SVG) hochladen.", "error");
+        return;
+      }
+      if (file.size > MAX_LOGO_BYTES) {
+        setStatus(logoStatus, "Das Logo darf maximal 1 MB groß sein.", "error");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || "");
+        try {
+          await dbPut("/platformSettings/logo", {
+            dataUrl,
+            fileName: file.name,
+            mimeType: file.type,
+            updatedAt: new Date().toISOString()
+          });
+          renderPlatformLogo(dataUrl, file.name);
+          platformLogoInput.value = "";
+          setStatus(logoStatus, "Logo gespeichert und auf der Hauptseite angezeigt.", "success");
+        } catch (err) {
+          setStatus(logoStatus, `Logo-Upload fehlgeschlagen: ${err.message}`, "error");
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    removeLogoBtn.addEventListener("click", async () => {
+      clearStatus(logoStatus);
+      if (!confirm("Aktuelles Logo wirklich entfernen?")) return;
+      try {
+        await dbDelete("/platformSettings/logo");
+        renderPlatformLogo("");
+        platformLogoInput.value = "";
+        setStatus(logoStatus, "Logo entfernt. Standard-Badge (TP) ist wieder aktiv.", "success");
+      } catch (err) {
+        setStatus(logoStatus, `Entfernen fehlgeschlagen: ${err.message}`, "error");
+      }
+    });
 
     function slugify(str) {
       return (str || "verein")
@@ -779,7 +988,6 @@
       let found = [];
       let lastError = null;
 
-      // Immer frisch aus /clubs/{clubId}/departments laden, damit neu angelegte Sparten sofort erscheinen
       try {
         const data = await dbGet(`/clubs/${clubId}/departments`);
         if (data) {
@@ -1087,20 +1295,61 @@
 
     function switchAdminPage(page) {
       const isClubs = page === "clubs";
+      const isApprovals = page === "approvals";
+      const isBoardAdmins = page === "boardAdmins";
+
       adminNavClubs.classList.toggle("active", isClubs);
-      adminNavApprovals.classList.toggle("active", !isClubs);
+      adminNavApprovals.classList.toggle("active", isApprovals);
+      adminNavBoardAdmins.classList.toggle("active", isBoardAdmins);
+
       adminNavClubs.setAttribute("aria-selected", String(isClubs));
-      adminNavApprovals.setAttribute("aria-selected", String(!isClubs));
+      adminNavApprovals.setAttribute("aria-selected", String(isApprovals));
+      adminNavBoardAdmins.setAttribute("aria-selected", String(isBoardAdmins));
 
       adminPageClubs.classList.toggle("hidden", !isClubs);
-      adminPageApprovals.classList.toggle("hidden", isClubs);
+      adminPageApprovals.classList.toggle("hidden", !isApprovals);
+      adminPageBoardAdmins.classList.toggle("hidden", !isBoardAdmins);
 
       if (isClubs) renderClubs();
-      else renderPendingClubAdmins();
+      else if (isApprovals) renderPendingClubAdmins();
+      else if (isBoardAdmins) renderBoardAdmins();
     }
 
     adminNavClubs.addEventListener("click", () => switchAdminPage("clubs"));
     adminNavApprovals.addEventListener("click", () => switchAdminPage("approvals"));
+    adminNavBoardAdmins.addEventListener("click", () => switchAdminPage("boardAdmins"));
+
+    async function fetchAllBoardAdmins() {
+      const [primary, extraMap] = await Promise.all([
+        dbGet("/boardAdmin").catch(() => null),
+        dbGet("/boardAdmins").catch(() => null)
+      ]);
+      const entries = [];
+      const seenEmails = new Set();
+
+      if (extraMap && typeof extraMap === "object") {
+        Object.entries(extraMap).forEach(([key, admin]) => {
+          if (!admin || !admin.email) return;
+          const email = String(admin.email).trim().toLowerCase();
+          seenEmails.add(email);
+          entries.push({ key, ...admin, email, isPrimary: false });
+        });
+      }
+
+      if (primary && primary.email) {
+        const email = String(primary.email).trim().toLowerCase();
+        const key = emailToKey(email);
+        if (!seenEmails.has(email)) {
+          entries.unshift({ key, ...primary, email, isPrimary: true });
+        } else {
+          entries.forEach((e) => {
+            if (e.email === email) e.isPrimary = true;
+          });
+        }
+      }
+
+      return { primary, entries };
+    }
 
     async function checkBoardAdminState() {
       clearStatus(adminModalStatus);
@@ -1110,8 +1359,8 @@
       adminModalSubmit.disabled = true;
 
       try {
-        const existingAdmin = await dbGet("/boardAdmin");
-        if (!existingAdmin || !existingAdmin.passwordHash) {
+        const { entries } = await fetchAllBoardAdmins();
+        if (!entries.length) {
           adminModalMode = "setup";
           adminModalTitle.textContent = "Boardadmin anlegen";
           adminModalHint.textContent = "In Firebase ist noch kein Boardadmin hinterlegt. Lege jetzt den ersten Zugang an.";
@@ -1161,10 +1410,10 @@
 
       try {
         const pwHash = await sha256(password);
+        const { entries } = await fetchAllBoardAdmins();
 
         if (adminModalMode === "setup") {
-          const current = await dbGet("/boardAdmin");
-          if (current && current.passwordHash) {
+          if (entries.length) {
             adminModalMode = "login";
             adminModalTitle.textContent = "Boardadmin Login";
             adminModalSubmit.textContent = "Im Adminbereich anmelden";
@@ -1172,11 +1421,11 @@
             return;
           }
 
-          await dbPut("/boardAdmin", {
-            email,
-            passwordHash: pwHash,
-            createdAt: new Date().toISOString()
-          });
+          const nowIso = new Date().toISOString();
+          const key = emailToKey(email);
+          const record = { email, name: "", passwordHash: pwHash, createdAt: nowIso };
+          await dbPut("/boardAdmin", record);
+          await dbPut(`/boardAdmins/${key}`, record);
 
           setStatus(adminModalStatus, "Boardadmin erfolgreich angelegt! Du kannst dich jetzt anmelden.", "success");
           adminModalMode = "login";
@@ -1186,8 +1435,8 @@
           return;
         }
 
-        const storedAdmin = await dbGet("/boardAdmin");
-        if (!storedAdmin || storedAdmin.email !== email || storedAdmin.passwordHash !== pwHash) {
+        const match = entries.find((a) => a.email === email && a.passwordHash === pwHash);
+        if (!match) {
           setStatus(adminModalStatus, "Boardadmin-Zugangsdaten sind ungültig.", "error");
           return;
         }
@@ -1206,12 +1455,16 @@
       adminSessionInfo.textContent = `Angemeldet als Boardadmin: ${email}`;
       clearStatus(clubStatus);
       clearStatus(approvalStatus);
+      clearStatus(boardAdminStatus);
+      clearStatus(logoStatus);
+      loadPlatformLogo().catch(() => {});
       switchAdminPage("clubs");
     }
 
     document.getElementById("backToLoginBtn").addEventListener("click", () => {
       adminDashboard.classList.remove("open");
       authCard.classList.remove("hidden");
+      loadPlatformLogo().catch(() => {});
       ensureClubsLoaded(true).catch(() => {});
     });
 
@@ -1394,6 +1647,111 @@
       }
     }
 
+    createBoardAdminForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearStatus(boardAdminStatus);
+
+      const name = document.getElementById("newBoardAdminName").value.trim();
+      const email = document.getElementById("newBoardAdminEmail").value.trim().toLowerCase();
+      const password = document.getElementById("newBoardAdminPassword").value;
+
+      if (!email || password.length < 6) {
+        setStatus(boardAdminStatus, "Bitte E-Mail-Adresse und ein Passwort mit mind. 6 Zeichen angeben.", "error");
+        return;
+      }
+
+      try {
+        const { primary, entries } = await fetchAllBoardAdmins();
+        if (entries.some((a) => a.email === email)) {
+          setStatus(boardAdminStatus, "Dieser Boardadmin existiert bereits.", "error");
+          return;
+        }
+
+        const pwHash = await sha256(password);
+        const key = emailToKey(email);
+        const nowIso = new Date().toISOString();
+        const currentSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "{}");
+        const record = {
+          uid: key,
+          name: name || email,
+          email,
+          role: "boardadmin",
+          passwordHash: pwHash,
+          createdAt: nowIso,
+          createdBy: currentSession.email || "boardadmin"
+        };
+
+        await dbPut(`/boardAdmins/${key}`, record);
+        if (!primary || !primary.passwordHash) {
+          await dbPut("/boardAdmin", record);
+        }
+
+        createBoardAdminForm.reset();
+        setStatus(boardAdminStatus, `Boardadmin „${email}“ wurde angelegt.`, "success");
+        await renderBoardAdmins();
+      } catch (err) {
+        setStatus(boardAdminStatus, `Fehler beim Anlegen: ${err.message}`, "error");
+      }
+    });
+
+    async function renderBoardAdmins() {
+      boardAdminList.innerHTML = '<div class="club-meta">Lade Boardadmins aus Firebase…</div>';
+      try {
+        const { entries } = await fetchAllBoardAdmins();
+        const currentSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "{}");
+        const currentEmail = String(currentSession.email || "").toLowerCase();
+
+        if (!entries.length) {
+          boardAdminList.innerHTML = '<div class="club-meta">Keine Boardadmins gefunden.</div>';
+          return;
+        }
+
+        boardAdminList.innerHTML = "";
+        entries.forEach((admin) => {
+          const item = document.createElement("div");
+          item.className = "club-item";
+
+          const info = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = admin.name || admin.email;
+          const badge = document.createElement("span");
+          badge.className = "badge-role";
+          badge.textContent = admin.isPrimary ? "Primär-Boardadmin" : "Boardadmin";
+          title.appendChild(badge);
+
+          const meta = document.createElement("div");
+          meta.className = "club-meta";
+          meta.textContent = `E-Mail: ${admin.email}${admin.createdAt ? ` • Angelegt: ${admin.createdAt.slice(0, 10)}` : ""}`;
+          info.append(title, meta);
+
+          item.append(info);
+
+          if (entries.length > 1 && admin.email !== currentEmail) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "danger-btn";
+            delBtn.textContent = "Entfernen";
+            delBtn.addEventListener("click", async () => {
+              if (!confirm(`Boardadmin „${admin.email}“ wirklich entfernen?`)) return;
+              try {
+                await dbDelete(`/boardAdmins/${admin.key}`);
+                setStatus(boardAdminStatus, `Boardadmin „${admin.email}“ wurde entfernt.`, "success");
+                await renderBoardAdmins();
+              } catch (err) {
+                setStatus(boardAdminStatus, `Entfernen fehlgeschlagen: ${err.message}`, "error");
+              }
+            });
+            item.appendChild(delBtn);
+          }
+
+          boardAdminList.appendChild(item);
+        });
+      } catch (err) {
+        boardAdminList.innerHTML = `<div class="status show error">Fehler beim Laden: ${err.message}</div>`;
+      }
+    }
+
+    loadPlatformLogo().catch(() => {});
     ensureClubsLoaded().catch(() => {});
 
     const existingAdminSession = sessionStorage.getItem(SESSION_KEY);
