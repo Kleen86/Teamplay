@@ -414,7 +414,7 @@
         <div class="club-page-header">
             <div>
                 <h2>Links</h2>
-                <p class="club-page-sub">Nützliche Webseiten und Portale der Sparte (neueste zuerst).</p>
+                <p class="club-page-sub" id="linksDepartmentSub">Nützliche Webseiten und Portale dieser Sparte (neueste zuerst).</p>
             </div>
             <button type="button" class="btn btn-link-create" id="openCreateLinkBtn">+ Links anlegen</button>
         </div>
@@ -424,7 +424,7 @@
             <div class="club-page-header">
                 <div>
                     <h2>Social Media</h2>
-                    <p class="club-page-sub">Offizielle Kanäle und Profile der Sparte mit direkter Verlinkung.</p>
+                    <p class="club-page-sub">Offizielle Kanäle und Profile dieser Sparte mit direkter Verlinkung.</p>
                 </div>
                 <button type="button" class="btn btn-primary" id="openSocialMediaModalBtn">+ Social Media anlegen</button>
             </div>
@@ -765,8 +765,12 @@
         const params = new URLSearchParams(window.location.search);
         const qDept = params.get("dept");
         if (qDept) return String(qDept).trim();
-        const ctxDeptId = window.parent?.__activeDepartmentContext?.departmentId || window.__activeDepartmentContext?.departmentId;
+        const ctxDeptId = window.parent?.__activeDepartmentContext?.deptId || window.parent?.__activeDepartmentContext?.departmentId || window.__activeDepartmentContext?.deptId || window.__activeDepartmentContext?.departmentId;
         if (ctxDeptId) return String(ctxDeptId).trim();
+        try {
+            const sDept = sessionStorage.getItem("activeDeptId");
+            if (sDept) return String(sDept).trim();
+        } catch (_) {}
         return DEFAULT_DEPARTMENT_ID;
     }
 
@@ -869,25 +873,6 @@
         overlayEl.classList.remove("open");
         syncModalOverlayState();
     }
-
-    window.addEventListener("message", (event) => {
-        const data = event.data;
-        if (!data || typeof data !== "object") return;
-        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalOffset") {
-            const clampedTop = Math.min(Math.max(16, Number(data.topPx) || 24), 120);
-            document.documentElement.style.setProperty("--host-modal-top", `${clampedTop}px`);
-        }
-        if (data.type === "teamplay:userSession" && data.user) {
-            currentUser = {
-                uid: data.user.uid || currentUser.uid,
-                email: data.user.email || currentUser.email,
-                name: data.user.name || data.user.displayName || currentUser.name
-            };
-            renderAttendeesModal();
-            renderPollVotersModal();
-            if (activeClubSubTab === "polls") renderPollsTab();
-        }
-    });
 
     function loadLocalState() {
         try {
@@ -1106,6 +1091,21 @@
         };
     }
 
+    function updateDepartmentSubtitles() {
+        const dept = getActiveDepartmentObj();
+        const linksSub = document.getElementById("linksDepartmentSub");
+        if (linksSub) {
+            linksSub.textContent = `Nützliche Webseiten und Portale der Sparte ${dept.name} (neueste zuerst).`;
+        }
+    }
+
+    function belongsToActiveDepartment(item) {
+        if (!item || typeof item !== "object") return false;
+        const itemDeptId = String(item.departmentId || "").trim();
+        if (!itemDeptId) return false;
+        return itemDeptId === String(activeDepartmentId || "").trim();
+    }
+
     function getDepartmentSchedules() {
         return trainingSchedules.filter(sch => sch && (sch.departmentId || DEFAULT_DEPARTMENT_ID) === activeDepartmentId);
     }
@@ -1128,6 +1128,8 @@
         document.getElementById("clubLinksPanel").classList.toggle("hidden", activeClubSubTab !== "links");
         document.title = `Mein Verein – ${CLUB_TAB_LABELS[activeClubSubTab]}`;
 
+        updateDepartmentSubtitles();
+
         if (activeClubSubTab === "training") renderClubView();
         else if (activeClubSubTab === "polls") renderPollsTab();
         else if (activeClubSubTab === "birthdays") renderBirthdaysTab();
@@ -1141,6 +1143,39 @@
 
     document.querySelectorAll("[data-club-tab]").forEach(btn => {
         btn.addEventListener("click", () => switchClubSubTab(btn.dataset.clubTab));
+    });
+
+    window.addEventListener("message", (event) => {
+        const data = event.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalOffset") {
+            const clampedTop = Math.min(Math.max(16, Number(data.topPx) || 24), 120);
+            document.documentElement.style.setProperty("--host-modal-top", `${clampedTop}px`);
+        }
+        if (data.type === "teamplay:userSession" && data.user) {
+            currentUser = {
+                uid: data.user.uid || currentUser.uid,
+                email: data.user.email || currentUser.email,
+                name: data.user.name || data.user.displayName || currentUser.name
+            };
+            renderAttendeesModal();
+            renderPollVotersModal();
+            if (activeClubSubTab === "polls") renderPollsTab();
+        }
+        if (data.type === "teamplay:refresh" || data.type === "teamplay:rolesSynced") {
+            const nextDeptId = String(data.deptId || getActiveDepartmentId() || DEFAULT_DEPARTMENT_ID).trim();
+            const deptChanged = nextDeptId !== activeDepartmentId;
+            activeDepartmentId = nextDeptId;
+            try { sessionStorage.setItem("activeDeptId", activeDepartmentId); } catch (_) {}
+            if (deptChanged) {
+                linksList = [];
+                socialMediaList = [];
+                trainingSessions = [];
+                pollsList = [];
+                downloadsList = [];
+            }
+            syncFromFirebase();
+        }
     });
 
     function renderHallsSelect() {
@@ -1933,8 +1968,18 @@
         const url = normalizeWebUrl(linkUrlInput.value);
         if (!description) { setFeedback("linkFeedback", "Bitte eine Beschreibung eingeben.", true); return; }
         if (!url) { setFeedback("linkFeedback", "Bitte eine gültige Web-URL eingeben.", true); return; }
+        const deptObj = getActiveDepartmentObj();
         const id = "lnk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        const item = { id, description, url, createdAt: Date.now(), createdBy: currentUser.uid, createdByName: getCurrentUserDisplayName() };
+        const item = {
+            id,
+            description,
+            url,
+            departmentId: activeDepartmentId,
+            departmentName: deptObj.name,
+            createdAt: Date.now(),
+            createdBy: currentUser.uid,
+            createdByName: getCurrentUserDisplayName()
+        };
         linksList.push(item);
         saveLocalState();
         const clubId = getActiveClubId();
@@ -1945,10 +1990,12 @@
     });
 
     function renderLinksTab() {
+        updateDepartmentSubtitles();
         const container = document.getElementById("linksListContainer"); if (!container) return;
         container.innerHTML = "";
-        const sorted = linksList.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Links angelegt.</p></div>'; return; }
+        const scopedLinks = linksList.filter(belongsToActiveDepartment);
+        const sorted = scopedLinks.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Links für diese Sparte angelegt.</p></div>'; return; }
         sorted.forEach(item => {
             const safeUrl = normalizeWebUrl(item.url);
             const card = document.createElement("div"); card.className = "link-card";
@@ -1960,10 +2007,11 @@
             const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Link löschen";
             delBtn.onclick = async () => {
                 if (!confirm(`Link „${item.description || item.url}“ wirklich löschen?`)) return;
-                linksList = linksList.filter(l => l.id !== item.id);
+                const itemDeptId = item.departmentId || activeDepartmentId;
+                linksList = linksList.filter(l => !(l.id === item.id && (l.departmentId || activeDepartmentId) === itemDeptId));
                 saveLocalState();
                 const clubId = getActiveClubId();
-                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/links/${item.id}`); } catch (_) {} }
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/links/${item.id}`); } catch (_) {} }
                 renderLinksTab();
             };
             actions.appendChild(delBtn); card.appendChild(actions);
@@ -2020,9 +2068,22 @@
         const rawPath = socialPathInput.value.trim();
         const { url, handle } = normalizeSocialProfileUrl(platform, rawPath);
         if (!url) { setFeedback("socialMediaFeedback", "Bitte einen gültigen Profilpfad oder eine URL eingeben.", true); return; }
+        const deptObj = getActiveDepartmentObj();
         const id = "soc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
         const meta = SOCIAL_PLATFORMS[platform] || { label: platform };
-        const item = { id, platform, platformLabel: meta.label, path: rawPath, handle: handle || rawPath, url, createdAt: Date.now(), createdBy: currentUser.uid, createdByName: getCurrentUserDisplayName() };
+        const item = {
+            id,
+            platform,
+            platformLabel: meta.label,
+            path: rawPath,
+            handle: handle || rawPath,
+            url,
+            departmentId: activeDepartmentId,
+            departmentName: deptObj.name,
+            createdAt: Date.now(),
+            createdBy: currentUser.uid,
+            createdByName: getCurrentUserDisplayName()
+        };
         socialMediaList.push(item);
         saveLocalState();
         const clubId = getActiveClubId();
@@ -2035,8 +2096,9 @@
     function renderSocialMediaTab() {
         const container = document.getElementById("socialMediaListContainer"); if (!container) return;
         container.innerHTML = "";
-        const sorted = socialMediaList.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Social-Media-Profile hinterlegt.</p></div>'; return; }
+        const scopedSocial = socialMediaList.filter(belongsToActiveDepartment);
+        const sorted = scopedSocial.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (!sorted.length) { container.innerHTML = '<div class="panel-card"><p style="color:var(--text-muted); margin:0;">Noch keine Social-Media-Profile für diese Sparte hinterlegt.</p></div>'; return; }
         sorted.forEach(item => {
             const key = item.platform || "facebook";
             const meta = SOCIAL_PLATFORMS[key] || { label: item.platformLabel || "Social Media", color: "#0b5ba8" };
@@ -2051,10 +2113,11 @@
             const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Profil löschen";
             delBtn.onclick = async () => {
                 if (!confirm(`${meta.label}-Profil wirklich löschen?`)) return;
-                socialMediaList = socialMediaList.filter(s => s.id !== item.id);
+                const itemDeptId = item.departmentId || activeDepartmentId;
+                socialMediaList = socialMediaList.filter(s => !(s.id === item.id && (s.departmentId || activeDepartmentId) === itemDeptId));
                 saveLocalState();
                 const clubId = getActiveClubId();
-                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/socialMedia/${item.id}`); } catch (_) {} }
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/socialMedia/${item.id}`); } catch (_) {} }
                 renderSocialMediaTab();
             };
             card.appendChild(delBtn);
@@ -2108,8 +2171,23 @@
                         pollsList = Object.entries(deptData.polls).map(([id, p]) => ({ id, ...(p || {}) }));
                     }
                     if (deptData.downloads) downloadsList = Object.values(deptData.downloads);
-                    if (deptData.links) linksList = Object.entries(deptData.links).map(([id, v]) => ({ id, ...(v || {}) }));
-                    if (deptData.socialMedia) socialMediaList = Object.entries(deptData.socialMedia).map(([id, v]) => ({ id, ...(v || {}) }));
+                    if (deptData.links) {
+                        linksList = Object.entries(deptData.links)
+                            .map(([id, v]) => ({ id, ...(v || {}), departmentId: v?.departmentId || activeDepartmentId }))
+                            .filter(belongsToActiveDepartment);
+                    } else {
+                        linksList = linksList.filter(belongsToActiveDepartment);
+                    }
+                    if (deptData.socialMedia) {
+                        socialMediaList = Object.entries(deptData.socialMedia)
+                            .map(([id, v]) => ({ id, ...(v || {}), departmentId: v?.departmentId || activeDepartmentId }))
+                            .filter(belongsToActiveDepartment);
+                    } else {
+                        socialMediaList = socialMediaList.filter(belongsToActiveDepartment);
+                    }
+                } else {
+                    linksList = linksList.filter(belongsToActiveDepartment);
+                    socialMediaList = socialMediaList.filter(belongsToActiveDepartment);
                 }
             }
             saveLocalState();
