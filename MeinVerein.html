@@ -610,8 +610,8 @@
         <h2 id="docPreviewTitle">Vorschau</h2>
         <div class="preview-frame-wrap" id="docPreviewBody"></div>
         <div class="modal-actions">
-            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
-            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" data-allow-readonly="true" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal" data-allow-readonly="true">Schließen</button>
         </div>
     </div>
 </div>
@@ -772,6 +772,89 @@
             if (sDept) return String(sDept).trim();
         } catch (_) {}
         return DEFAULT_DEPARTMENT_ID;
+    }
+
+    function normalizeRole(role) {
+        const r = String(role || "").toLowerCase().trim();
+        if (["reader", "leser", "read", "readonly", "read-only", "viewer", "mitglied_lesend"].includes(r)) return "reader";
+        if (["admin", "verein_admin", "club_admin", "owner"].includes(r)) return "admin";
+        if (["vorstand", "board", "president"].includes(r)) return "vorstand";
+        if (["kassenwart", "treasurer"].includes(r)) return "kassenwart";
+        if (["spartenleiter", "department_lead", "dept_lead"].includes(r)) return "spartenleiter";
+        if (["captain", "kapitän", "kapitaen"].includes(r)) return "captain";
+        return r || "reader";
+    }
+
+    let hostEffectiveRole = "";
+    let hostReadOnlyFlag = null;
+
+    function resolveEffectiveRole() {
+        const params = new URLSearchParams(window.location.search);
+        const qRole = params.get("role");
+        const qRo = params.get("readonly") || params.get("readOnly");
+        if (qRo === "1" || qRo === "true") return "reader";
+        if (hostReadOnlyFlag === true) return "reader";
+        if (hostEffectiveRole) return normalizeRole(hostEffectiveRole);
+        if (qRole) return normalizeRole(qRole);
+
+        const ctx = window.parent?.__activeDepartmentContext || window.__activeDepartmentContext || {};
+        if (ctx.readOnly === true || ctx.isReadOnly === true) return "reader";
+        const s = loadUserSession();
+        const cId = getActiveClubId();
+        const dId = getActiveDepartmentId();
+        const candidate =
+            ctx.deptRole
+            || ctx.role
+            || s?.departmentRoles?.[dId]
+            || s?.memberships?.[cId]?.role
+            || s?.role
+            || "admin";
+        return normalizeRole(candidate);
+    }
+
+    function isReadOnlyUser() {
+        return resolveEffectiveRole() === "reader";
+    }
+
+    function canManageLinks() {
+        return !isReadOnlyUser();
+    }
+
+    function canManageDownloads() {
+        return !isReadOnlyUser();
+    }
+
+    function canManageTraining() {
+        return !isReadOnlyUser();
+    }
+
+    function canManagePolls() {
+        return !isReadOnlyUser();
+    }
+
+    function applyRolePermissionsUI() {
+        const readOnly = isReadOnlyUser();
+        const canLinks = canManageLinks();
+        const canDownloads = canManageDownloads();
+        const canTraining = canManageTraining();
+        const canPolls = canManagePolls();
+
+        document.body.classList.toggle("is-readonly", readOnly);
+
+        const openSpecialTrainingBtn = document.getElementById("openSpecialTrainingBtn");
+        if (openSpecialTrainingBtn) openSpecialTrainingBtn.classList.toggle("hidden", !canTraining);
+
+        const openCreatePollBtn = document.getElementById("openCreatePollBtn");
+        if (openCreatePollBtn) openCreatePollBtn.classList.toggle("hidden", !canPolls);
+
+        const openUploadDownloadBtn = document.getElementById("openUploadDownloadBtn");
+        if (openUploadDownloadBtn) openUploadDownloadBtn.classList.toggle("hidden", !canDownloads);
+
+        const openCreateLinkBtn = document.getElementById("openCreateLinkBtn");
+        if (openCreateLinkBtn) openCreateLinkBtn.classList.toggle("hidden", !canLinks);
+
+        const openSocialMediaModalBtn = document.getElementById("openSocialMediaModalBtn");
+        if (openSocialMediaModalBtn) openSocialMediaModalBtn.classList.toggle("hidden", !canLinks);
     }
 
     function escapeHtml(str) {
@@ -1099,7 +1182,7 @@
         }
         const downloadsSub = document.getElementById("downloadsDepartmentSub");
         if (downloadsSub) {
-            downloadsSub.textContent = `Dokumente der Sparte ${dept.name} werden nach Ablauf des festgelegten Datums automatisch entfernt.`;
+            downloadsSub.textContent = `Dokumente dieser Sparte werden nach Ablauf des festgelegten Datums automatisch entfernt.`;
         }
     }
 
@@ -1132,6 +1215,7 @@
         document.getElementById("clubLinksPanel").classList.toggle("hidden", activeClubSubTab !== "links");
         document.title = `Mein Verein – ${CLUB_TAB_LABELS[activeClubSubTab]}`;
 
+        applyRolePermissionsUI();
         updateDepartmentSubtitles();
 
         if (activeClubSubTab === "training") renderClubView();
@@ -1162,11 +1246,25 @@
                 email: data.user.email || currentUser.email,
                 name: data.user.name || data.user.displayName || currentUser.name
             };
+            if (data.user.role) hostEffectiveRole = String(data.user.role);
+            if (typeof data.user.readOnly === "boolean") hostReadOnlyFlag = data.user.readOnly;
+            applyRolePermissionsUI();
             renderAttendeesModal();
             renderPollVotersModal();
             if (activeClubSubTab === "polls") renderPollsTab();
+            if (activeClubSubTab === "downloads") renderDownloadsTab();
+            if (activeClubSubTab === "links") { renderLinksTab(); renderSocialMediaTab(); }
+        }
+        if (data.type === "teamplay:permissions" || data.type === "teamplay:role") {
+            if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
+            if (typeof data.readOnly === "boolean") hostReadOnlyFlag = data.readOnly;
+            applyRolePermissionsUI();
+            if (activeClubSubTab === "downloads") renderDownloadsTab();
+            if (activeClubSubTab === "links") { renderLinksTab(); renderSocialMediaTab(); }
         }
         if (data.type === "teamplay:refresh" || data.type === "teamplay:rolesSynced") {
+            if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
+            if (typeof data.readOnly === "boolean") hostReadOnlyFlag = data.readOnly;
             const nextDeptId = String(data.deptId || getActiveDepartmentId() || DEFAULT_DEPARTMENT_ID).trim();
             const deptChanged = nextDeptId !== activeDepartmentId;
             activeDepartmentId = nextDeptId;
@@ -1178,6 +1276,7 @@
                 pollsList = [];
                 downloadsList = [];
             }
+            applyRolePermissionsUI();
             syncFromFirebase();
         }
     });
@@ -1404,6 +1503,7 @@
     }
 
     async function cancelOrDeleteTrainingSession(session) {
+        if (!canManageTraining()) return;
         const clubId = getActiveClubId();
         if (session.isSpecial) {
             if (!confirm("Sondertraining wirklich löschen?")) return;
@@ -1514,14 +1614,18 @@
                     listBtn.textContent = `Teilnehmer (${displayCount})`;
                     listBtn.onclick = () => openAttendeesModal(s.key, s);
 
-                    const delBtn = document.createElement("button");
-                    delBtn.type = "button";
-                    delBtn.className = "btn btn-danger training-btn-compact";
-                    delBtn.textContent = "✕";
-                    delBtn.title = s.isSpecial ? "Sondertraining löschen" : "Trainingstermin als ausgefallen löschen";
-                    delBtn.onclick = () => cancelOrDeleteTrainingSession(s);
+                    actions.append(joinBtn, listBtn);
 
-                    actions.append(joinBtn, listBtn, delBtn);
+                    if (canManageTraining()) {
+                        const delBtn = document.createElement("button");
+                        delBtn.type = "button";
+                        delBtn.className = "btn btn-danger training-btn-compact";
+                        delBtn.textContent = "✕";
+                        delBtn.title = s.isSpecial ? "Sondertraining löschen" : "Trainingstermin als ausgefallen löschen";
+                        delBtn.onclick = () => cancelOrDeleteTrainingSession(s);
+                        actions.appendChild(delBtn);
+                    }
+
                     top.append(left, actions);
                     card.appendChild(top);
                     cell.appendChild(card);
@@ -1540,6 +1644,7 @@
 
     const trainingModal = document.getElementById("trainingModal");
     document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => {
+        if (!canManageTraining()) return;
         renderHallsSelect();
         document.getElementById("trainingDate").value = formatDateISO(new Date());
         openModalOverlay(trainingModal);
@@ -1547,6 +1652,7 @@
     document.getElementById("closeTrainingModal").addEventListener("click", () => closeModalOverlay(trainingModal));
     document.getElementById("trainingForm").addEventListener("submit", async e => {
         e.preventDefault();
+        if (!canManageTraining()) return;
         const date = document.getElementById("trainingDate").value;
         const startTime = document.getElementById("trainingStart").value;
         const endTime = document.getElementById("trainingEnd").value;
@@ -1598,10 +1704,15 @@
     }
     document.getElementById("addPollOptionBtn").addEventListener("click", () => { if (pollOptionCount < POLL_MAX_OPTIONS) { pollOptionCount++; renderPollOptionInputs(); } });
     document.getElementById("removePollOptionBtn").addEventListener("click", () => { if (pollOptionCount > POLL_MIN_OPTIONS) { pollOptionCount--; renderPollOptionInputs(); } });
-    document.getElementById("openCreatePollBtn").addEventListener("click", () => { setFeedback("pollFeedback", ""); openModalOverlay(pollCreateModal); });
+    document.getElementById("openCreatePollBtn").addEventListener("click", () => {
+        if (!canManagePolls()) return;
+        setFeedback("pollFeedback", "");
+        openModalOverlay(pollCreateModal);
+    });
     document.getElementById("closePollCreateModal").addEventListener("click", () => closeModalOverlay(pollCreateModal));
     document.getElementById("pollCreateForm").addEventListener("submit", async e => {
         e.preventDefault();
+        if (!canManagePolls()) return;
         const question = document.getElementById("pollQuestion").value.trim();
         const endsAt = new Date(`${document.getElementById("pollEndDate").value}T${document.getElementById("pollEndTime").value || "23:59"}:00`).getTime();
         const allowMultiple = document.getElementById("pollAllowMultiple").checked;
@@ -1744,17 +1855,19 @@
                 choicesWrap.appendChild(btn);
             });
             card.appendChild(choicesWrap);
-            const footer = document.createElement("div"); footer.className = "poll-card-footer";
-            const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Umfrage löschen"; del.style.padding = "0.28rem 0.6rem";
-            del.onclick = async () => {
-                if (!confirm("Umfrage wirklich löschen?")) return;
-                pollsList = pollsList.filter(p => p.id !== poll.id);
-                saveLocalState();
-                const clubId = getActiveClubId();
-                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}`); } catch (_) {} }
-                renderPollsTab();
-            };
-            footer.appendChild(del); card.appendChild(footer);
+            if (canManagePolls()) {
+                const footer = document.createElement("div"); footer.className = "poll-card-footer";
+                const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Umfrage löschen"; del.style.padding = "0.28rem 0.6rem";
+                del.onclick = async () => {
+                    if (!confirm("Umfrage wirklich löschen?")) return;
+                    pollsList = pollsList.filter(p => p.id !== poll.id);
+                    saveLocalState();
+                    const clubId = getActiveClubId();
+                    if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}`); } catch (_) {} }
+                    renderPollsTab();
+                };
+                footer.appendChild(del); card.appendChild(footer);
+            }
             container.appendChild(card);
         });
     }
@@ -1852,7 +1965,7 @@
         downloadsList = downloadsList.filter(d => !(d?.id && d.expiresAt && d.expiresAt < todayIso));
         saveLocalState();
         const clubId = getActiveClubId();
-        if (clubId) {
+        if (clubId && canManageDownloads()) {
             for (const d of expired) {
                 const deptId = d.departmentId || activeDepartmentId;
                 try { await dbDelete(`/clubs/${clubId}/departments/${deptId}/downloads/${d.id}`); } catch (_) {}
@@ -1882,6 +1995,7 @@
 
     const downloadUploadModal = document.getElementById("downloadUploadModal");
     document.getElementById("openUploadDownloadBtn").addEventListener("click", () => {
+        if (!canManageDownloads()) return;
         document.getElementById("downloadExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
         setFeedback("downloadFeedback", "");
         openModalOverlay(downloadUploadModal);
@@ -1889,6 +2003,7 @@
     document.getElementById("closeDownloadUploadModal").addEventListener("click", () => closeModalOverlay(downloadUploadModal));
     document.getElementById("downloadUploadForm").addEventListener("submit", e => {
         e.preventDefault();
+        if (!canManageDownloads()) return;
         const file = document.getElementById("downloadFile").files?.[0]; if (!file) return;
         if (file.size > MAX_DOWNLOAD_BYTES) { setFeedback("downloadFeedback", "Datei ist größer als 2 MB.", true); return; }
         const reader = new FileReader();
@@ -1919,6 +2034,7 @@
     });
 
     function renderDownloadsTab() {
+        applyRolePermissionsUI();
         updateDepartmentSubtitles();
         cleanupExpiredDownloads();
         const container = document.getElementById("downloadsListContainer"); container.innerHTML = "";
@@ -1940,9 +2056,14 @@
             const expiryText = item.expiresAt ? `Gültig bis ${formatDateDE(item.expiresAt)}` : "";
             row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || "Dokument")}${badgeHtml}</div>${expiryText ? `<div class="download-meta">${escapeHtml(expiryText)}</div>` : ""}</div>`;
             const actions = document.createElement("div"); actions.className = "download-actions";
-            const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn btn-primary"; openBtn.textContent = "Öffnen"; openBtn.onclick = () => openDownloadPreview(item);
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn btn-primary";
+            openBtn.dataset.allowReadonly = "true";
+            openBtn.textContent = "Öffnen";
+            openBtn.onclick = () => openDownloadPreview(item);
             actions.appendChild(openBtn);
-            if (item._origin === "department") {
+            if (item._origin === "department" && canManageDownloads()) {
                 const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Löschen";
                 del.onclick = async () => {
                     if (!confirm("Dokument wirklich löschen?")) return;
@@ -1975,6 +2096,7 @@
     }
 
     document.getElementById("openCreateLinkBtn").addEventListener("click", () => {
+        if (!canManageLinks()) return;
         setFeedback("linkFeedback", "");
         linkCreateForm.reset();
         openModalOverlay(linkCreateModal);
@@ -1983,6 +2105,7 @@
     document.getElementById("closeLinkCreateModal").addEventListener("click", () => closeModalOverlay(linkCreateModal));
     linkCreateForm.addEventListener("submit", async e => {
         e.preventDefault();
+        if (!canManageLinks()) return;
         const description = linkDescriptionInput.value.trim();
         const url = normalizeWebUrl(linkUrlInput.value);
         if (!description) { setFeedback("linkFeedback", "Bitte eine Beschreibung eingeben.", true); return; }
@@ -2009,6 +2132,7 @@
     });
 
     function renderLinksTab() {
+        applyRolePermissionsUI();
         updateDepartmentSubtitles();
         const container = document.getElementById("linksListContainer"); if (!container) return;
         container.innerHTML = "";
@@ -2019,21 +2143,23 @@
             const safeUrl = normalizeWebUrl(item.url);
             const card = document.createElement("div"); card.className = "link-card";
             const main = document.createElement("div"); main.className = "link-card-main";
-            const linkEl = document.createElement("a"); linkEl.className = "link-card-title"; linkEl.href = safeUrl || "#"; linkEl.target = "_blank"; linkEl.rel = "noopener noreferrer"; linkEl.textContent = item.description || item.url || "Link";
+            const linkEl = document.createElement("a"); linkEl.className = "link-card-title"; linkEl.href = safeUrl || "#"; linkEl.target = "_blank"; linkEl.rel = "noopener noreferrer"; linkEl.dataset.allowReadonly = "true"; linkEl.textContent = item.description || item.url || "Link";
             main.appendChild(linkEl); card.appendChild(main);
 
-            const actions = document.createElement("div"); actions.className = "link-card-actions";
-            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Link löschen";
-            delBtn.onclick = async () => {
-                if (!confirm(`Link „${item.description || item.url}“ wirklich löschen?`)) return;
-                const itemDeptId = item.departmentId || activeDepartmentId;
-                linksList = linksList.filter(l => !(l.id === item.id && (l.departmentId || activeDepartmentId) === itemDeptId));
-                saveLocalState();
-                const clubId = getActiveClubId();
-                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/links/${item.id}`); } catch (_) {} }
-                renderLinksTab();
-            };
-            actions.appendChild(delBtn); card.appendChild(actions);
+            if (canManageLinks()) {
+                const actions = document.createElement("div"); actions.className = "link-card-actions";
+                const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Link löschen";
+                delBtn.onclick = async () => {
+                    if (!confirm(`Link „${item.description || item.url}“ wirklich löschen?`)) return;
+                    const itemDeptId = item.departmentId || activeDepartmentId;
+                    linksList = linksList.filter(l => !(l.id === item.id && (l.departmentId || activeDepartmentId) === itemDeptId));
+                    saveLocalState();
+                    const clubId = getActiveClubId();
+                    if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/links/${item.id}`); } catch (_) {} }
+                    renderLinksTab();
+                };
+                actions.appendChild(delBtn); card.appendChild(actions);
+            }
             container.appendChild(card);
         });
     }
@@ -2071,6 +2197,7 @@
     }
 
     document.getElementById("openSocialMediaModalBtn").addEventListener("click", () => {
+        if (!canManageLinks()) return;
         setFeedback("socialMediaFeedback", "");
         socialMediaForm.reset();
         socialPlatformSelect.value = "instagram";
@@ -2083,6 +2210,7 @@
 
     socialMediaForm.addEventListener("submit", async e => {
         e.preventDefault();
+        if (!canManageLinks()) return;
         const platform = socialPlatformSelect.value;
         const rawPath = socialPathInput.value.trim();
         const { url, handle } = normalizeSocialProfileUrl(platform, rawPath);
@@ -2113,6 +2241,7 @@
     });
 
     function renderSocialMediaTab() {
+        applyRolePermissionsUI();
         const container = document.getElementById("socialMediaListContainer"); if (!container) return;
         container.innerHTML = "";
         const scopedSocial = socialMediaList.filter(belongsToActiveDepartment);
@@ -2123,23 +2252,25 @@
             const meta = SOCIAL_PLATFORMS[key] || { label: item.platformLabel || "Social Media", color: "#0b5ba8" };
             const safeUrl = normalizeWebUrl(item.url) || "#";
             const card = document.createElement("div"); card.className = "social-card";
-            const linkEl = document.createElement("a"); linkEl.className = "social-card-link"; linkEl.href = safeUrl; linkEl.target = "_blank"; linkEl.rel = "noopener noreferrer";
+            const linkEl = document.createElement("a"); linkEl.className = "social-card-link"; linkEl.href = safeUrl; linkEl.target = "_blank"; linkEl.rel = "noopener noreferrer"; linkEl.dataset.allowReadonly = "true";
             const badge = document.createElement("span"); badge.className = "social-icon-badge"; badge.style.setProperty("--social-color", meta.color); badge.innerHTML = getSocialIconSvg(key);
             const textWrap = document.createElement("span"); textWrap.className = "social-card-meta";
             textWrap.innerHTML = `<span class="social-card-platform">${escapeHtml(meta.label)}</span><span class="social-card-handle">${escapeHtml(item.handle || item.path || safeUrl)}</span>`;
             linkEl.append(badge, textWrap); card.appendChild(linkEl);
 
-            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Profil löschen";
-            delBtn.onclick = async () => {
-                if (!confirm(`${meta.label}-Profil wirklich löschen?`)) return;
-                const itemDeptId = item.departmentId || activeDepartmentId;
-                socialMediaList = socialMediaList.filter(s => !(s.id === item.id && (s.departmentId || activeDepartmentId) === itemDeptId));
-                saveLocalState();
-                const clubId = getActiveClubId();
-                if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/socialMedia/${item.id}`); } catch (_) {} }
-                renderSocialMediaTab();
-            };
-            card.appendChild(delBtn);
+            if (canManageLinks()) {
+                const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger link-delete-btn"; delBtn.textContent = "✕"; delBtn.title = "Profil löschen";
+                delBtn.onclick = async () => {
+                    if (!confirm(`${meta.label}-Profil wirklich löschen?`)) return;
+                    const itemDeptId = item.departmentId || activeDepartmentId;
+                    socialMediaList = socialMediaList.filter(s => !(s.id === item.id && (s.departmentId || activeDepartmentId) === itemDeptId));
+                    saveLocalState();
+                    const clubId = getActiveClubId();
+                    if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/socialMedia/${item.id}`); } catch (_) {} }
+                    renderSocialMediaTab();
+                };
+                card.appendChild(delBtn);
+            }
             container.appendChild(card);
         });
     }
@@ -2171,6 +2302,18 @@
                     clubUsersMap = (usersData && typeof usersData === "object") ? usersData : {};
                 } catch (_) {
                     clubUsersMap = {};
+                }
+            }
+
+            const sessionUid = currentUser?.uid || loadUserSession()?.uid;
+            const sessionEmailKey = currentUser?.email ? emailToKey(currentUser.email) : "";
+            const userRecord = clubUsersMap?.[sessionUid]
+                || (sessionEmailKey ? Object.entries(clubUsersMap).find(([k, v]) => k === sessionEmailKey || (v?.email && emailToKey(v.email) === sessionEmailKey))?.[1] : null);
+            if (userRecord && typeof userRecord === "object") {
+                const deptRole = userRecord.departmentRoles?.[activeDepartmentId];
+                const clubRole = userRecord.role || userRecord.memberships?.[clubId]?.role;
+                if (deptRole || clubRole) {
+                    hostEffectiveRole = String(deptRole || clubRole);
                 }
             }
 
@@ -2217,6 +2360,7 @@
                 }
             }
             saveLocalState();
+            applyRolePermissionsUI();
             renderHallsSelect();
             switchClubSubTab(activeClubSubTab);
             renderAttendeesModal();
@@ -2226,6 +2370,7 @@
     }
 
     initPollDefaults();
+    applyRolePermissionsUI();
     renderHallsSelect();
     switchClubSubTab("training");
     syncFromFirebase();
