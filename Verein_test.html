@@ -445,7 +445,6 @@
                 </div>
 
                 <div class="profile-feedback" id="scheduleFeedback"></div>
-                <ul class="schedule-list" id="trainingScheduleList"></ul>
             </div>
         </section>
 
@@ -958,7 +957,7 @@
         if (activeTab === "verwaltung") { renderClubProfile(); renderLogoAndTheme(); }
         else if (activeTab === "sparten") renderDepartmentsManageList();
         else if (activeTab === "sportstaetten") renderHalls();
-        else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderHallWeekCalendar(); renderTrainingSchedules(); }
+        else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderHallWeekCalendar(); }
         else if (activeTab === "dokumente") renderClubDocuments();
 
         setTimeout(notifyHostHeight, 80);
@@ -1546,7 +1545,6 @@
         saveState();
         closeScheduleModal();
         renderHallWeekCalendar();
-        renderTrainingSchedules();
         const clubId = getActiveClubId();
         if (clubId) { try { await dbDelete(`/clubs/${clubId}/trainingSchedules/${id}`); } catch {} }
         setFeedback("scheduleFeedback", "Trainingszeit gelöscht.");
@@ -1633,28 +1631,6 @@
         });
     }
 
-    function renderTrainingSchedules() {
-        const list = document.getElementById("trainingScheduleList");
-        list.innerHTML = "";
-        if (!appState.trainingSchedules.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Regeltrainingszeiten hinterlegt.</li>'; return; }
-        const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
-        const sortedSchedules = appState.trainingSchedules.slice().sort(compareTrainingSchedules);
-        sortedSchedules.forEach(sch => {
-            const dept = deptMap.get(sch.departmentId) || { name: sch.departmentId || DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON };
-            const li = document.createElement("li"); li.className = "schedule-item";
-            const info = document.createElement("div");
-            info.innerHTML = `<strong>${weekdayNames[Number(sch.weekday)] ?? sch.weekday}</strong> · ${sch.startTime}–${sch.endTime} Uhr · ${escapeHtml(sch.hall)} <span class="doc-scope-pill">${escapeHtml(dept.icon)} ${escapeHtml(dept.name)}</span> <span style="color:var(--text-muted);">Für: ${escapeHtml(sch.targetGroup || "Alle")}</span>`;
-            const del = document.createElement("button"); del.type = "button"; del.className = "btn team-move-btn"; del.textContent = "✕";
-            del.onclick = async () => {
-                appState.trainingSchedules = appState.trainingSchedules.filter(item => item.id !== sch.id);
-                saveState(); renderHallWeekCalendar(); renderTrainingSchedules();
-                const clubId = getActiveClubId();
-                if (clubId) { try { await dbDelete(`/clubs/${clubId}/trainingSchedules/${sch.id}`); } catch {} }
-            };
-            li.append(info, del); list.appendChild(li);
-        });
-    }
-
     document.getElementById("trainingScheduleForm").addEventListener("submit", async e => {
         e.preventDefault();
         const departmentId = document.getElementById("scheduleDepartment").value || DEFAULT_DEPARTMENT_ID;
@@ -1685,7 +1661,6 @@
         closeScheduleModal();
         renderScheduleSelects();
         renderHallWeekCalendar();
-        renderTrainingSchedules();
         const clubId = getActiveClubId();
         if (clubId) { try { await dbPatch(`/clubs/${clubId}/trainingSchedules/${entry.id}`, entry); } catch {} }
         document.getElementById("scheduleTargetCustom").value = "";
@@ -1930,7 +1905,7 @@
             }
             saveState();
             renderClubProfile(); renderLogoAndTheme(); renderDepartmentsManageList(); renderHalls();
-            renderScheduleSelects(); renderHallWeekCalendar(); renderTrainingSchedules(); renderClubDocuments();
+            renderScheduleSelects(); renderHallWeekCalendar(); renderClubDocuments();
             setTimeout(notifyHostHeight, 100);
         } catch (err) { console.warn("Firebase-Sync Vereinsdaten fehlgeschlagen:", err); }
     }
