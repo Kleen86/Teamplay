@@ -203,7 +203,7 @@
                     <div class="panel-card">
                         <h2 id="pendingHeading">Offene Beitrittsanfragen</h2>
                         <p class="admin-note" id="pendingScopeNote">
-                            Spartenspezifische Beitrittsanfragen prüfen und <strong>Freigeben</strong> (Startrolle: <strong>Leser</strong>) oder <strong>Ablehnen</strong>.
+                            Spartenspezifische Beitrittsanfragen prüfen und <strong>Freigeben</strong> (Startrecht: <strong>Mitglied</strong>) oder <strong>Ablehnen</strong>.
                         </p>
                         <div class="profile-feedback" id="pendingFeedback"></div>
                         <div class="table-wrap">
@@ -580,6 +580,7 @@
         if (r === "kassenwart" || r === "treasurer") return "kassenwart";
         if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
         if (r === "captain") return "captain";
+        if (r === "member" || r === "mitglied") return "member";
         return "reader";
     }
 
@@ -590,7 +591,17 @@
         if (r === "kassenwart") return "Kassenwart";
         if (r === "spartenleiter") return "Spartenleiter";
         if (r === "captain") return "Captain";
+        if (r === "member") return "Mitglied";
         return "Leser";
+    }
+
+    function formatRequestRightLabel(reqData) {
+        const raw = reqData?.right || reqData?.requestedRight || reqData?.role || reqData?.requestedRole || "";
+        const cleaned = String(raw || "").trim();
+        if (!cleaned) return "Mitglied";
+        const lower = cleaned.toLowerCase();
+        if (lower === "reader" || lower === "leser" || lower === "member" || lower === "mitglied") return "Mitglied";
+        return formatRoleLabel(cleaned);
     }
 
     function sanitizeDepartmentList(list) {
@@ -724,10 +735,6 @@
         if (isReadOnlyEmbed) return false;
 
         const candidateRoles = getCandidateRolesForMatrix();
-        if (candidateRoles.some(r => normalizeRole(r) === "admin" && String(r).toLowerCase() === "admin")) {
-            // Falls die Matrix explizit einen Wert für Admin enthält, respektieren wir ihn; sonst true.
-        }
-
         const activeMatrix = hostPermissionMatrix
             || clubPermissionsMatrix
             || window.parent?.__permissionMatrix
@@ -1208,7 +1215,7 @@
         const canBlock = canBlockMembers();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
         document.getElementById("pendingScopeNote").innerHTML = (canApprove && canBlock)
-            ? `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Freigegebene Nutzer erhalten zunächst die Rolle <strong>Leser</strong> und werden danach in die Mitgliederliste aufgenommen.`
+            ? `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Freigegebene Nutzer erhalten zunächst das Recht <strong>Mitglied</strong> und werden danach in die Mitgliederliste aufgenommen.`
             : `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Buttons ohne Matrix-Recht (<strong>Beitrittsfreigaben</strong> / <strong>Mitglieder sperren</strong>) sind ausgegraut.`;
 
         const entries = getPendingEntriesForDepartment();
@@ -1218,8 +1225,9 @@
         }
         entries.forEach(([uid, reqData]) => {
             const reqKey = reqData.requestKey || uid;
+            const rightLabel = formatRequestRightLabel(reqData);
             const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${escapeHtml(formatPendingUserLabel(uid, reqData))}</td><td><span class="status-pending">Ausstehend · Rolle: Leser</span></td>`;
+            tr.innerHTML = `<td>${escapeHtml(formatPendingUserLabel(uid, reqData))}</td><td><span class="status-pending">Ausstehend<br>· ${escapeHtml(rightLabel)}</span></td>`;
             const tdAct = document.createElement("td");
             const wrap = document.createElement("div");
             wrap.className = "member-actions-cell";
@@ -1295,7 +1303,7 @@
                 };
                 renderPendingRequests();
                 renderMembers();
-                setFeedback("pendingFeedback", `${emailVal || uid} als Leser in ${deptLabel} freigegeben.`);
+                setFeedback("pendingFeedback", `${emailVal || uid} als ${rightLabel} in ${deptLabel} freigegeben.`);
             };
 
             const rejBtn = document.createElement("button");
