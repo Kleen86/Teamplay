@@ -1443,6 +1443,10 @@
                     const joinBtn = document.createElement("button");
                     joinBtn.type = "button";
                     joinBtn.className = (isJoined ? "btn btn-danger" : "btn btn-success") + " training-btn-compact";
+                    if (isJoined) {
+                        joinBtn.dataset.allowReadonly = "true";
+                        joinBtn.classList.add("training-leave-btn");
+                    }
                     joinBtn.textContent = isJoined ? "Abmelden" : "Teilnehmen";
                     joinBtn.onclick = () => toggleTrainingAttendance(s);
 
