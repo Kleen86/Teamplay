@@ -701,6 +701,7 @@
             usersMap?.[currentUserUid]?.role,
             permissionsMap?.[currentUserUid]?.departments?.[activeDepartmentId]?.role,
             permissionsMap?.[currentUserUid]?.role,
+            session?.role,
             currentRole,
             formatRoleLabel(currentRole)
         ];
@@ -800,7 +801,12 @@
             "approvals"
         ]);
         if (fromMatrix !== null) return fromMatrix;
-        return canManageDepartmentPermissions();
+        if (canManageDepartmentPermissions()) return true;
+        return !hostPermissionMatrix && !clubPermissionsMatrix;
+    }
+
+    function canManagePendingRequests() {
+        return canApproveJoinRequests();
     }
 
     function canBlockMembers() {
@@ -814,7 +820,8 @@
             "memberBlock"
         ]);
         if (fromMatrix !== null) return fromMatrix;
-        return canManageDepartmentPermissions();
+        if (canManageDepartmentPermissions()) return true;
+        return !hostPermissionMatrix && !clubPermissionsMatrix;
     }
 
     function getActiveDepartmentObj() {
@@ -1211,12 +1218,11 @@
         if (!tbody) return;
         tbody.innerHTML = "";
         const deptLabel = getDepartmentLabel(activeDepartmentId);
-        const canApprove = canApproveJoinRequests();
-        const canBlock = canBlockMembers();
+        const canApprove = canManagePendingRequests();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
-        document.getElementById("pendingScopeNote").innerHTML = (canApprove && canBlock)
+        document.getElementById("pendingScopeNote").innerHTML = canApprove
             ? `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Freigegebene Nutzer erhalten zunächst das Recht <strong>Mitglied</strong> und werden danach in die Mitgliederliste aufgenommen.`
-            : `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Buttons ohne Matrix-Recht (<strong>Beitrittsfreigaben</strong> / <strong>Mitglieder sperren</strong>) sind ausgegraut.`;
+            : `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Buttons ohne Matrix-Recht (<strong>Beitrittsfreigaben</strong>) sind ausgegraut.`;
 
         const entries = getPendingEntriesForDepartment();
         if (!entries.length) {
@@ -1242,7 +1248,7 @@
                 "Kein Recht „Beitrittsfreigaben“ in der Berechtigungsmatrix."
             );
             appBtn.onclick = async () => {
-                if (!canApproveJoinRequests() || !clubId) {
+                if (!canManagePendingRequests() || !clubId) {
                     setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
                     return;
                 }
@@ -1312,12 +1318,12 @@
             rejBtn.textContent = "Ablehnen";
             applyButtonDisabledState(
                 rejBtn,
-                !canBlock && !canApprove,
-                "Kein Recht „Mitglieder sperren“ / „Beitrittsfreigaben“ in der Berechtigungsmatrix."
+                !canApprove,
+                "Kein Recht „Beitrittsfreigaben“ in der Berechtigungsmatrix."
             );
             rejBtn.onclick = async () => {
-                if ((!canBlockMembers() && !canApproveJoinRequests()) || !clubId) {
-                    setFeedback("pendingFeedback", "Kein Recht zum Ablehnen/Sperren vorhanden.", true);
+                if (!canManagePendingRequests() || !clubId) {
+                    setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
                     return;
                 }
                 const patchPayload = {
