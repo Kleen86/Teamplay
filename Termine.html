@@ -563,7 +563,6 @@
             <select id="calendarTeamFilter" class="team-filter-select hidden" title="Sperrtermine öffnen" aria-label="Sperrtermine">
                 <option value="">Sperrtermine</option>
             </select>
-            <button type="button" class="btn btn-danger hidden" id="deleteSperrtermineBtn" title="Sperrtermine löschen">Sperrtermine löschen</button>
         </div>
         <div class="toolbar-group">
             <button type="button" class="btn" id="prevBtn">◀</button>
@@ -1251,18 +1250,15 @@
 
     function syncCalendarTeamFilterSelect() {
         const sel = document.getElementById("calendarTeamFilter");
-        const delBtn = document.getElementById("deleteSperrtermineBtn");
         const allowed = canEditCaptainColumns();
 
         sel.title = "Sperrtermine öffnen";
         sel.classList.toggle("hidden", !allowed);
-        delBtn.classList.toggle("hidden", !allowed);
 
         if (!allowed) {
             selectedCalendarTeam = "";
             sel.value = "";
             sel.classList.remove("has-selection");
-            delBtn.disabled = true;
             return;
         }
 
@@ -1284,12 +1280,6 @@
         }
 
         sel.classList.toggle("has-selection", Boolean(selectedCalendarTeam));
-
-        const matchingCount = teamSperrtermine.filter((sp) => {
-            if (!selectedCalendarTeam) return true;
-            return String(sp.team || "").trim().toLowerCase() === selectedCalendarTeam.toLowerCase();
-        }).length;
-        delBtn.disabled = matchingCount === 0;
     }
 
     function syncCaptainSperrtermineVisibility() {
@@ -1298,37 +1288,6 @@
 
     document.getElementById("calendarTeamFilter").addEventListener("change", (e) => {
         selectedCalendarTeam = String(e.target.value || "").trim();
-        syncCalendarTeamFilterSelect();
-        render();
-    });
-
-    document.getElementById("deleteSperrtermineBtn").addEventListener("click", async () => {
-        if (!canEditCaptainColumns()) return;
-        const targetTeam = selectedCalendarTeam;
-        const toDelete = teamSperrtermine.filter((sp) => {
-            if (!targetTeam) return true;
-            return String(sp.team || "").trim().toLowerCase() === targetTeam.toLowerCase();
-        });
-        if (!toDelete.length) return;
-
-        const msg = targetTeam
-            ? `Alle ${toDelete.length} Sperrtermine für „${targetTeam}“ wirklich löschen?`
-            : `Alle ${toDelete.length} Sperrtermine wirklich löschen?`;
-        if (!confirm(msg)) return;
-
-        const deleteIds = new Set(toDelete.map(x => x.id).filter(Boolean));
-        if (clubId) {
-            for (const sp of toDelete) {
-                if (!sp.id) continue;
-                try {
-                    await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/captainBlockedDates/${sp.id}`);
-                } catch (err) {
-                    console.warn("Firebase Sperrtermin-Löschen fehlgeschlagen:", err);
-                }
-            }
-        }
-        teamSperrtermine = teamSperrtermine.filter(sp => !deleteIds.has(sp.id));
-        saveLocalEvents();
         syncCalendarTeamFilterSelect();
         render();
     });
