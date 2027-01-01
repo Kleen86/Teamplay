@@ -375,6 +375,17 @@
             margin-bottom: 0.9rem;
             display: none;
         }
+        .team-sperre-alert-box {
+            background: #fef08a;
+            border: 1.5px solid #ca8a04;
+            color: #713f12;
+            padding: 0.7rem 0.8rem;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            margin-bottom: 0.9rem;
+            display: none;
+        }
         .modal textarea {
             padding: 0.52rem 0.65rem;
             border: 1px solid var(--crest-border);
@@ -585,6 +596,7 @@
         <div class="alert-box" id="sperreWarning">
             ⚠️ <strong>Halle gesperrt!</strong> In diesem Zeitraum ist die Halle gesperrt. Es können nur Auswärtsspiele eingetragen werden.
         </div>
+        <div class="team-sperre-alert-box" id="teamSperrterminAlert"></div>
         <form id="eventForm">
             <input type="hidden" id="eventId">
             <div class="form-group">
@@ -949,9 +961,21 @@
         return `${y}-${m}-${d}`;
     }
 
+    function normalizeDateToISO(value) {
+        const raw = String(value || "").trim();
+        if (!raw) return "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+        const deMatch = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (deMatch) {
+            return `${deMatch[3]}-${deMatch[2].padStart(2, "0")}-${deMatch[1].padStart(2, "0")}`;
+        }
+        return raw.slice(0, 10);
+    }
+
     function formatDateDE(iso) {
-        if (!iso || !iso.includes("-")) return iso || "";
-        const [y, m, d] = iso.split("-");
+        const norm = normalizeDateToISO(iso);
+        if (!norm || !norm.includes("-")) return iso || "";
+        const [y, m, d] = norm.split("-");
         return `${d}.${m}.${y}`;
     }
 
@@ -1020,16 +1044,18 @@
     function normalizeSperrtermine(raw, deptId) {
         const list = [];
         if (!raw) return list;
-        const arr = Array.isArray(raw) ? raw : Object.entries(raw).map(([id, val]) => ({ id, ...(val && typeof val === "object" ? val : {}) }));
+        const arr = Array.isArray(raw)
+            ? raw
+            : Object.entries(raw).map(([id, val]) => ({ id, ...(val && typeof val === "object" ? val : {}) }));
         arr.forEach((item) => {
             if (!item || typeof item !== "object") return;
             const itemDept = String(item.departmentId || item.deptId || deptId || DEFAULT_DEPARTMENT_ID).trim();
             if (deptId && item.departmentId && itemDept !== deptId) return;
-            const startDate = String(item.startDate || item.dateFrom || item.from || item.date || "").trim();
-            const endDate = String(item.endDate || item.dateTo || item.to || item.date || startDate).trim();
+            const startDate = normalizeDateToISO(item.startDate || item.dateFrom || item.from || item.date || item.datum || "");
+            const endDate = normalizeDateToISO(item.endDate || item.dateTo || item.to || item.date || item.datum || startDate);
             if (!startDate) return;
             const team = String(item.team || item.teamName || item.mannschaft || "").trim();
-            const reason = String(item.reason || item.title || item.note || item.label || "Sperrtermin").trim();
+            const reason = String(item.reason || item.title || item.note || item.label || item.grund || "Sperrtermin").trim();
             list.push({
                 id: item.id || `${startDate}_${team}`,
                 team,
@@ -1048,7 +1074,7 @@
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed.events)) events = parsed.events;
             if (Array.isArray(parsed.teams)) teams = normalizeTeamNames(parsed.teams);
-            if (Array.isArray(parsed.teamSperrtermine)) teamSperrtermine = parsed.teamSperrtermine;
+            if (Array.isArray(parsed.teamSperrtermine)) teamSperrtermine = normalizeSperrtermine(parsed.teamSperrtermine, activeDepartmentId);
             if (parsed.clubName) clubName = parsed.clubName;
         } catch (_) {}
     }
@@ -1083,37 +1109,47 @@
 
     function getEventsForDate(isoDate) {
         return events
-            .filter(e => e && e.date === isoDate)
+            .filter(e => e && normalizeDateToISO(e.date) === isoDate)
             .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
     }
 
-    function getTeamSperrtermineForDate(isoDate) {
-        if (!canSeeCaptainMenu() || !selectedCalendarTeam) return [];
-        const targetTeam = selectedCalendarTeam.trim().toLowerCase();
+    function getTeamSperrtermineForDateAndTeam(isoDate, teamName) {
+        if (!canSeeCaptainMenu()) return [];
+        const normDate = normalizeDateToISO(isoDate);
+        const targetTeam = String(teamName || "").trim().toLowerCase();
+        if (!normDate || !targetTeam) return [];
+
         const fromDedicated = teamSperrtermine.filter((sp) => {
             if (!sp || !sp.startDate) return false;
-            const end = sp.endDate || sp.startDate;
-            if (isoDate < sp.startDate || isoDate > end) return false;
+            const start = normalizeDateToISO(sp.startDate);
+            const end = normalizeDateToISO(sp.endDate || sp.startDate);
+            if (normDate < start || normDate > end) return false;
             const spTeam = String(sp.team || "").trim().toLowerCase();
             return !spTeam || spTeam === targetTeam;
         });
         if (fromDedicated.length) return fromDedicated;
 
         return events
-            .filter(ev => ev && ev.type === "Sperre" && ev.date === isoDate && String(ev.team || "").trim().toLowerCase() === targetTeam)
+            .filter(ev => ev && ev.type === "Sperre" && normalizeDateToISO(ev.date) === normDate && String(ev.team || "").trim().toLowerCase() === targetTeam)
             .map(ev => ({
                 id: ev.id,
                 team: ev.team,
-                startDate: ev.date,
-                endDate: ev.endDate || ev.date,
+                startDate: normalizeDateToISO(ev.date),
+                endDate: normalizeDateToISO(ev.endDate || ev.date),
                 reason: ev.note || ev.opponent || "Sperrtermin"
             }));
     }
 
+    function getTeamSperrtermineForDate(isoDate) {
+        if (!canSeeCaptainMenu() || !selectedCalendarTeam) return [];
+        return getTeamSperrtermineForDateAndTeam(isoDate, selectedCalendarTeam);
+    }
+
     function isHallBlocked(dateISO, startTime) {
+        const normDate = normalizeDateToISO(dateISO);
         return events.some(
             ev => ev.type === "Sperre"
-                && ev.date === dateISO
+                && normalizeDateToISO(ev.date) === normDate
                 && startTime >= (ev.time || "00:00")
                 && startTime <= (ev.endTime || "23:59")
         );
@@ -1521,9 +1557,11 @@
     /* Termin Modal */
     const eventModal = document.getElementById("eventModal");
     const eventType = document.getElementById("eventType");
+    const eventTeam = document.getElementById("eventTeam");
     const eventDate = document.getElementById("eventDate");
     const eventTime = document.getElementById("eventTime");
     const sperreWarning = document.getElementById("sperreWarning");
+    const teamSperrterminAlert = document.getElementById("teamSperrterminAlert");
 
     function updateModalUI() {
         const type = eventType.value;
@@ -1532,8 +1570,24 @@
         document.getElementById("eventOpponent").required = type !== "Sperre";
         const blocked = type === "Heim" && eventDate.value && eventTime.value && isHallBlocked(eventDate.value, eventTime.value);
         sperreWarning.style.display = blocked ? "block" : "none";
+
+        const activeTeam = type === "Sperre" ? "" : String(eventTeam.value || "").trim();
+        const matches = (type !== "Sperre" && eventDate.value && activeTeam)
+            ? getTeamSperrtermineForDateAndTeam(eventDate.value, activeTeam)
+            : [];
+
+        if (matches.length) {
+            const reasons = matches.map(m => m.reason).filter(Boolean);
+            const detail = reasons.length ? ` (${reasons.join(", ")})` : "";
+            teamSperrterminAlert.textContent = `⚠️ Sperrtermin für ${activeTeam} am ${formatDateDE(eventDate.value)}${detail}!`;
+            teamSperrterminAlert.style.display = "block";
+        } else {
+            teamSperrterminAlert.textContent = "";
+            teamSperrterminAlert.style.display = "none";
+        }
     }
     eventType.onchange = updateModalUI;
+    eventTeam.onchange = updateModalUI;
     eventDate.onchange = updateModalUI;
     eventTime.onchange = updateModalUI;
 
@@ -1549,7 +1603,7 @@
         document.getElementById("eventDate").value = prefillDate || formatDateISO(currentDate);
         document.getElementById("eventTime").value = "20:00";
         document.getElementById("eventEndTime").value = "22:00";
-        const preferredTeam = (profileData.team || "").trim();
+        const preferredTeam = (selectedCalendarTeam || profileData.team || "").trim();
         if (preferredTeam && teams.includes(preferredTeam)) {
             document.getElementById("eventTeam").value = preferredTeam;
         } else if (teams.length) {
@@ -2001,8 +2055,10 @@
 
                 const rawSperr = deptObj?.sperrtermine
                     || deptObj?.blockedDates
+                    || deptObj?.captain?.sperrtermine
                     || clubSnap.sperrtermine
                     || clubSnap.blockedDates
+                    || clubSnap.captain?.sperrtermine
                     || null;
                 teamSperrtermine = normalizeSperrtermine(rawSperr, activeDepartmentId);
 
@@ -2021,6 +2077,7 @@
             syncCreateButtonsVisibility();
             syncCaptainSperrtermineVisibility();
             renderTeamSelect();
+            updateModalUI();
             renderUpcomingEvents();
             render();
             setTimeout(notifyHostHeight, 80);
