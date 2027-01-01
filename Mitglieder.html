@@ -74,6 +74,31 @@
             opacity: 1;
             cursor: not-allowed;
         }
+        #pendingRequestsCard .members-table {
+            table-layout: fixed;
+            width: 100%;
+            min-width: 680px;
+        }
+        #pendingRequestsCard .members-table th:nth-child(2),
+        #pendingRequestsCard .members-table td:nth-child(2) {
+            width: 36%;
+            min-width: 240px;
+            white-space: nowrap;
+        }
+        #pendingRequestsCard .members-table th:nth-child(3),
+        #pendingRequestsCard .members-table td:nth-child(3) {
+            width: 195px;
+            white-space: nowrap;
+        }
+        #pendingRequestsCard .members-table td:nth-child(1) {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #pendingRequestsCard .status-pending {
+            display: inline-block;
+            white-space: nowrap;
+        }
     </style>
 </head>
 <body data-theme="blue" class="theme-blue">
