@@ -778,6 +778,14 @@
         return String(email || "").trim().toLowerCase().replace(/[.#$[\]/@]/g, "_");
     }
 
+    function normalizeAttendeeKey(rawKey) {
+        return String(rawKey || "")
+            .trim()
+            .toLowerCase()
+            .replace(/@/g, "_")
+            .replace(/\./g, "_");
+    }
+
     function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
     function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
 
@@ -927,52 +935,93 @@
         const uid = String(currentUser?.uid || "").trim().toLowerCase();
         const email = String(currentUser?.email || "").trim().toLowerCase();
         const emailKey = email ? emailToKey(email) : "";
-        return clean === uid || (email && clean === email) || (emailKey && (clean === emailKey || clean.startsWith(emailKey)));
+        const normClean = normalizeAttendeeKey(clean);
+        const normEmailKey = emailKey ? normalizeAttendeeKey(emailKey) : "";
+        return clean === uid
+            || (email && clean === email)
+            || (emailKey && (clean === emailKey || clean.startsWith(emailKey)))
+            || (normEmailKey && normClean.startsWith(normEmailKey));
     }
 
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
-        const cleanKey = String(uid || "").trim().toLowerCase();
-        const u = clubUsersMap?.[uid]
-            || Object.entries(clubUsersMap || {}).find(([k, item]) => {
-                if (!item || typeof item !== "object") return false;
-                const kLower = String(k || "").trim().toLowerCase();
-                const itemEmail = String(item.email || "").trim().toLowerCase();
-                const itemEmailKey = itemEmail ? emailToKey(itemEmail) : "";
-                return kLower === cleanKey
-                    || (itemEmail && (itemEmail === cleanKey || itemEmail === String(fallbackEmail || "").trim().toLowerCase()))
-                    || (itemEmailKey && cleanKey.startsWith(itemEmailKey));
-            })?.[1];
-        if (u) {
-            const full = `${u.firstName || u.vorname || ""} ${u.lastName || u.nachname || ""}`.trim();
+        const cleanUid = String(uid || "").trim().toLowerCase();
+        const cleanEmail = String(fallbackEmail || "").trim().toLowerCase();
+        const cleanEmailKey = cleanEmail ? emailToKey(cleanEmail) : "";
+        const normUid = normalizeAttendeeKey(cleanUid);
+
+        const userEntry = Object.entries(clubUsersMap || {}).find(([k, item]) => {
+            if (!item || typeof item !== "object") return false;
+            const kNorm = normalizeAttendeeKey(k);
+            const itemEmail = String(item.email || "").trim().toLowerCase();
+            const itemEmailKey = itemEmail ? emailToKey(itemEmail) : "";
+            return (
+                k.toLowerCase() === cleanUid ||
+                (normUid && kNorm === normUid) ||
+                (cleanEmail && itemEmail === cleanEmail) ||
+                (cleanEmailKey && itemEmailKey === cleanEmailKey) ||
+                (itemEmailKey && cleanUid.startsWith(itemEmailKey))
+            );
+        })?.[1];
+
+        if (userEntry) {
+            const full = `${userEntry.firstName || userEntry.vorname || ""} ${userEntry.lastName || userEntry.nachname || ""}`.trim();
             if (full) return full;
-            if (u.name) return String(u.name).trim();
-            if (u.displayName) return String(u.displayName).trim();
-            if (u.email) return u.email;
+            if (userEntry.name) return String(userEntry.name).trim();
+            if (userEntry.displayName) return String(userEntry.displayName).trim();
         }
-        if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
-        if (isCurrentUserKey(uid) || isCurrentUserKey(fallbackEmail)) return getCurrentUserDisplayName();
+
+        if (fallbackName && String(fallbackName).trim()) {
+            return String(fallbackName).trim();
+        }
+        if (isCurrentUserKey(uid) || isCurrentUserKey(fallbackEmail)) {
+            return getCurrentUserDisplayName();
+        }
         return fallbackEmail || uid;
     }
 
     function getAttendeeEntries(attendeesObj, sessionObj = null) {
-        let entries = [];
+        const entries = [];
         if (Array.isArray(attendeesObj)) {
-            entries = attendeesObj.filter(Boolean).map((item, idx) => {
-                if (typeof item === "string") return { uid: item, name: getMemberDisplayName(item), isSelf: isCurrentUserKey(item) };
-                const uid = item.uid || item.id || String(idx);
-                return { uid, name: getMemberDisplayName(uid, item.email || "", item.name || item.displayName || ""), isSelf: isCurrentUserKey(uid) || isCurrentUserKey(item.email) };
+            attendeesObj.forEach((item, idx) => {
+                if (!item) return;
+                if (typeof item === "string") {
+                    entries.push({
+                        uid: item,
+                        name: getMemberDisplayName(item),
+                        isSelf: isCurrentUserKey(item)
+                    });
+                    return;
+                }
+                const uid = item.uid || item.id || item.email || String(idx);
+                const email = item.email || "";
+                const directName = item.name || item.displayName || "";
+                entries.push({
+                    uid,
+                    name: getMemberDisplayName(uid, email, directName),
+                    isSelf: isCurrentUserKey(uid) || isCurrentUserKey(email)
+                });
             });
         } else if (attendeesObj && typeof attendeesObj === "object") {
-            entries = Object.entries(attendeesObj)
-                .filter(([, val]) => val !== false && val !== null)
-                .map(([uid, info]) => {
-                    const infoObj = typeof info === "object" && info !== null ? info : {};
-                    const name = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || infoObj.displayName || "");
-                    return { uid, name, isSelf: isCurrentUserKey(uid) || isCurrentUserKey(infoObj.email) };
+            Object.entries(attendeesObj).forEach(([key, val]) => {
+                if (val === false || val === null) return;
+                const infoObj = typeof val === "object" ? val : {};
+                const uid = infoObj.uid || key;
+                const email = infoObj.email || (key.includes("@") ? key : "");
+                const directName = infoObj.name || infoObj.displayName || "";
+                entries.push({
+                    uid,
+                    name: getMemberDisplayName(uid, email, directName),
+                    isSelf: isCurrentUserKey(key) || isCurrentUserKey(uid) || isCurrentUserKey(email)
                 });
+            });
         }
+
         if (!entries.length && sessionObj && Number(sessionObj.attendeeCount) > 0 && currentUser?.name) {
-            entries.push({ uid: currentUser.uid, name: getCurrentUserDisplayName(), isSelf: true });
+            entries.push({
+                uid: currentUser.uid,
+                name: getCurrentUserDisplayName(),
+                isSelf: true
+            });
         }
         return entries;
     }
@@ -1184,19 +1233,28 @@
     const attendeesModalList = document.getElementById("attendeesModalList");
 
     function resolveSessionForModal(sessionKey, snapshot = null) {
-        if (snapshot && (snapshot.key === sessionKey || snapshot.sessionId === sessionKey || snapshot.id === sessionKey)) {
-            const storedSnap = findStoredSession(snapshot);
-            return storedSnap ? { ...snapshot, ...storedSnap, attendees: storedSnap.attendees ?? snapshot.attendees } : snapshot;
-        }
+        const storedSnap = snapshot ? findStoredSession(snapshot) : null;
         const fromRange = buildSessionsForRange(getNext7Days()).find(
             item => item.key === sessionKey || item.sessionId === sessionKey || item.id === sessionKey
         );
-        if (fromRange) return fromRange;
-
         const fromStored = trainingSessions.find(
             s => s && (s.key === sessionKey || s.id === sessionKey || s.sessionId === sessionKey)
         );
-        return fromStored || null;
+        const base = fromRange || storedSnap || fromStored || snapshot || null;
+        if (!base) return null;
+
+        const mergedAttendees =
+            (storedSnap && storedSnap.attendees && Object.keys(storedSnap.attendees).length ? storedSnap.attendees : null)
+            || (fromStored && fromStored.attendees && Object.keys(fromStored.attendees).length ? fromStored.attendees : null)
+            || (snapshot && snapshot.attendees && Object.keys(snapshot.attendees).length ? snapshot.attendees : null)
+            || base.attendees
+            || {};
+
+        return {
+            ...base,
+            ...(storedSnap || {}),
+            attendees: mergedAttendees
+        };
     }
 
     function openAttendeesModal(sessionKey, sessionSnapshot = null) {
@@ -1586,7 +1644,6 @@
         });
     }
 
-    /* --- Geburtstage: streng nur Mitglieder mit departmentId in user.departmentIds (kein Fallback) --- */
     function buildBirthdayEntriesForDepartment(deptId) {
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1626,7 +1683,6 @@
         container.appendChild(banner);
     }
 
-    /* --- Downloads & Vorschau --- */
     const docPreviewModal = document.getElementById("docPreviewModal");
     const docPreviewTitle = document.getElementById("docPreviewTitle");
     const docPreviewBody = document.getElementById("docPreviewBody");
