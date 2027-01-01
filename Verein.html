@@ -46,6 +46,83 @@
             transform: none !important;
             margin-top: 0;
         }
+        .club-profile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 0.6rem;
+            margin-top: 0.65rem;
+        }
+        .club-profile-subblock {
+            margin-top: 0.9rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--crest-border, rgba(15, 23, 42, 0.14));
+        }
+        .club-profile-subhead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.5rem;
+        }
+        .club-profile-subhead h3 {
+            margin: 0;
+            font-size: 0.95rem;
+        }
+        .club-repeater-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+        .club-repeater-card {
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.14));
+            border-radius: 10px;
+            background: var(--crest-soft, #f8fafc);
+            padding: 0.65rem 0.75rem;
+        }
+        .club-repeater-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.45rem;
+        }
+        .club-repeater-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--crest-dark, #0f172a);
+        }
+        .club-repeater-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 0.5rem;
+        }
+        .club-profile-grid .field-group,
+        .club-repeater-grid .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .club-profile-grid label,
+        .club-repeater-grid label {
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+        .club-profile-grid input,
+        .club-repeater-grid input {
+            width: 100%;
+            padding: 0.44rem 0.6rem;
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.2));
+            border-radius: 8px;
+            background: #fff;
+            font-size: 0.88rem;
+            box-sizing: border-box;
+        }
+        .club-profile-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 0.8rem;
+        }
     </style>
 </head>
 <body data-theme="blue" class="theme-blue">
@@ -64,6 +141,68 @@
     <div class="page-stack">
         <section id="tabPanelVerwaltung">
             <div class="panel-card">
+                <h2>Vereinsdaten</h2>
+                <p class="admin-note">Kontaktadresse, Registerdaten, weitere Postadressen und Bankverbindungen des Vereins.</p>
+                <form id="clubProfileForm">
+                    <div class="club-profile-grid">
+                        <div class="field-group">
+                            <label for="clubProfileName">Vereinsname</label>
+                            <input type="text" id="clubProfileName" placeholder="z. B. Elsflether Turnbund e. V.">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileShortForm">Kurzform</label>
+                            <input type="text" id="clubProfileShortForm" placeholder="z. B. ETB">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileFoundedYear">Gründungsjahr</label>
+                            <input type="number" id="clubProfileFoundedYear" min="1700" max="2100" step="1" placeholder="z. B. 1898">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileAddress">Anschrift</label>
+                            <input type="text" id="clubProfileAddress" placeholder="Straße und Hausnummer">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileZip">Postleitzahl</label>
+                            <input type="text" id="clubProfileZip" inputmode="numeric" maxlength="12" placeholder="z. B. 26931">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileCity">Ort</label>
+                            <input type="text" id="clubProfileCity" placeholder="z. B. Elsfleth">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileTaxNumber">Steuernummer</label>
+                            <input type="text" id="clubProfileTaxNumber" placeholder="z. B. 63/201/12345">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileRegisterNumber">Nummer Vereinsregister</label>
+                            <input type="text" id="clubProfileRegisterNumber" placeholder="z. B. VR 12345">
+                        </div>
+                    </div>
+
+                    <div class="club-profile-subblock">
+                        <div class="club-profile-subhead">
+                            <h3>Postadressen</h3>
+                            <button type="button" class="btn" id="addPostalAddressBtn">+ Postadresse</button>
+                        </div>
+                        <div class="club-repeater-list" id="postalAddressesList"></div>
+                    </div>
+
+                    <div class="club-profile-subblock">
+                        <div class="club-profile-subhead">
+                            <h3>Bankverbindungen</h3>
+                            <button type="button" class="btn" id="addBankAccountBtn">+ Bankverbindung</button>
+                        </div>
+                        <div class="club-repeater-list" id="bankAccountsList"></div>
+                    </div>
+
+                    <div class="club-profile-actions">
+                        <button type="submit" class="btn btn-primary" id="saveClubProfileBtn">Vereinsdaten speichern</button>
+                    </div>
+                </form>
+                <div class="profile-feedback" id="clubProfileFeedback"></div>
+            </div>
+
+            <div class="panel-card" style="margin-top:0.85rem;">
                 <h2>Vereinslogo</h2>
                 <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht.</p>
                 <div class="logo-preview-box" style="margin-top:0.65rem;">
@@ -405,6 +544,58 @@
         el.textContent = msg;
     }
 
+    function createEmptyClubProfile(clubName = "") {
+        return {
+            name: String(clubName || "").trim(),
+            shortForm: "",
+            foundedYear: "",
+            address: "",
+            zip: "",
+            city: "",
+            taxNumber: "",
+            registerNumber: "",
+            postalAddresses: [],
+            bankAccounts: []
+        };
+    }
+
+    function sanitizeClubProfile(raw, fallbackName = "") {
+        const src = raw && typeof raw === "object" ? raw : {};
+        const rawPostal = Array.isArray(src.postalAddresses)
+            ? src.postalAddresses
+            : (src.postalAddresses && typeof src.postalAddresses === "object" ? Object.values(src.postalAddresses) : []);
+        const rawBanks = Array.isArray(src.bankAccounts)
+            ? src.bankAccounts
+            : (src.bankAccounts && typeof src.bankAccounts === "object" ? Object.values(src.bankAccounts) : []);
+
+        return {
+            name: String(src.name ?? fallbackName ?? "").trim(),
+            shortForm: String(src.shortForm ?? src.shortName ?? "").trim(),
+            foundedYear: String(src.foundedYear ?? "").trim(),
+            address: String(src.address ?? "").trim(),
+            zip: String(src.zip ?? "").trim(),
+            city: String(src.city ?? "").trim(),
+            taxNumber: String(src.taxNumber ?? "").trim(),
+            registerNumber: String(src.registerNumber ?? "").trim(),
+            postalAddresses: rawPostal.filter(Boolean).map((p, i) => ({
+                id: String(p.id || `addr_${i + 1}`),
+                label: String(p.label || "").trim(),
+                recipient: String(p.recipient || "").trim(),
+                address: String(p.address || "").trim(),
+                zip: String(p.zip || "").trim(),
+                city: String(p.city || "").trim()
+            })),
+            bankAccounts: rawBanks.filter(Boolean).map((b, i) => ({
+                id: String(b.id || `bank_${i + 1}`),
+                label: String(b.label || "").trim(),
+                accountHolder: String(b.accountHolder || "").trim(),
+                bankName: String(b.bankName || "").trim(),
+                iban: String(b.iban || "").trim(),
+                bic: String(b.bic || "").trim()
+            }))
+        };
+    }
+
     function sanitizeDepartmentList(list) {
         const map = new Map();
         (Array.isArray(list) ? list : []).forEach((item, idx) => {
@@ -425,6 +616,7 @@
 
     function createInitialState() {
         const clubId = getActiveClubId();
+        const clubName = getActiveClubName();
         let cachedTheme = "blue";
         try {
             const k = localStorage.getItem("clubTheme_global")
@@ -434,7 +626,7 @@
             if (k && VALID_THEMES.has(k)) cachedTheme = k;
         } catch (_) {}
         return {
-            clubId, clubName: getActiveClubName(), logoDataUrl: "", theme: cachedTheme,
+            clubId, clubName, clubProfile: createEmptyClubProfile(clubName), logoDataUrl: "", theme: cachedTheme,
             departments: sanitizeDepartmentList([]), halls: ["Sporthalle Mitte"],
             trainingSchedules: [], clubDocuments: []
         };
@@ -455,8 +647,10 @@
                 } catch {}
             }
             const theme = VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme;
+            const clubProfile = sanitizeClubProfile(parsed.clubProfile, parsed.clubName || base.clubName);
             return {
-                ...base, ...parsed, logoDataUrl, theme,
+                ...base, ...parsed, logoDataUrl, theme, clubProfile,
+                clubName: clubProfile.name || parsed.clubName || base.clubName,
                 departments: sanitizeDepartmentList(parsed.departments),
                 halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
                 trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules.slice().sort(compareTrainingSchedules) : [],
@@ -537,7 +731,7 @@
         document.getElementById("tabPanelDokumente").classList.toggle("hidden", activeTab !== "dokumente");
         document.title = `Verein – ${TAB_LABELS[activeTab]}`;
 
-        if (activeTab === "verwaltung") renderLogoAndTheme();
+        if (activeTab === "verwaltung") { renderClubProfile(); renderLogoAndTheme(); }
         else if (activeTab === "sparten") renderDepartmentsManageList();
         else if (activeTab === "sportstaetten") renderHalls();
         else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderTrainingSchedules(); }
@@ -547,6 +741,220 @@
     }
 
     document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab)));
+
+    function syncClubProfileFromDom() {
+        const profile = sanitizeClubProfile(appState.clubProfile, appState.clubName);
+        profile.name = document.getElementById("clubProfileName")?.value.trim() || "";
+        profile.shortForm = document.getElementById("clubProfileShortForm")?.value.trim() || "";
+        profile.foundedYear = document.getElementById("clubProfileFoundedYear")?.value.trim() || "";
+        profile.address = document.getElementById("clubProfileAddress")?.value.trim() || "";
+        profile.zip = document.getElementById("clubProfileZip")?.value.trim() || "";
+        profile.city = document.getElementById("clubProfileCity")?.value.trim() || "";
+        profile.taxNumber = document.getElementById("clubProfileTaxNumber")?.value.trim() || "";
+        profile.registerNumber = document.getElementById("clubProfileRegisterNumber")?.value.trim() || "";
+
+        profile.postalAddresses = Array.from(document.querySelectorAll("#postalAddressesList .club-repeater-card")).map((card, i) => ({
+            id: card.dataset.entryId || `addr_${i + 1}`,
+            label: card.querySelector('[data-field="label"]')?.value.trim() || "",
+            recipient: card.querySelector('[data-field="recipient"]')?.value.trim() || "",
+            address: card.querySelector('[data-field="address"]')?.value.trim() || "",
+            zip: card.querySelector('[data-field="zip"]')?.value.trim() || "",
+            city: card.querySelector('[data-field="city"]')?.value.trim() || ""
+        }));
+
+        profile.bankAccounts = Array.from(document.querySelectorAll("#bankAccountsList .club-repeater-card")).map((card, i) => ({
+            id: card.dataset.entryId || `bank_${i + 1}`,
+            label: card.querySelector('[data-field="label"]')?.value.trim() || "",
+            accountHolder: card.querySelector('[data-field="accountHolder"]')?.value.trim() || "",
+            bankName: card.querySelector('[data-field="bankName"]')?.value.trim() || "",
+            iban: card.querySelector('[data-field="iban"]')?.value.trim() || "",
+            bic: card.querySelector('[data-field="bic"]')?.value.trim() || ""
+        }));
+
+        appState.clubProfile = profile;
+        if (profile.name) appState.clubName = profile.name;
+        return profile;
+    }
+
+    function renderPostalAddressesList() {
+        const list = document.getElementById("postalAddressesList");
+        if (!list) return;
+        const addresses = appState.clubProfile?.postalAddresses || [];
+        list.innerHTML = "";
+        if (!addresses.length) {
+            list.innerHTML = '<div style="color:var(--text-muted); font-size:0.84rem;">Noch keine zusätzlichen Postadressen angelegt.</div>';
+            return;
+        }
+        addresses.forEach((addr, idx) => {
+            const card = document.createElement("div");
+            card.className = "club-repeater-card";
+            card.dataset.entryId = addr.id || `addr_${idx + 1}`;
+
+            const top = document.createElement("div");
+            top.className = "club-repeater-top";
+            const title = document.createElement("span");
+            title.className = "club-repeater-title";
+            title.textContent = `Postadresse ${idx + 1}`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Postadresse entfernen";
+            delBtn.addEventListener("click", () => {
+                syncClubProfileFromDom();
+                appState.clubProfile.postalAddresses.splice(idx, 1);
+                renderPostalAddressesList();
+                setTimeout(notifyHostHeight, 40);
+            });
+            top.append(title, delBtn);
+
+            const grid = document.createElement("div");
+            grid.className = "club-repeater-grid";
+            grid.innerHTML = `
+                <div class="field-group">
+                    <label>Bezeichnung</label>
+                    <input type="text" data-field="label" value="${escapeHtml(addr.label)}" placeholder="z. B. Geschäftsstelle, Postfach">
+                </div>
+                <div class="field-group">
+                    <label>Empfänger / Zusatz</label>
+                    <input type="text" data-field="recipient" value="${escapeHtml(addr.recipient)}" placeholder="z. B. Vorstand / Kasse">
+                </div>
+                <div class="field-group">
+                    <label>Anschrift</label>
+                    <input type="text" data-field="address" value="${escapeHtml(addr.address)}" placeholder="Straße / Postfach">
+                </div>
+                <div class="field-group">
+                    <label>Postleitzahl</label>
+                    <input type="text" data-field="zip" value="${escapeHtml(addr.zip)}" placeholder="PLZ">
+                </div>
+                <div class="field-group">
+                    <label>Ort</label>
+                    <input type="text" data-field="city" value="${escapeHtml(addr.city)}" placeholder="Ort">
+                </div>
+            `;
+            card.append(top, grid);
+            list.appendChild(card);
+        });
+    }
+
+    function renderBankAccountsList() {
+        const list = document.getElementById("bankAccountsList");
+        if (!list) return;
+        const banks = appState.clubProfile?.bankAccounts || [];
+        list.innerHTML = "";
+        if (!banks.length) {
+            list.innerHTML = '<div style="color:var(--text-muted); font-size:0.84rem;">Noch keine Bankverbindungen angelegt.</div>';
+            return;
+        }
+        banks.forEach((bank, idx) => {
+            const card = document.createElement("div");
+            card.className = "club-repeater-card";
+            card.dataset.entryId = bank.id || `bank_${idx + 1}`;
+
+            const top = document.createElement("div");
+            top.className = "club-repeater-top";
+            const title = document.createElement("span");
+            title.className = "club-repeater-title";
+            title.textContent = `Bankverbindung ${idx + 1}`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Bankverbindung entfernen";
+            delBtn.addEventListener("click", () => {
+                syncClubProfileFromDom();
+                appState.clubProfile.bankAccounts.splice(idx, 1);
+                renderBankAccountsList();
+                setTimeout(notifyHostHeight, 40);
+            });
+            top.append(title, delBtn);
+
+            const grid = document.createElement("div");
+            grid.className = "club-repeater-grid";
+            grid.innerHTML = `
+                <div class="field-group">
+                    <label>Bezeichnung</label>
+                    <input type="text" data-field="label" value="${escapeHtml(bank.label)}" placeholder="z. B. Hauptkonto, Jugendkonto">
+                </div>
+                <div class="field-group">
+                    <label>Kontoinhaber</label>
+                    <input type="text" data-field="accountHolder" value="${escapeHtml(bank.accountHolder)}" placeholder="Vereinsname">
+                </div>
+                <div class="field-group">
+                    <label>Kreditinstitut</label>
+                    <input type="text" data-field="bankName" value="${escapeHtml(bank.bankName)}" placeholder="z. B. Sparkasse">
+                </div>
+                <div class="field-group">
+                    <label>IBAN</label>
+                    <input type="text" data-field="iban" value="${escapeHtml(bank.iban)}" placeholder="DE...">
+                </div>
+                <div class="field-group">
+                    <label>BIC</label>
+                    <input type="text" data-field="bic" value="${escapeHtml(bank.bic)}" placeholder="z. B. BRLADE21ELS">
+                </div>
+            `;
+            card.append(top, grid);
+            list.appendChild(card);
+        });
+    }
+
+    function renderClubProfile() {
+        const profile = sanitizeClubProfile(appState.clubProfile, appState.clubName);
+        appState.clubProfile = profile;
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
+        setVal("clubProfileName", profile.name);
+        setVal("clubProfileShortForm", profile.shortForm);
+        setVal("clubProfileFoundedYear", profile.foundedYear);
+        setVal("clubProfileAddress", profile.address);
+        setVal("clubProfileZip", profile.zip);
+        setVal("clubProfileCity", profile.city);
+        setVal("clubProfileTaxNumber", profile.taxNumber);
+        setVal("clubProfileRegisterNumber", profile.registerNumber);
+        renderPostalAddressesList();
+        renderBankAccountsList();
+    }
+
+    document.getElementById("addPostalAddressBtn").addEventListener("click", () => {
+        syncClubProfileFromDom();
+        appState.clubProfile.postalAddresses.push({
+            id: `addr_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            label: "", recipient: "", address: "", zip: "", city: ""
+        });
+        renderPostalAddressesList();
+        setTimeout(notifyHostHeight, 40);
+    });
+
+    document.getElementById("addBankAccountBtn").addEventListener("click", () => {
+        syncClubProfileFromDom();
+        appState.clubProfile.bankAccounts.push({
+            id: `bank_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            label: "", accountHolder: appState.clubProfile.name || "", bankName: "", iban: "", bic: ""
+        });
+        renderBankAccountsList();
+        setTimeout(notifyHostHeight, 40);
+    });
+
+    document.getElementById("clubProfileForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const profile = syncClubProfileFromDom();
+        saveState();
+        const clubId = getActiveClubId();
+        if (clubId) {
+            try {
+                await dbPut(`/clubs/${clubId}/clubProfile`, profile);
+                await dbPatch(`/clubs/${clubId}`, {
+                    name: profile.name || appState.clubName,
+                    shortName: profile.shortForm || null,
+                    city: profile.city || null
+                });
+                setFeedback("clubProfileFeedback", "Vereinsdaten gespeichert.");
+            } catch (err) {
+                setFeedback("clubProfileFeedback", `Lokal gespeichert, Firebase-Sync fehlgeschlagen (${err.message}).`, true);
+            }
+        } else {
+            setFeedback("clubProfileFeedback", "Vereinsdaten lokal gespeichert.");
+        }
+    });
 
     function renderThemePicker() {
         const container = document.getElementById("clubThemePicker");
@@ -1065,6 +1473,14 @@
             const club = await dbGet(`/clubs/${clubId}`);
             if (!club || typeof club !== "object") return;
             if (club.name) appState.clubName = String(club.name).trim();
+            const remoteProfile = club.clubProfile && typeof club.clubProfile === "object"
+                ? club.clubProfile
+                : {
+                    name: club.name || appState.clubName,
+                    shortForm: club.shortName || "",
+                    city: club.city || ""
+                };
+            appState.clubProfile = sanitizeClubProfile(remoteProfile, appState.clubName);
             if (club.logoDataUrl) appState.logoDataUrl = club.logoDataUrl;
             else if (club.settings?.logoDataUrl) appState.logoDataUrl = club.settings.logoDataUrl;
             const remoteTheme = club.theme || club.settings?.theme;
@@ -1085,12 +1501,13 @@
                 appState.clubDocuments = Array.isArray(club.documents) ? club.documents : Object.values(club.documents);
             }
             saveState();
-            renderLogoAndTheme(); renderDepartmentsManageList(); renderHalls();
+            renderClubProfile(); renderLogoAndTheme(); renderDepartmentsManageList(); renderHalls();
             renderScheduleSelects(); renderTrainingSchedules(); renderClubDocuments();
             setTimeout(notifyHostHeight, 100);
         } catch (err) { console.warn("Firebase-Sync Vereinsdaten fehlgeschlagen:", err); }
     }
 
+    renderClubProfile();
     renderLogoAndTheme();
     switchTab("verwaltung");
     syncClubSettingsFromFirebase();
