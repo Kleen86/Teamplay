@@ -1937,8 +1937,8 @@
         valid.forEach(item => {
             const row = document.createElement("div"); row.className = "download-item";
             const badgeHtml = item._origin === "club" ? '<span class="doc-origin-pill">Gesamtverein</span>' : "";
-            const expiryText = item.expiresAt ? ` · Gültig bis ${formatDateDE(item.expiresAt)}` : "";
-            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || item.fileName)}${badgeHtml}</div><div class="download-meta">${escapeHtml(item.fileName || "")}${expiryText}</div></div>`;
+            const expiryText = item.expiresAt ? `Gültig bis ${formatDateDE(item.expiresAt)}` : "";
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(item.title || "Dokument")}${badgeHtml}</div>${expiryText ? `<div class="download-meta">${escapeHtml(expiryText)}</div>` : ""}</div>`;
             const actions = document.createElement("div"); actions.className = "download-actions";
             const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn btn-primary"; openBtn.textContent = "Öffnen"; openBtn.onclick = () => openDownloadPreview(item);
             actions.appendChild(openBtn);
