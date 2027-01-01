@@ -107,7 +107,7 @@
         }
 
         .team-filter-select {
-            padding: 0.42rem 0.65rem;
+            padding: 0.42rem 0.55rem;
             border-radius: 8px;
             border: 1px solid var(--crest-border);
             background: var(--bg-surface);
@@ -115,6 +115,7 @@
             font-size: 0.86rem;
             font-weight: 700;
             cursor: pointer;
+            max-width: 140px;
             transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
         .team-filter-select.has-selection {
@@ -546,8 +547,8 @@
         <div class="toolbar-group">
             <button type="button" class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
             <button type="button" class="btn" id="exportBtn">Export</button>
-            <select id="calendarTeamFilter" class="team-filter-select hidden" title="Sperrtermine" aria-label="Sperrtermine nach Mannschaft filtern">
-                <option value="">Mannschaft wählen…</option>
+            <select id="calendarTeamFilter" class="team-filter-select hidden" title="Sperrtermine öffnen" aria-label="Sperrtermine öffnen">
+                <option value="">Alle</option>
             </select>
         </div>
         <div class="toolbar-group">
@@ -567,7 +568,6 @@
         <span class="legend-item"><span class="legend-dot" style="background:var(--success-soft); border-color:var(--success-bg);"></span>Heimspiel</span>
         <span class="legend-item"><span class="legend-dot" style="background:#fefce8; border-color:#ca8a04;"></span>Auswärtsspiel</span>
         <span class="legend-item"><span class="legend-dot" style="background:var(--danger-soft); border-color:var(--danger-bg);"></span>Halle gesperrt</span>
-        <span class="legend-item hidden" id="legendTeamSperrtermine"><span class="legend-dot" style="background:#fef08a; border-color:#ca8a04;"></span>Sperrtermine (Mannschaft)</span>
     </div>
 
     <main class="cal-main">
@@ -1134,20 +1134,19 @@
 
     function syncCalendarTeamFilterSelect() {
         const sel = document.getElementById("calendarTeamFilter");
-        const legendItem = document.getElementById("legendTeamSperrtermine");
         const allowed = canSeeCaptainMenu();
 
+        sel.title = "Sperrtermine öffnen";
         sel.classList.toggle("hidden", !allowed);
         if (!allowed) {
             selectedCalendarTeam = "";
             sel.value = "";
             sel.classList.remove("has-selection");
-            legendItem.classList.add("hidden");
             return;
         }
 
         const prev = selectedCalendarTeam;
-        sel.innerHTML = '<option value="">Mannschaft wählen…</option>';
+        sel.innerHTML = '<option value="">Alle</option>';
         teams.forEach((t) => {
             const opt = document.createElement("option");
             opt.value = t;
@@ -1163,9 +1162,7 @@
             selectedCalendarTeam = "";
         }
 
-        const hasSelection = Boolean(selectedCalendarTeam);
-        sel.classList.toggle("has-selection", hasSelection);
-        legendItem.classList.toggle("hidden", !hasSelection);
+        sel.classList.toggle("has-selection", Boolean(selectedCalendarTeam));
     }
 
     function syncCaptainSperrtermineVisibility() {
