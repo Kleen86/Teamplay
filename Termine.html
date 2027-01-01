@@ -354,7 +354,9 @@
             display: flex;
             flex-direction: column;
             gap: 0.25rem;
+            cursor: pointer;
         }
+        .day-modal-item.no-click { cursor: default; }
         .day-modal-item-top {
             display: flex;
             justify-content: space-between;
@@ -649,8 +651,10 @@
     <div class="modal">
         <h2 id="dayEventsModalTitle">Termine</h2>
         <div class="attendees-modal-meta" id="dayEventsModalMeta"></div>
+        <div class="team-sperre-alert-box" id="dayTeamSperrterminAlert"></div>
         <div class="day-modal-list" id="dayEventsModalList"></div>
         <div class="modal-actions">
+            <button type="button" class="btn btn-primary hidden" id="dayCreateEventBtn" style="margin-right:auto;">+ Termin anlegen</button>
             <button type="button" class="btn" id="closeDayEventsModal">Schließen</button>
         </div>
     </div>
@@ -952,6 +956,7 @@
     function syncCreateButtonsVisibility() {
         const allowed = canEditEvents();
         document.getElementById("newEventBtn").classList.toggle("hidden", !allowed);
+        document.getElementById("dayCreateEventBtn").classList.toggle("hidden", !allowed);
     }
 
     function formatDateISO(date) {
@@ -1026,6 +1031,7 @@
     let teams = [];
     let teamSperrtermine = [];
     let selectedCalendarTeam = "";
+    let activeDayModalDate = "";
     let events = [];
     let currentView = "week";
     let activeCalendarSubTab = "upcoming";
@@ -1054,7 +1060,7 @@
             const startDate = normalizeDateToISO(item.startDate || item.dateFrom || item.from || item.date || item.datum || "");
             const endDate = normalizeDateToISO(item.endDate || item.dateTo || item.to || item.date || item.datum || startDate);
             if (!startDate) return;
-            const team = String(item.team || item.teamName || item.mannschaft || "").trim();
+            const team = String(item.team || item.teamName || item.mannschaft || item.playerName || "").trim();
             const reason = String(item.reason || item.title || item.note || item.label || item.grund || "Sperrtermin").trim();
             list.push({
                 id: item.id || `${startDate}_${team}`,
@@ -1108,8 +1114,9 @@
     }
 
     function getEventsForDate(isoDate) {
+        const normDate = normalizeDateToISO(isoDate);
         return events
-            .filter(e => e && normalizeDateToISO(e.date) === isoDate)
+            .filter(e => e && normalizeDateToISO(e.date) === normDate)
             .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
     }
 
@@ -1237,34 +1244,38 @@
     const dayEventsModal = document.getElementById("dayEventsModal");
     const dayEventsModalTitle = document.getElementById("dayEventsModalTitle");
     const dayEventsModalMeta = document.getElementById("dayEventsModalMeta");
+    const dayTeamSperrterminAlert = document.getElementById("dayTeamSperrterminAlert");
     const dayEventsModalList = document.getElementById("dayEventsModalList");
+    const dayCreateEventBtn = document.getElementById("dayCreateEventBtn");
 
     function openDayEventsModal(isoDate) {
-        const dayEvents = getEventsForDate(isoDate);
-        const daySperrtermine = getTeamSperrtermineForDate(isoDate);
-        dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
-        dayEventsModalMeta.textContent = `${dayEvents.length + daySperrtermine.length} ${dayEvents.length + daySperrtermine.length === 1 ? "Eintrag" : "Einträge"}`;
+        const normDate = normalizeDateToISO(isoDate);
+        activeDayModalDate = normDate;
+        const dayEvents = getEventsForDate(normDate);
+        const daySperrtermine = getTeamSperrtermineForDate(normDate);
+
+        dayEventsModalTitle.textContent = `Termine am ${formatDateDE(normDate)}`;
+        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? "Eintrag" : "Einträge"}`;
+
+        if (canSeeCaptainMenu() && selectedCalendarTeam && daySperrtermine.length) {
+            const reasons = daySperrtermine.map(sp => sp.reason).filter(Boolean);
+            const detail = reasons.length ? ` (${reasons.join(", ")})` : "";
+            dayTeamSperrterminAlert.textContent = `⚠️ Sperrtermin für ${selectedCalendarTeam} am ${formatDateDE(normDate)}${detail}!`;
+            dayTeamSperrterminAlert.style.display = "block";
+        } else {
+            dayTeamSperrterminAlert.textContent = "";
+            dayTeamSperrterminAlert.style.display = "none";
+        }
+
         dayEventsModalList.innerHTML = "";
 
-        if (!dayEvents.length && !daySperrtermine.length) {
+        if (!dayEvents.length) {
             const empty = document.createElement("p");
             empty.style.color = "var(--text-muted)";
             empty.style.fontSize = "0.9rem";
             empty.textContent = "Keine Termine für diesen Tag eingetragen.";
             dayEventsModalList.appendChild(empty);
         } else {
-            daySperrtermine.forEach((sp) => {
-                const item = document.createElement("div");
-                item.className = "day-modal-item event-sperre-team";
-                const top = document.createElement("div");
-                top.className = "day-modal-item-top";
-                const title = document.createElement("span");
-                title.textContent = `Sperrtermin (${selectedCalendarTeam}): ${sp.reason || "Gesperrt"}`;
-                top.appendChild(title);
-                item.appendChild(top);
-                dayEventsModalList.appendChild(item);
-            });
-
             dayEvents.forEach((ev) => {
                 const item = document.createElement("div");
                 item.className = "day-modal-item";
@@ -1291,11 +1302,28 @@
                     item.appendChild(note);
                 }
 
+                if (canEditEvents()) {
+                    item.onclick = () => {
+                        closeModalEl(dayEventsModal);
+                        openEditModal(ev);
+                    };
+                } else {
+                    item.classList.add("no-click");
+                }
+
                 dayEventsModalList.appendChild(item);
             });
         }
+
+        syncCreateButtonsVisibility();
         openModalEl(dayEventsModal);
     }
+
+    dayCreateEventBtn.addEventListener("click", () => {
+        const targetDate = activeDayModalDate || formatDateISO(currentDate);
+        closeModalEl(dayEventsModal);
+        openNewModal(targetDate);
+    });
 
     document.getElementById("closeDayEventsModal").addEventListener("click", () => closeModalEl(dayEventsModal));
     dayEventsModal.addEventListener("click", (e) => { if (e.target === dayEventsModal) closeModalEl(dayEventsModal); });
@@ -1400,8 +1428,7 @@
 
         div.onclick = (e) => {
             e.stopPropagation();
-            if (canEditEvents()) openEditModal(ev);
-            else openDayEventsModal(ev.date);
+            openDayEventsModal(ev.date);
         };
         return div;
     }
@@ -1448,7 +1475,7 @@
             getEventsForDate(iso).forEach(ev => evBox.appendChild(createEventElement(ev, "full")));
 
             row.append(label, evBox);
-            if (canEditEvents()) row.onclick = () => openNewModal(iso);
+            row.onclick = () => openDayEventsModal(iso);
             list.appendChild(row);
         }
         container.appendChild(list);
@@ -1489,10 +1516,7 @@
 
             daySperrtermine.forEach(sp => cell.appendChild(createTeamSperrterminElement(sp)));
             getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, "short")));
-            cell.onclick = () => {
-                if (canEditEvents()) openNewModal(iso);
-                else openDayEventsModal(iso);
-            };
+            cell.onclick = () => openDayEventsModal(iso);
             grid.appendChild(cell);
         }
         container.appendChild(grid);
@@ -1527,7 +1551,7 @@
             dayEvents.forEach(ev => list.appendChild(createEventElement(ev, "full")));
         }
         view.appendChild(list);
-        if (canEditEvents()) view.onclick = () => openNewModal(iso);
+        view.onclick = () => openDayEventsModal(iso);
         container.appendChild(view);
     }
 
@@ -1600,7 +1624,7 @@
         creatorInfo.textContent = "";
         document.getElementById("eventForm").reset();
         document.getElementById("eventId").value = "";
-        document.getElementById("eventDate").value = prefillDate || formatDateISO(currentDate);
+        document.getElementById("eventDate").value = normalizeDateToISO(prefillDate) || formatDateISO(currentDate);
         document.getElementById("eventTime").value = "20:00";
         document.getElementById("eventEndTime").value = "22:00";
         const preferredTeam = (selectedCalendarTeam || profileData.team || "").trim();
@@ -1631,7 +1655,7 @@
         document.getElementById("eventType").value = ev.type;
         document.getElementById("eventTeam").value = ev.team || (teams[0] || "");
         document.getElementById("eventOpponent").value = ev.opponent || "";
-        document.getElementById("eventDate").value = ev.date;
+        document.getElementById("eventDate").value = normalizeDateToISO(ev.date);
         document.getElementById("eventTime").value = ev.time || "";
         document.getElementById("eventEndTime").value = ev.endTime || "";
         document.getElementById("eventNote").value = ev.note || "";
@@ -1648,7 +1672,7 @@
         e.preventDefault();
         if (!canEditEvents()) return;
         const type = eventType.value;
-        const date = eventDate.value;
+        const date = normalizeDateToISO(eventDate.value);
         const time = eventTime.value;
         if (type === "Heim" && isHallBlocked(date, time)) {
             alert('Achtung: In diesem Zeitraum ist die Halle gesperrt! Bitte wähle "Auswärtsspiel" oder eine andere Uhrzeit.');
@@ -2053,12 +2077,12 @@
                 if (deptTeams.length) teams = deptTeams;
                 else if (clubTeams.length) teams = clubTeams;
 
-                const rawSperr = deptObj?.sperrtermine
+                const rawSperr = deptObj?.captainBlockedDates
+                    || clubSnap.departments?.[DEFAULT_DEPARTMENT_ID]?.captainBlockedDates
+                    || deptObj?.sperrtermine
                     || deptObj?.blockedDates
-                    || deptObj?.captain?.sperrtermine
                     || clubSnap.sperrtermine
                     || clubSnap.blockedDates
-                    || clubSnap.captain?.sperrtermine
                     || null;
                 teamSperrtermine = normalizeSperrtermine(rawSperr, activeDepartmentId);
 
