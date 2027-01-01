@@ -246,13 +246,11 @@
     function hideHostTabsBar() {
         const barWrap = document.getElementById("mgmtTabsBarWrap");
         const bar = document.getElementById("mgmtTabsBar");
-        const scrollBody = document.getElementById("mgmtScrollBody");
         if (bar) bar.innerHTML = "";
         if (barWrap) {
             barWrap.classList.add("hidden");
             barWrap.style.display = "none";
         }
-        if (scrollBody) scrollBody.classList.remove("is-embedded");
     }
 
     function slugKey(label) {
@@ -303,7 +301,10 @@
         const qClub = getQueryClubId();
         if (qClub) return qClub;
         const session = loadUserSession();
-        const sessClub = session?.clubId || session?.activeClubId || sessionStorage.getItem("activeClubId") || "";
+        let sessClub = session?.clubId || session?.activeClubId || "";
+        try {
+            sessClub = sessClub || sessionStorage.getItem("activeClubId") || localStorage.getItem("activeClubId") || "";
+        } catch (_) {}
         return String(sessClub || currentFirebaseUserRecord?.clubId || "").trim();
     }
 
@@ -1383,6 +1384,13 @@
             if (frame) {
                 sendHostViewportToFrame(frame);
             }
+        } else if (data.type === "teamplay:requestUserSession") {
+            if (frame?.contentWindow) {
+                frame.contentWindow.postMessage({
+                    type: "teamplay:userSession",
+                    user: loadUserSession()
+                }, "*");
+            }
         } else if (data.type === "teamplay:rolesUpdated") {
             lastLocalRoleWriteTs = Date.now();
             scheduleRolesRefresh({ forceFrameReload: false });
@@ -1447,8 +1455,13 @@
         currentFrameDeptId = deptId;
         currentFrameSignature = signature;
         activeChildModalOpen = false;
-        if (clubId) sessionStorage.setItem("activeClubId", clubId);
-        if (deptId) sessionStorage.setItem("activeDeptId", deptId);
+        try {
+            if (clubId) {
+                sessionStorage.setItem("activeClubId", clubId);
+                localStorage.setItem("activeClubId", clubId);
+            }
+            if (deptId) sessionStorage.setItem("activeDeptId", deptId);
+        } catch (_) {}
 
         const queryParts = [
             `embed=1`,
@@ -1533,6 +1546,10 @@
                 }
             } catch (_) {}
             sendHostViewportToFrame(frame);
+            frame.contentWindow?.postMessage({
+                type: "teamplay:userSession",
+                user: loadUserSession()
+            }, "*");
             frame.contentWindow?.postMessage({
                 type: "teamplay:refresh",
                 clubId,
