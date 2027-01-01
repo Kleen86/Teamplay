@@ -173,7 +173,7 @@
                     <div class="panel-card">
                         <h2 id="membersHeading">Mitglieder, Rollen und Mannschaftszugehörigkeit</h2>
                         <p class="admin-note" id="membersScopeNote">
-                            Zeigt alle Nutzer aus <strong>clubs/{clubId}/users</strong> mit den Daten der jeweiligen Spalten. Rollenänderungen erfolgen spartenspezifisch bzw. zentral durch den Verein und sind hier nur lesbar.
+                            Zeigt alle Mitglieder der Sparte mit ihrer Rolle und der Mannschaftszugehörigkeit. Rollenänderungen erfolgen spartenspezifisch bzw. zentral durch den Verein und sind hier nur lesbar.
                         </p>
                         <div class="profile-feedback" id="membersFeedback"></div>
                         <div class="table-wrap">
@@ -219,7 +219,7 @@
                         <div class="club-page-header" style="margin-bottom:0.4rem;">
                             <div>
                                 <h2 id="teamsHeading">Mannschaften</h2>
-                                <p class="club-page-sub">Mannschaften sind nach Kategorien sortiert. Kategorien lassen sich per Drag-and-Drop oder Pfeilen sortieren.</p>
+                                <p class="club-page-sub">Mannschaften sind nach Kategorien sortiert. Kategorien lassen sich per Drag-and-Drop, Pfeilen sortieren oder löschen.</p>
                             </div>
                             <button type="button" class="btn btn-primary" id="openTeamModalBtn">+ Mannschaft anlegen</button>
                         </div>
@@ -730,7 +730,7 @@
         const deptObj = getActiveDepartmentObj();
         const deptLabel = `${deptObj.icon || DEFAULT_DEPARTMENT_ICON} ${deptObj.name}`;
         document.getElementById("membersHeading").textContent = `Mitglieder, Rollen und Mannschaftszugehörigkeit (${deptLabel})`;
-        document.getElementById("membersScopeNote").innerHTML = `Zeigt alle Nutzer aus <strong>clubs/${escapeHtml(clubId || "{clubId}")}/users</strong> mit den Daten der jeweiligen Spalten. Die Rolle gilt nur für diese Sparte und ist hier schreibgeschützt.`;
+        document.getElementById("membersScopeNote").innerHTML = `Zeigt alle Mitglieder der Sparte mit ihrer Rolle und der Mannschaftszugehörigkeit. Die Rolle gilt nur für diese Sparte und ist hier schreibgeschützt.`;
 
         const entries = Array.from(getActiveDepartmentMembers().entries());
         if (!entries.length) {
@@ -960,6 +960,33 @@
         setFeedback("teamsFeedback", "Kategorienreihenfolge gespeichert.");
     }
 
+    async function removeCategory(categoryName) {
+        if (!canManageDepartmentPermissions()) {
+            setFeedback("teamsFeedback", "Nur Schreibzugriff kann Kategorien löschen.", true);
+            return;
+        }
+        const catTeams = teams.filter(t => (t.category || DEFAULT_CATEGORY_NAME) === categoryName);
+        const msg = catTeams.length > 0
+            ? `Kategorie „${categoryName}“ inklusive ${catTeams.length} zugehöriger Mannschaft(en) wirklich löschen?`
+            : `Kategorie „${categoryName}“ wirklich löschen?`;
+        if (!confirm(msg)) return;
+
+        const remainingTeams = teams.filter(t => (t.category || DEFAULT_CATEGORY_NAME) !== categoryName);
+        const remainingOrder = getOrderedCategories().filter(c => c !== categoryName);
+
+        teams = remainingTeams;
+        teamCategoriesOrder = remainingOrder;
+
+        if (clubId) {
+            await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/teams`, remainingTeams).catch(() => {});
+            await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/teamCategoriesOrder`, remainingOrder).catch(() => {});
+        }
+
+        renderTeams();
+        renderMembers();
+        setFeedback("teamsFeedback", `Kategorie „${categoryName}“ gelöscht.`);
+    }
+
     async function swapTeams(idxA, idxB) {
         if (!canManageDepartmentPermissions() || idxA === idxB) return;
         const updated = teams.slice();
@@ -982,8 +1009,8 @@
         if (!container) return;
         container.innerHTML = "";
         const categories = getOrderedCategories();
-        if (!teams.length || !categories.length) {
-            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Noch keine Mannschaften angelegt. Nutze „+ Mannschaft anlegen“.</p>';
+        if (!categories.length) {
+            container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Noch keine Kategorien oder Mannschaften angelegt. Nutze „+ Mannschaft anlegen“.</p>';
             return;
         }
         categories.forEach((cat, catIdx) => {
@@ -1005,7 +1032,9 @@
                 upCat.onclick = () => moveCategory(catIdx, catIdx - 1);
                 const dnCat = document.createElement("button"); dnCat.type = "button"; dnCat.className = "btn team-move-btn"; dnCat.textContent = "▼"; dnCat.disabled = catIdx === categories.length - 1;
                 dnCat.onclick = () => moveCategory(catIdx, catIdx + 1);
-                catActions.append(upCat, dnCat);
+                const delCat = document.createElement("button"); delCat.type = "button"; delCat.className = "btn btn-danger"; delCat.textContent = "✕"; delCat.title = `Kategorie „${cat}“ löschen`; delCat.style.padding = "0.2rem 0.45rem";
+                delCat.onclick = () => removeCategory(cat);
+                catActions.append(upCat, dnCat, delCat);
 
                 card.addEventListener("dragstart", (e) => { if (!e.target.closest(".team-item")) { draggedCategoryName = cat; card.classList.add("dragging"); } });
                 card.addEventListener("dragend", () => { draggedCategoryName = null; card.classList.remove("dragging"); });
