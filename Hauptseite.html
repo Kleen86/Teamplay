@@ -969,6 +969,22 @@
         return { roles: defaultRoles, activeRole: "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
     }
 
+    function broadcastPermissionsToEmbedFrame(frame = document.getElementById("pageEmbedFrame")) {
+        if (!frame?.contentWindow) return;
+        const clubId = getActiveClubId();
+        const deptId = currentFrameDeptId || "";
+        const payload = {
+            type: "teamplay:permissions",
+            clubId,
+            deptId,
+            pageKey: currentFramePageKey || "",
+            permissions: permState.matrix,
+            matrix: permState.matrix,
+            roles: permState.roles
+        };
+        try { frame.contentWindow.postMessage(payload, "*"); } catch (_) {}
+    }
+
     async function savePermState(clubId = "") {
         const targetClubId = clubId || await resolveClubIdForDepartments();
         if (!targetClubId) return;
@@ -981,6 +997,7 @@
         } catch (err) {
             console.warn("Berechtigungsmatrix konnte nicht in Firebase gespeichert werden:", err);
         }
+        broadcastPermissionsToEmbedFrame();
     }
 
     async function syncPermissionsFromFirebase(clubId = "") {
@@ -1001,6 +1018,7 @@
                     matrix: (remote.matrix && typeof remote.matrix === "object") ? remote.matrix : buildDefaultMatrix(roles)
                 };
                 syncMatrixWithMenu();
+                broadcastPermissionsToEmbedFrame();
             } else {
                 const defaultRoles = ["Admin", "Mitglied"];
                 permState = {
@@ -1446,8 +1464,10 @@
                 readOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
-                memberRolesMap
+                matrix: permState.matrix,
+                permissions: permState.matrix
             }, "*");
+            broadcastPermissionsToEmbedFrame(existingFrame);
             return;
         }
 
@@ -1570,8 +1590,10 @@
                 readOnly,
                 theme: currentClubTheme,
                 roles: permState.roles,
-                matrix: permState.matrix
+                matrix: permState.matrix,
+                permissions: permState.matrix
             }, "*");
+            broadcastPermissionsToEmbedFrame(frame);
         });
         syncHostHeaderNow();
     }
