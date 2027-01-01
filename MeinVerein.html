@@ -34,9 +34,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="styles.css">
     <style>
-        /* Reiterleiste bewusst unverändert lassen */
-
-        /* Nur Inhalte unterhalb der Reiterleiste kompakter und passend einrahmen */
         #clubViewWrapper,
         #clubViewWrapper > section,
         #clubViewWrapper .panel-card,
@@ -94,7 +91,6 @@
             }
         }
 
-        /* Modalfenster oben fixieren und Rückkopplung mit Frame-Resize verhindern */
         .modal-overlay {
             position: fixed !important;
             inset: 0 !important;
@@ -691,33 +687,19 @@
 
     function getSocialIconSvg(platformKey) {
         switch (platformKey) {
-            case "facebook":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.7v3.2h2.8V22h3z"/></svg>';
-            case "instagram":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm8.2 2H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.2-3.3a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>';
-            case "whatsapp":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.1c-.2.7-1.4 1.3-1.9 1.4-.5.1-1.1.2-3.6-.8-3-1.2-4.9-4.3-5.1-4.5-.2-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.3.6.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.2.4-.3.7-.2.3.1 1.9.9 2.2 1.1.3.2.5.3.6.4.1.2.1.8-.1 1.4z"/></svg>';
-            case "telegram":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 4.6a1.2 1.2 0 0 0-1.3-.2L3.2 11.2c-.9.4-.9 1.6 0 1.9l4.3 1.4 1.6 5.1c.3.9 1.4 1.1 2 .4l2.4-2.5 4.6 3.4c.7.5 1.7.1 1.9-.8L22.3 5.8c.2-.6-.1-1-.7-1.2zM9.2 14.1l9.3-6-7.6 7.5-.3 3.1-1.4-4.6z"/></svg>';
-            case "youtube":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2A30 30 0 0 0 2 12a30 30 0 0 0 .4 4.8 2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2A30 30 0 0 0 22 12a30 30 0 0 0-.4-4.8zM10 15.3V8.7l6.2 3.3-6.2 3.3z"/></svg>';
-            case "tiktok":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3h2.8a5.2 5.2 0 0 0 2.6 3.6v2.7a7.8 7.8 0 0 1-3.1-1v7.4a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v2.9a3.4 3.4 0 1 0 2.6 3.3V3z"/></svg>';
-            case "linkedin":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 8.5H3.6V20h3.3V8.5zM5.3 3.8A1.9 1.9 0 1 0 5.3 7.6a1.9 1.9 0 0 0 0-3.8zM20.4 13.1c0-3.1-1.7-4.9-4.5-4.9-2 0-3 1.1-3.5 1.9V8.5H9.2V20h3.2v-6.1c0-1.6.3-3.1 2.3-3.1s2 1.8 2 3.2V20h3.3v-6.9z"/></svg>';
-            case "x":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 3h3.1l-6.8 7.8L22.5 21h-6.3l-4.9-6.4L5.7 21H2.6l7.3-8.4L2.2 3h6.4l4.4 5.8L18.2 3zm-1.1 16.1h1.7L7.7 4.8H5.9l11.2 14.3z"/></svg>';
-            case "discord":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.5A16.5 16.5 0 0 0 15.6 4.2l-.5 1a15.3 15.3 0 0 0-6.2 0l-.5-1A16.5 16.5 0 0 0 4.3 5.5C1.7 9.4 1 13.2 1.3 17a16.8 16.8 0 0 0 5.1 2.6l1.1-1.8a10.7 10.7 0 0 1-1.7-.8l.4-.3a12 12 0 0 0 10.4 0l.4.3a10.7 10.7 0 0 1-1.7.8l1.1 1.8a16.8 16.8 0 0 0 5.1-2.6c.4-4.4-.7-8.2-3.4-11.5zM8.6 14.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.8 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>';
-            case "threads":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2a9.8 9.8 0 0 0-9.9 9.9A9.8 9.8 0 0 0 12.2 22a9.6 9.6 0 0 0 8.2-4.4l-2-1.5a7.2 7.2 0 0 1-6.2 3.3 7.3 7.3 0 0 1-7.3-7.4 7.3 7.3 0 0 1 7.3-7.4c2.8 0 5 1.4 6 3.5h-4.7v2.3h7.2v-1.1C21.1 5.7 17.5 2 12.2 2z"/></svg>';
-            case "snapchat":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.1 0-5.1 2.2-5.1 5.2 0 .9.2 1.8.3 2.3-.4.2-1 .3-1.4.2-.5-.1-.9.2-1 .6-.1.4.2.9.7 1.1.8.3 1.5.7 1.6 1.3.1.9-.7 2.2-2.8 3-.5.2-.7.7-.5 1.1.2.4.7.6 1.2.5 1.3-.2 2.4.1 3.2.8.8.7 1.8 1 2.8 1s2-.3 2.8-1c.8-.7 1.9-1 3.2-.8.5.1 1-.1 1.2-.5.2-.4 0-.9-.5-1.1-2.1-.8-2.9-2.1-2.8-3 .1-.6.8-1 1.6-1.3.5-.2.8-.7.7-1.1-.1-.4-.5-.7-1-.6-.4.1-1 0-1.4-.2.1-.5.3-1.4.3-2.3C17.1 5.2 15.1 3 12 3z"/></svg>';
-            case "pinterest":
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.6 19.3c0-.8 0-1.8.2-2.7l1.3-5.6s-.3-.7-.3-1.7c0-1.6.9-2.8 2.1-2.8 1 0 1.5.7 1.5 1.6 0 1-.6 2.5-1 3.9-.3 1.2.6 2.2 1.8 2.2 2.1 0 3.6-2.7 3.6-6 0-2.5-1.7-4.3-4.7-4.3-3.4 0-5.5 2.5-5.5 5.3 0 1 .3 1.7.8 2.3.2.3.2.4.2.7l-.3 1.2c-.1.4-.3.5-.7.3-1.8-.7-2.7-2.6-2.7-4.6 0-3.5 2.9-7.6 8.6-7.6 4.6 0 7.7 3.3 7.7 6.9 0 4.7-2.6 8.2-6.5 8.2-1.3 0-2.5-.7-2.9-1.5l-.8 3.2c-.3 1.1-1 2.2-1.6 3A10 10 0 1 0 12 2z"/></svg>';
-            case "twitch":
-            default:
-                return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 3 3 6.4v12.8h4.5V22l2.6-2.8h4l6-6V3H4.3zm14.3 9.4-3.4 3.4h-3.4L8.8 18.8v-3H5.6V5.6h13v6.8zM15 8.6h2.2v6.1H15V8.6zm-5.6 0h2.2v6.1H9.4V8.6z"/></svg>';
+            case "facebook": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.7v3.2h2.8V22h3z"/></svg>';
+            case "instagram": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm8.2 2H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm5.2-3.3a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>';
+            case "whatsapp": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.1c-.2.7-1.4 1.3-1.9 1.4-.5.1-1.1.2-3.6-.8-3-1.2-4.9-4.3-5.1-4.5-.2-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.3.6.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.2.4-.3.7-.2.3.1 1.9.9 2.2 1.1.3.2.5.3.6.4.1.2.1.8-.1 1.4z"/></svg>';
+            case "telegram": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 4.6a1.2 1.2 0 0 0-1.3-.2L3.2 11.2c-.9.4-.9 1.6 0 1.9l4.3 1.4 1.6 5.1c.3.9 1.4 1.1 2 .4l2.4-2.5 4.6 3.4c.7.5 1.7.1 1.9-.8L22.3 5.8c.2-.6-.1-1-.7-1.2zM9.2 14.1l9.3-6-7.6 7.5-.3 3.1-1.4-4.6z"/></svg>';
+            case "youtube": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2A30 30 0 0 0 2 12a30 30 0 0 0 .4 4.8 2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2A30 30 0 0 0 22 12a30 30 0 0 0-.4-4.8zM10 15.3V8.7l6.2 3.3-6.2 3.3z"/></svg>';
+            case "tiktok": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3h2.8a5.2 5.2 0 0 0 2.6 3.6v2.7a7.8 7.8 0 0 1-3.1-1v7.4a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v2.9a3.4 3.4 0 1 0 2.6 3.3V3z"/></svg>';
+            case "linkedin": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 8.5H3.6V20h3.3V8.5zM5.3 3.8A1.9 1.9 0 1 0 5.3 7.6a1.9 1.9 0 0 0 0-3.8zM20.4 13.1c0-3.1-1.7-4.9-4.5-4.9-2 0-3 1.1-3.5 1.9V8.5H9.2V20h3.2v-6.1c0-1.6.3-3.1 2.3-3.1s2 1.8 2 3.2V20h3.3v-6.9z"/></svg>';
+            case "x": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 3h3.1l-6.8 7.8L22.5 21h-6.3l-4.9-6.4L5.7 21H2.6l7.3-8.4L2.2 3h6.4l4.4 5.8L18.2 3zm-1.1 16.1h1.7L7.7 4.8H5.9l11.2 14.3z"/></svg>';
+            case "discord": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 5.5A16.5 16.5 0 0 0 15.6 4.2l-.5 1a15.3 15.3 0 0 0-6.2 0l-.5-1A16.5 16.5 0 0 0 4.3 5.5C1.7 9.4 1 13.2 1.3 17a16.8 16.8 0 0 0 5.1 2.6l1.1-1.8a10.7 10.7 0 0 1-1.7-.8l.4-.3a12 12 0 0 0 10.4 0l.4.3a10.7 10.7 0 0 1-1.7.8l1.1 1.8a16.8 16.8 0 0 0 5.1-2.6c.4-4.4-.7-8.2-3.4-11.5zM8.6 14.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.8 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>';
+            case "threads": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2a9.8 9.8 0 0 0-9.9 9.9A9.8 9.8 0 0 0 12.2 22a9.6 9.6 0 0 0 8.2-4.4l-2-1.5a7.2 7.2 0 0 1-6.2 3.3 7.3 7.3 0 0 1-7.3-7.4 7.3 7.3 0 0 1 7.3-7.4c2.8 0 5 1.4 6 3.5h-4.7v2.3h7.2v-1.1C21.1 5.7 17.5 2 12.2 2z"/></svg>';
+            case "snapchat": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.1 0-5.1 2.2-5.1 5.2 0 .9.2 1.8.3 2.3-.4.2-1 .3-1.4.2-.5-.1-.9.2-1 .6-.1.4.2.9.7 1.1.8.3 1.5.7 1.6 1.3.1.9-.7 2.2-2.8 3-.5.2-.7.7-.5 1.1.2.4.7.6 1.2.5 1.3-.2 2.4.1 3.2.8.8.7 1.8 1 2.8 1s2-.3 2.8-1c.8-.7 1.9-1 3.2-.8.5.1 1-.1 1.2-.5.2-.4 0-.9-.5-1.1-2.1-.8-2.9-2.1-2.8-3 .1-.6.8-1 1.6-1.3.5-.2.8-.7.7-1.1-.1-.4-.5-.7-1-.6-.4.1-1 0-1.4-.2.1-.5.3-1.4.3-2.3C17.1 5.2 15.1 3 12 3z"/></svg>';
+            case "pinterest": return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.6 19.3c0-.8 0-1.8.2-2.7l1.3-5.6s-.3-.7-.3-1.7c0-1.6.9-2.8 2.1-2.8 1 0 1.5.7 1.5 1.6 0 1-.6 2.5-1 3.9-.3 1.2.6 2.2 1.8 2.2 2.1 0 3.6-2.7 3.6-6 0-2.5-1.7-4.3-4.7-4.3-3.4 0-5.5 2.5-5.5 5.3 0 1 .3 1.7.8 2.3.2.3.2.4.2.7l-.3 1.2c-.1.4-.3.5-.7.3-1.8-.7-2.7-2.6-2.7-4.6 0-3.5 2.9-7.6 8.6-7.6 4.6 0 7.7 3.3 7.7 6.9 0 4.7-2.6 8.2-6.5 8.2-1.3 0-2.5-.7-2.9-1.5l-.8 3.2c-.3 1.1-1 2.2-1.6 3A10 10 0 1 0 12 2z"/></svg>';
+            default: return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 3 3 6.4v12.8h4.5V22l2.6-2.8h4l6-6V3H4.3zm14.3 9.4-3.4 3.4h-3.4L8.8 18.8v-3H5.6V5.6h13v6.8zM15 8.6h2.2v6.1H15V8.6zm-5.6 0h2.2v6.1H9.4V8.6z"/></svg>';
         }
     }
 
@@ -808,7 +790,7 @@
 
     const session = loadUserSession();
     let currentUser = {
-        uid: session?.uid || "local_user",
+        uid: session?.uid || session?.userId || "local_user",
         email: session?.email || "",
         name: session?.name || session?.displayName || session?.email || "Mitglied"
     };
@@ -822,6 +804,7 @@
     let pollsList = [];
     let pollOptionCount = POLL_DEFAULT_OPTIONS;
     let membersMap = {};
+    let extraUsersMap = {};
     let downloadsList = [];
     let clubDocumentsList = [];
     let linksList = [];
@@ -871,6 +854,14 @@
             const clampedTop = Math.min(Math.max(16, Number(data.topPx) || 24), 120);
             document.documentElement.style.setProperty("--host-modal-top", `${clampedTop}px`);
         }
+        if (data.type === "teamplay:userSession" && data.user) {
+            currentUser = {
+                uid: data.user.uid || currentUser.uid,
+                email: data.user.email || currentUser.email,
+                name: data.user.name || data.user.displayName || currentUser.name
+            };
+            renderAttendeesModal();
+        }
     });
 
     function loadLocalState() {
@@ -887,6 +878,7 @@
                 trainingSessions,
                 pollsList,
                 membersMap,
+                extraUsersMap,
                 downloadsList,
                 clubDocumentsList,
                 linksList,
@@ -901,6 +893,7 @@
     if (Array.isArray(localInit.trainingSessions)) trainingSessions = localInit.trainingSessions;
     if (Array.isArray(localInit.pollsList)) pollsList = localInit.pollsList;
     if (localInit.membersMap && typeof localInit.membersMap === "object") membersMap = localInit.membersMap;
+    if (localInit.extraUsersMap && typeof localInit.extraUsersMap === "object") extraUsersMap = localInit.extraUsersMap;
     if (Array.isArray(localInit.downloadsList)) downloadsList = localInit.downloadsList;
     if (Array.isArray(localInit.clubDocumentsList)) clubDocumentsList = localInit.clubDocumentsList;
     if (Array.isArray(localInit.linksList)) linksList = localInit.linksList;
@@ -926,27 +919,46 @@
             || "Mitglied";
     }
 
+    function getAllMembersLookup() {
+        return { ...(extraUsersMap || {}), ...(membersMap || {}) };
+    }
+
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
-        const m = membersMap[uid];
+        const lookup = getAllMembersLookup();
+        const m = lookup[uid] || Object.values(lookup).find(item => item && (item.uid === uid || item.email === uid));
         if (m) {
-            const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
+            const full = `${m.firstName || m.vorname || ""} ${m.lastName || m.nachname || ""}`.trim();
             if (full) return full;
             if (m.name) return String(m.name).trim();
             if (m.displayName) return String(m.displayName).trim();
             if (m.email) return m.email;
         }
         if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
-        if (uid === currentUser?.uid) return getCurrentUserDisplayName();
+        if (uid === currentUser?.uid || (currentUser?.email && uid === currentUser.email)) return getCurrentUserDisplayName();
         return fallbackEmail || uid;
     }
 
-    function getAttendeeEntries(attendeesObj) {
-        if (!attendeesObj || typeof attendeesObj !== "object") return [];
-        return Object.entries(attendeesObj).map(([uid, info]) => {
-            const infoObj = typeof info === "object" && info !== null ? info : {};
-            const name = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || infoObj.displayName || "");
-            return { uid, name, isSelf: uid === currentUser?.uid };
-        });
+    function getAttendeeEntries(attendeesObj, sessionObj = null) {
+        let entries = [];
+        if (Array.isArray(attendeesObj)) {
+            entries = attendeesObj.filter(Boolean).map((item, idx) => {
+                if (typeof item === "string") return { uid: item, name: getMemberDisplayName(item), isSelf: item === currentUser?.uid };
+                const uid = item.uid || item.id || String(idx);
+                return { uid, name: getMemberDisplayName(uid, item.email || "", item.name || item.displayName || ""), isSelf: uid === currentUser?.uid };
+            });
+        } else if (attendeesObj && typeof attendeesObj === "object") {
+            entries = Object.entries(attendeesObj)
+                .filter(([, val]) => val !== false && val !== null)
+                .map(([uid, info]) => {
+                    const infoObj = typeof info === "object" && info !== null ? info : {};
+                    const name = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || infoObj.displayName || "");
+                    return { uid, name, isSelf: uid === currentUser?.uid };
+                });
+        }
+        if (!entries.length && sessionObj && Number(sessionObj.attendeeCount) > 0 && currentUser?.name) {
+            entries.push({ uid: currentUser.uid, name: getCurrentUserDisplayName(), isSelf: true });
+        }
+        return entries;
     }
 
     function extractIdList(rawVal) {
@@ -983,10 +995,15 @@
         });
     }
 
+    function getMemberBirthRaw(member) {
+        if (!member || typeof member !== "object") return "";
+        return member.birthDate || member.birthday || member.dateOfBirth || member.geburtsdatum || member.gebDatum || member.birth || member.dob || "";
+    }
+
     function parseBirthDateParts(rawBirthDate) {
         if (!rawBirthDate) return null;
         const s = String(rawBirthDate).trim();
-        let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
         if (m) return { month: Number(m[2]), day: Number(m[3]) };
         m = s.match(/^(\d{1,2})\.(\d{1,2})\.(?:\d{2,4})?$/);
         if (m) return { month: Number(m[2]), day: Number(m[1]) };
@@ -1038,7 +1055,6 @@
         btn.addEventListener("click", () => switchClubSubTab(btn.dataset.clubTab));
     });
 
-    /* --- Hallen-Select für Sondertraining --- */
     function renderHallsSelect() {
         const trainingSelect = document.getElementById("trainingHall");
         if (!trainingSelect) return;
@@ -1054,7 +1070,6 @@
         }
     }
 
-    /* --- Training --- */
     function getSessionKey(dateStr, startTime, hall, scheduleId = "") {
         const safeHall = encodeURIComponent(hall || "");
         const safeStart = (startTime || "").replace(":", "");
@@ -1070,17 +1085,30 @@
         });
     }
 
+    function findStoredSession(sessionObj) {
+        if (!sessionObj) return null;
+        if (sessionObj.key) {
+            const byKey = trainingSessions.find(s => s?.key === sessionObj.key);
+            if (byKey) return byKey;
+        }
+        if (sessionObj.sessionId) {
+            const byId = trainingSessions.find(s => s?.id === sessionObj.sessionId || s?.sessionId === sessionObj.sessionId);
+            if (byId) return byId;
+        }
+        return trainingSessions.find(s =>
+            s && s.date === sessionObj.date && s.startTime === sessionObj.startTime && s.hall === sessionObj.hall
+        ) || null;
+    }
+
     function buildSessionsForRange(days) {
         const result = [];
-        const sessionByKey = new Map();
-        trainingSessions.forEach(s => { if (s?.key) sessionByKey.set(s.key, s); });
         const deptSchedules = getDepartmentSchedules();
 
         days.forEach(({ date, iso }) => {
             const weekday = date.getDay();
             deptSchedules.filter(sch => Number(sch.weekday) === weekday).forEach(sch => {
                 const key = getSessionKey(iso, sch.startTime, sch.hall, sch.id);
-                const stored = sessionByKey.get(key);
+                const stored = findStoredSession({ key, date: iso, startTime: sch.startTime, hall: sch.hall });
                 if (stored?.cancelled) return;
                 result.push({
                     key,
@@ -1095,7 +1123,8 @@
                     isSpecial: false,
                     cancelled: false,
                     sessionId: stored?.id || null,
-                    attendees: stored?.attendees || {}
+                    attendees: stored?.attendees || {},
+                    attendeeCount: stored?.attendeeCount || 0
                 });
             });
         });
@@ -1118,7 +1147,8 @@
                     cancelled: false,
                     sessionId: s.id,
                     createdBy: s.createdBy,
-                    attendees: s.attendees || {}
+                    attendees: s.attendees || {},
+                    attendeeCount: s.attendeeCount || 0
                 });
             });
         return result;
@@ -1134,19 +1164,24 @@
         activeAttendeesModalKey = sessionKey;
         renderAttendeesModal();
         openModalOverlay(attendeesModal);
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:requestUserSession" }, "*");
+            }
+        } catch (_) {}
     }
 
     function renderAttendeesModal() {
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
         const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey)
-            || trainingSessions.find(item => item?.key === activeAttendeesModalKey || item?.id === activeAttendeesModalKey);
+            || findStoredSession({ key: activeAttendeesModalKey, sessionId: activeAttendeesModalKey });
         if (!s) {
             attendeesModalTitle.textContent = "Teilnehmer (0)";
             attendeesModalMeta.textContent = "";
             attendeesModalList.innerHTML = '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
             return;
         }
-        const entries = getAttendeeEntries(s.attendees || {});
+        const entries = getAttendeeEntries(s.attendees || {}, s);
         attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
         attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
         attendeesModalList.innerHTML = entries.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
@@ -1177,7 +1212,7 @@
 
     async function toggleTrainingAttendance(session) {
         const sessionId = session.sessionId || ("ses_" + session.key.replace(/[^a-zA-Z0-9_-]/g, "_"));
-        const existing = trainingSessions.find(s => s?.id === sessionId || s?.key === session.key) || {
+        const existing = findStoredSession({ key: session.key, sessionId, date: session.date, startTime: session.startTime, hall: session.hall }) || {
             id: sessionId,
             key: session.key,
             date: session.date,
@@ -1192,10 +1227,12 @@
             cancelled: false,
             attendees: {}
         };
-        const attendees = { ...(existing.attendees || {}) };
+        const attendees = Array.isArray(existing.attendees)
+            ? Object.fromEntries(existing.attendees.map((v, i) => [typeof v === "string" ? v : (v?.uid || String(i)), v]))
+            : { ...(existing.attendees || {}) };
         if (attendees[currentUser.uid]) delete attendees[currentUser.uid];
         else attendees[currentUser.uid] = { name: getCurrentUserDisplayName(), email: currentUser.email || "", updatedAt: Date.now() };
-        await persistTrainingSession({ ...existing, attendees });
+        await persistTrainingSession({ ...existing, id: sessionId, key: session.key, attendees, attendeeCount: Object.keys(attendees).length });
         if (activeClubSubTab === "training") renderClubView();
         renderAttendeesModal();
     }
@@ -1287,8 +1324,11 @@
                     left.innerHTML = `<div class="training-session-time">${s.startTime}–${s.endTime} Uhr${s.title ? ` · ${escapeHtml(s.title)}` : ""}${escapeHtml(targetText)}</div><span class="training-badge${s.isSpecial ? " special" : ""}">${s.isSpecial ? "Sondertraining" : "Regeltraining"}</span>`;
 
                     const attendeesObj = s.attendees || {};
-                    const attendeeEntries = getAttendeeEntries(attendeesObj);
-                    const isJoined = Boolean(attendeesObj[currentUser.uid]);
+                    const attendeeEntries = getAttendeeEntries(attendeesObj, s);
+                    const displayCount = attendeeEntries.length || Number(s.attendeeCount) || 0;
+                    const isJoined = Array.isArray(attendeesObj)
+                        ? attendeesObj.some(v => (typeof v === "string" ? v : v?.uid) === currentUser.uid)
+                        : Boolean(attendeesObj[currentUser.uid]);
                     const actions = document.createElement("div");
                     actions.className = "training-actions";
 
@@ -1301,7 +1341,7 @@
                     const listBtn = document.createElement("button");
                     listBtn.type = "button";
                     listBtn.className = "btn training-btn-compact";
-                    listBtn.textContent = `Teilnehmer (${attendeeEntries.length})`;
+                    listBtn.textContent = `Teilnehmer (${displayCount})`;
                     listBtn.onclick = () => openAttendeesModal(s.key);
 
                     const delBtn = document.createElement("button");
@@ -1328,7 +1368,6 @@
         }
     }
 
-    /* --- Sondertraining Modal --- */
     const trainingModal = document.getElementById("trainingModal");
     document.getElementById("openSpecialTrainingBtn").addEventListener("click", () => {
         renderHallsSelect();
@@ -1366,7 +1405,6 @@
         renderClubView();
     });
 
-    /* --- Umfragen --- */
     const pollCreateModal = document.getElementById("pollCreateModal");
     function initPollDefaults() {
         const nextWeek = new Date(Date.now() + 7 * 86400000);
@@ -1498,16 +1536,16 @@
     }
 
     /* --- Geburtstage --- */
-    function renderBirthdaysTab() {
-        const container = document.getElementById("birthdayCardContainer");
+    function buildBirthdayEntries(filterFn) {
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const entries = Object.entries(membersMap || {})
-            .filter(([, m]) => isMemberInActiveDepartment(m))
+        const lookup = getAllMembersLookup();
+        return Object.entries(lookup)
+            .filter(([, m]) => m && typeof m === "object" && (!filterFn || filterFn(m)))
             .map(([uid, m]) => {
-                const rawBirth = m?.birthDate || m?.birthday || m?.dateOfBirth || "";
+                const rawBirth = getMemberBirthRaw(m);
                 const parts = parseBirthDateParts(rawBirth);
-                if (!parts) return null;
+                if (!parts || parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > 31) return null;
                 let nextDate = new Date(now.getFullYear(), parts.month - 1, parts.day);
                 if (nextDate < todayStart) nextDate = new Date(now.getFullYear() + 1, parts.month - 1, parts.day);
                 const diffDays = Math.round((nextDate - todayStart) / 86400000);
@@ -1517,6 +1555,19 @@
             })
             .filter(Boolean)
             .sort((a, b) => a.diffDays - b.diffDays || a.name.localeCompare(b.name, "de"));
+    }
+
+    function renderBirthdaysTab() {
+        const container = document.getElementById("birthdayCardContainer");
+        let entries = buildBirthdayEntries(m => isMemberInActiveDepartment(m));
+        let fallbackNote = "";
+        if (!entries.length) {
+            const allBirthEntries = buildBirthdayEntries(null);
+            if (allBirthEntries.length) {
+                entries = allBirthEntries;
+                fallbackNote = " (Vereinsweit, da keine Spartenzuordnung hinterlegt ist)";
+            }
+        }
 
         container.innerHTML = "";
         if (!entries.length) {
@@ -1531,7 +1582,7 @@
 
         const banner = document.createElement("div");
         banner.className = "birthday-next-banner";
-        banner.innerHTML = `<div><div class="birthday-next-label">Nächster Geburtstag</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${escapeHtml(daysText)}</div>`;
+        banner.innerHTML = `<div><div class="birthday-next-label">Nächster Geburtstag${escapeHtml(fallbackNote)}</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${escapeHtml(daysText)}</div>`;
         container.appendChild(banner);
     }
 
@@ -1682,7 +1733,6 @@
         });
     }
 
-    /* --- Links --- */
     const linkCreateModal = document.getElementById("linkCreateModal");
     const linkCreateForm = document.getElementById("linkCreateForm");
     const linkDescriptionInput = document.getElementById("linkDescriptionInput");
@@ -1749,7 +1799,6 @@
         });
     }
 
-    /* --- Social Media --- */
     const socialMediaModal = document.getElementById("socialMediaModal");
     const socialMediaForm = document.getElementById("socialMediaForm");
     const socialPlatformSelect = document.getElementById("socialPlatformSelect");
@@ -1841,7 +1890,6 @@
         });
     }
 
-    /* --- Firebase-Sync --- */
     async function syncFromFirebase() {
         const clubId = getActiveClubId();
         if (!clubId) return;
@@ -1861,16 +1909,23 @@
                     : Object.entries(club.documents).map(([id, d]) => ({ id, ...(d || {}) }));
             }
             if (club.members && typeof club.members === "object") membersMap = club.members;
+            if (club.users && typeof club.users === "object") extraUsersMap = { ...extraUsersMap, ...club.users };
+            if (club.profiles && typeof club.profiles === "object") extraUsersMap = { ...extraUsersMap, ...club.profiles };
             if (club.departments && typeof club.departments === "object") {
                 departments = Object.entries(club.departments).map(([id, d]) => ({
                     id, name: d?.name || id, icon: d?.icon || DEFAULT_DEPARTMENT_ICON
                 }));
                 const deptData = club.departments[activeDepartmentId];
                 if (deptData && typeof deptData === "object") {
-                    if (!Object.keys(membersMap).length && deptData.members && typeof deptData.members === "object") {
-                        membersMap = deptData.members;
+                    if (deptData.members && typeof deptData.members === "object") {
+                        extraUsersMap = { ...extraUsersMap, ...deptData.members };
                     }
-                    if (deptData.trainingSessions) trainingSessions = Object.values(deptData.trainingSessions);
+                    if (deptData.trainingSessions) {
+                        const rawSessions = deptData.trainingSessions;
+                        trainingSessions = Array.isArray(rawSessions)
+                            ? rawSessions.filter(Boolean)
+                            : Object.entries(rawSessions).map(([id, s]) => ({ id, ...(s || {}) }));
+                    }
                     if (deptData.polls) pollsList = Object.values(deptData.polls);
                     if (deptData.downloads) downloadsList = Object.values(deptData.downloads);
                     if (deptData.links) linksList = Object.entries(deptData.links).map(([id, v]) => ({ id, ...(v || {}) }));
@@ -1880,6 +1935,7 @@
             saveLocalState();
             renderHallsSelect();
             switchClubSubTab(activeClubSubTab);
+            renderAttendeesModal();
             setTimeout(notifyHostHeight, 100);
         } catch (err) { console.warn("Firebase-Sync Mein Verein fehlgeschlagen:", err); }
     }
