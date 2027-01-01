@@ -975,24 +975,72 @@
         return [];
     }
 
+    function collectDepartmentRefs(member) {
+        if (!member || typeof member !== "object") return [];
+        const refs = new Set();
+
+        const addRef = (val) => {
+            if (!val) return;
+            if (typeof val === "string" || typeof val === "number") {
+                const s = String(val).trim().toLowerCase();
+                if (s) refs.add(s);
+                return;
+            }
+            if (typeof val === "object") {
+                [val.id, val.departmentId, val.sparteId, val.deptId, val.slug, val.name, val.departmentName, val.sparte]
+                    .forEach(addRef);
+            }
+        };
+
+        const addCollection = (raw) => {
+            if (!raw) return;
+            if (Array.isArray(raw)) {
+                raw.forEach(addRef);
+                return;
+            }
+            if (typeof raw === "object") {
+                Object.entries(raw).forEach(([k, v]) => {
+                    if (v === false || v === null) return;
+                    addRef(k);
+                    if (typeof v === "string" && v.trim()) {
+                        if (v.includes("/") || v.includes("_")) addRef(v);
+                    } else {
+                        addRef(v);
+                    }
+                });
+            }
+        };
+
+        [
+            member.departments,
+            member.departmentIds,
+            member.sparten,
+            member.sparteIds,
+            member.rolesByDepartment,
+            member.departmentRoles,
+            member.spartenRollen,
+            member.memberships,
+            member.assignments
+        ].forEach(addCollection);
+
+        [member.departmentId, member.sparteId, member.department, member.sparte].forEach(addRef);
+
+        return Array.from(refs);
+    }
+
     function isMemberInActiveDepartment(member) {
         if (!member || typeof member !== "object") return false;
-        const candidates = [
-            ...extractIdList(member.departments),
-            ...extractIdList(member.departmentIds),
-            ...extractIdList(member.sparten),
-            ...extractIdList(member.sparteIds),
-            ...extractIdList(member.departmentId),
-            ...extractIdList(member.sparte)
-        ];
-        if (!candidates.length) return activeDepartmentId === DEFAULT_DEPARTMENT_ID;
-        const activeLower = String(activeDepartmentId || "").toLowerCase();
-        const activeObj = departments.find(d => d.id === activeDepartmentId);
-        const activeNameLower = String(activeObj?.name || "").toLowerCase();
-        return candidates.some(id => {
-            const l = id.toLowerCase();
-            return l === activeLower || (activeNameLower && l === activeNameLower);
-        });
+        const refs = collectDepartmentRefs(member);
+        if (!refs.length) return false;
+
+        const activeDept = departments.find(d => d.id === activeDepartmentId);
+        const targets = new Set(
+            [activeDepartmentId, activeDept?.id, activeDept?.name, activeDept?.slug]
+                .filter(Boolean)
+                .map(s => String(s).trim().toLowerCase())
+        );
+
+        return refs.some(ref => targets.has(ref));
     }
 
     function getMemberBirthRaw(member) {
@@ -1535,7 +1583,7 @@
         });
     }
 
-    /* --- Geburtstage --- */
+    /* --- Geburtstage (streng nur aktive Sparte, kein vereinsweiter Fallback) --- */
     function buildBirthdayEntries(filterFn) {
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1559,19 +1607,12 @@
 
     function renderBirthdaysTab() {
         const container = document.getElementById("birthdayCardContainer");
-        let entries = buildBirthdayEntries(m => isMemberInActiveDepartment(m));
-        let fallbackNote = "";
-        if (!entries.length) {
-            const allBirthEntries = buildBirthdayEntries(null);
-            if (allBirthEntries.length) {
-                entries = allBirthEntries;
-                fallbackNote = " (Vereinsweit, da keine Spartenzuordnung hinterlegt ist)";
-            }
-        }
+        const activeDept = getActiveDepartmentObj();
+        const entries = buildBirthdayEntries(m => isMemberInActiveDepartment(m));
 
         container.innerHTML = "";
         if (!entries.length) {
-            container.innerHTML = '<p style="color:var(--text-muted);">Keine Geburtsdaten für Mitglieder dieser Sparte hinterlegt.</p>';
+            container.innerHTML = `<p style="color:var(--text-muted);">Keine Geburtsdaten für Mitglieder der Sparte ${escapeHtml(activeDept.name)} hinterlegt.</p>`;
             return;
         }
 
@@ -1582,7 +1623,7 @@
 
         const banner = document.createElement("div");
         banner.className = "birthday-next-banner";
-        banner.innerHTML = `<div><div class="birthday-next-label">Nächster Geburtstag${escapeHtml(fallbackNote)}</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${escapeHtml(daysText)}</div>`;
+        banner.innerHTML = `<div><div class="birthday-next-label">Nächster Geburtstag · ${escapeHtml(activeDept.name)}</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${escapeHtml(daysText)}</div>`;
         container.appendChild(banner);
     }
 
