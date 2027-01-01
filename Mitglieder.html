@@ -119,7 +119,7 @@
                 <div class="panel-card" id="pendingRequestsCard">
                     <h2>Offene Freigaben</h2>
                     <p class="admin-note">
-                        Registrierungen über <code>index.html</code> für diesen Verein. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
+                        Registrierungen über <code>index.html</code> für diesen Verein (synchron mit <code>Spartenverwaltung.html</code>). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -280,6 +280,7 @@
     const PERM_STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
     const DEFAULT_ROLES = ["Admin", "Mitglied"];
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
+    const LEGACY_REQUEST_PATHS = ["joinRequests", "pendingApprovals", "registrations", "approvals"];
 
     function syncModalBodyLock() {
         const anyOpen = Array.from(document.querySelectorAll(".modal-backdrop"))
@@ -310,12 +311,33 @@
         syncModalBodyLock();
     }
 
-    window.addEventListener("message", (event) => {
+    function notifyHostRolesUpdated() {
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:rolesUpdated" }, "*");
+            }
+        } catch (_) {}
+    }
+
+    window.addEventListener("message", async (event) => {
         const d = event.data;
-        if (!d || typeof d !== "object" || d.type !== "teamplay:modalOffset") return;
-        document.documentElement.style.setProperty("--modal-offset-top", `${Math.max(12, Number(d.topPx) || 24)}px`);
-        if (d.maxHeightPx) {
-            document.documentElement.style.setProperty("--modal-max-height", `${Math.max(240, Number(d.maxHeightPx))}px`);
+        if (!d || typeof d !== "object") return;
+        if (d.type === "teamplay:modalOffset") {
+            document.documentElement.style.setProperty("--modal-offset-top", `${Math.max(12, Number(d.topPx) || 24)}px`);
+            if (d.maxHeightPx) {
+                document.documentElement.style.setProperty("--modal-max-height", `${Math.max(240, Number(d.maxHeightPx))}px`);
+            }
+            return;
+        }
+        if (d.type === "teamplay:rolesUpdated" || d.type === "teamplay:refresh" || d.type === "teamplay:rolesSynced") {
+            const anyModalOpen = Array.from(document.querySelectorAll(".modal-backdrop"))
+                .some(el => !el.classList.contains("hidden"));
+            if (anyModalOpen || activeTab !== "berechtigungen") return;
+            await syncClubUsersFromFirebase();
+            renderMembers();
+            renderPendingRequests();
+            renderBannedUsers();
+            setTimeout(notifyHostHeight, 60);
         }
     });
 
@@ -575,6 +597,40 @@
         return { monthlyAmount: Number.isNaN(Number(model?.monthlyAmount)) ? 0 : roundTwo(Number(model.monthlyAmount)), yearlyAmount: Number.isNaN(Number(model?.yearlyAmount)) ? 0 : roundTwo(Number(model.yearlyAmount)) };
     }
 
+    function extractRequestedDepartmentIds(entry) {
+        if (!entry || typeof entry !== "object") return [];
+        const rawTargets = [];
+        const pushVal = (v) => {
+            if (!v) return;
+            if (Array.isArray(v)) { v.forEach(pushVal); return; }
+            if (typeof v === "object") {
+                Object.entries(v).forEach(([k, flag]) => {
+                    if (flag !== false && flag !== "rejected") rawTargets.push(String(k).trim());
+                });
+                return;
+            }
+            const s = String(v).trim();
+            if (s) rawTargets.push(s);
+        };
+        pushVal(entry.targetDepartmentId);
+        pushVal(entry.departmentId);
+        pushVal(entry.departmentIds);
+        pushVal(entry.department);
+        pushVal(entry.departments);
+        pushVal(entry.selectedDepartments);
+
+        const depts = Array.isArray(appState.departments) ? appState.departments : loadLocalDepartments();
+        const resolved = [];
+        rawTargets.forEach((raw) => {
+            if (!raw || raw === VIRTUAL_ADMIN_DEPT_ID) return;
+            const lower = raw.toLowerCase();
+            const match = depts.find(d => d.id.toLowerCase() === lower || d.name.toLowerCase() === lower);
+            const id = match ? match.id : raw;
+            if (!resolved.includes(id)) resolved.push(id);
+        });
+        return resolved;
+    }
+
     function getPartnerPrimaryUid(uid, member, membersMap = appState.members) {
         if (!uid || !member) return "";
         if (member.partnerPrimaryUid && member.partnerPrimaryUid !== uid) return member.partnerPrimaryUid;
@@ -685,6 +741,40 @@
         await dbPatch(`/clubs/${clubId}/feeModels/${model.id}`, model);
     }
 
+    async function cleanupLegacyPendingRequestNodes(clubId, uid) {
+        if (!clubId || !uid) return;
+        for (const node of LEGACY_REQUEST_PATHS) {
+            try { await dbDelete(`/clubs/${clubId}/${node}/${uid}`); } catch {}
+        }
+    }
+
+    async function syncDepartmentMembershipsForUser(clubId, uid, rec, isRemove = false) {
+        if (!clubId || !uid) return;
+        const deptIds = Array.isArray(rec?.departmentIds) ? rec.departmentIds : [];
+        const allKnownDeptIds = new Set([
+            ...deptIds,
+            ...(appState.departments || []).map(d => d.id)
+        ]);
+        for (const deptId of allKnownDeptIds) {
+            if (!deptId || deptId === VIRTUAL_ADMIN_DEPT_ID) continue;
+            if (isRemove || !deptIds.includes(deptId)) {
+                try { await dbDelete(`/clubs/${clubId}/departments/${deptId}/members/${uid}`); } catch {}
+            } else {
+                const roleForDept = normalizeRole(rec?.departmentRoles?.[deptId] || rec?.role || "Mitglied");
+                try {
+                    await dbPatch(`/clubs/${clubId}/departments/${deptId}/members/${uid}`, {
+                        uid,
+                        email: rec?.email || "",
+                        role: roleForDept,
+                        status: "approved",
+                        departmentId: deptId,
+                        joinedAt: Date.now()
+                    });
+                } catch {}
+            }
+        }
+    }
+
     async function syncClubUsersFromFirebase() {
         const clubId = await resolveClubId();
         if (!clubId) return;
@@ -701,14 +791,18 @@
             entries.forEach(([uid, u]) => {
                 if (!u) return;
                 const fb = splitNameFallback(u.name);
+                const requestedDepts = extractRequestedDepartmentIds(u);
                 const rec = {
                     uid, lastName: u.lastName ?? fb.lastName, firstName: u.firstName ?? fb.firstName,
                     email: u.email || "", birthDate: u.birthDate || "", phone: u.phone || "",
                     address: u.address || "", postalCode: u.postalCode || "", city: u.city || "",
                     joinDate: u.joinDate || (u.createdAt ? String(u.createdAt).slice(0, 10) : ""),
                     iban: u.iban || "", feeModelId: u.feeModelId || "", role: normalizeRole(u.role || "Mitglied"),
-                    departmentIds: Array.isArray(u.departmentIds) ? u.departmentIds : ["allgemein"],
+                    departmentIds: Array.isArray(u.departmentIds) && u.departmentIds.length
+                        ? u.departmentIds
+                        : (requestedDepts.length ? requestedDepts : ["allgemein"]),
                     departmentRoles: u.departmentRoles || { allgemein: normalizeRole(u.role || "Mitglied") },
+                    targetDepartmentId: u.targetDepartmentId || requestedDepts[0] || "",
                     partnerBillingRole: u.partnerBillingRole || null, partnerPrimaryUid: u.partnerPrimaryUid || null,
                     partnerPrimaryName: u.partnerPrimaryName || null, partnerUids: u.partnerUids || null,
                     partnerMembers: u.partnerMembers || null, createdAt: u.createdAt || ""
@@ -744,6 +838,7 @@
         if (isDelete) {
             await dbDelete(`/clubs/${clubId}/users/${uid}`);
             if (key !== uid) { try { await dbDelete(`/clubs/${clubId}/users/${key}`); } catch {} }
+            await cleanupLegacyPendingRequestNodes(clubId, uid);
             return;
         }
         await dbPatch(`/clubs/${clubId}/users/${uid}`, payload);
@@ -1024,36 +1119,73 @@
         if (!canBanMembers()) { setFeedback("membersFeedback", "Kein Recht: „Mitglieder sperren“ erforderlich.", true); return; }
         const m = appState.members[uid]; if (!m || !confirm(`Mitglied ${getMemberDisplayLabel(uid, m)} sperren?`)) return;
         const bannedAt = new Date().toISOString();
-        appState.bannedUsers[uid] = { ...m, role: "none", approved: false, banned: true, departmentIds: [], departmentRoles: {}, bannedAt };
+        const patch = { role: "none", approved: false, banned: true, departmentIds: [], departmentRoles: {}, bannedAt };
+        appState.bannedUsers[uid] = { ...m, ...patch };
         delete appState.members[uid]; saveState();
-        try { await persistUserToFirebase(uid, { role: "none", approved: false, banned: true, departmentIds: [], departmentRoles: {}, bannedAt }); } catch {}
-        renderMembers(); renderBannedUsers(); setFeedback("membersFeedback", `${getMemberDisplayLabel(uid, m)} wurde gesperrt.`);
+        try {
+            const clubId = await resolveClubId();
+            await persistUserToFirebase(uid, patch);
+            await syncDepartmentMembershipsForUser(clubId, uid, { departmentIds: [] }, true);
+        } catch {}
+        renderMembers(); renderBannedUsers(); notifyHostRolesUpdated();
+        setFeedback("membersFeedback", `${getMemberDisplayLabel(uid, m)} wurde gesperrt.`);
     }
 
     function renderPendingRequests() {
         const tbody = document.getElementById("pendingRequestsTableBody"); tbody.innerHTML = "";
         const entries = Object.entries(appState.pendingRequests || {});
         if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Freigaben für diesen Verein.</td></tr>'; return; }
+        const depts = Array.isArray(appState.departments) ? appState.departments : loadLocalDepartments();
         entries.forEach(([uid, entry]) => {
+            const requestedDeptIds = extractRequestedDepartmentIds(entry);
+            const deptNames = requestedDeptIds.map(id => depts.find(d => d.id === id)?.name || id);
+            const statusText = deptNames.length ? `Ausstehend · ${deptNames.join(", ")} · Mitglied` : "Ausstehend · Mitglied";
             const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${escapeHtml(getMemberDisplayLabel(uid, entry))}</td><td><span class="status-pending">Ausstehend · Mitglied</span></td>`;
+            tr.innerHTML = `<td>${escapeHtml(getMemberDisplayLabel(uid, entry))}</td><td><span class="status-pending">${escapeHtml(statusText)}</span></td>`;
             const tdAct = document.createElement("td"); const wrap = document.createElement("div"); wrap.className = "member-actions-cell";
             const okBtn = document.createElement("button"); okBtn.type = "button"; okBtn.className = "btn btn-success member-delete-btn"; okBtn.textContent = "Freigeben";
             okBtn.onclick = async () => {
                 if (!canApproveRegistrations()) { setFeedback("pendingFeedback", "Kein Recht: „Beitrittsfreigaben“ erforderlich.", true); return; }
-                const rec = { ...entry, uid, role: "Mitglied", approved: true, banned: false, departmentIds: entry.departmentIds || ["allgemein"], departmentRoles: { allgemein: "Mitglied" }, approvedAt: new Date().toISOString() };
+                const existingDeptIds = Array.isArray(entry.departmentIds) ? entry.departmentIds : [];
+                const nextDeptIds = Array.from(new Set(["allgemein", ...existingDeptIds, ...requestedDeptIds]));
+                const nextDeptRoles = { ...(entry.departmentRoles || {}), allgemein: normalizeRole(entry.departmentRoles?.allgemein || "Mitglied") };
+                nextDeptIds.forEach(dId => {
+                    if (dId !== VIRTUAL_ADMIN_DEPT_ID) nextDeptRoles[dId] = normalizeRole(nextDeptRoles[dId] || "Mitglied");
+                });
+                const rec = {
+                    ...entry,
+                    uid,
+                    role: normalizeRole(entry.role || "Mitglied") === "none" ? "Mitglied" : normalizeRole(entry.role || "Mitglied"),
+                    approved: true,
+                    banned: false,
+                    departmentIds: nextDeptIds,
+                    departmentRoles: nextDeptRoles,
+                    approvedAt: new Date().toISOString()
+                };
                 appState.members[uid] = rec; delete appState.pendingRequests[uid]; saveState();
-                try { await persistUserToFirebase(uid, rec); } catch {}
-                renderPendingRequests(); renderMembers(); setFeedback("pendingFeedback", `${entry.email || uid} wurde freigegeben.`);
+                try {
+                    const clubId = await resolveClubId();
+                    await persistUserToFirebase(uid, rec);
+                    await syncDepartmentMembershipsForUser(clubId, uid, rec, false);
+                    await cleanupLegacyPendingRequestNodes(clubId, uid);
+                } catch {}
+                renderPendingRequests(); renderMembers(); notifyHostRolesUpdated();
+                setFeedback("pendingFeedback", `${entry.email || uid} wurde freigegeben.`);
             };
             const banBtn = document.createElement("button"); banBtn.type = "button"; banBtn.className = "btn btn-danger member-delete-btn"; banBtn.textContent = "Sperren";
             banBtn.onclick = async () => {
                 if (!canBanMembers()) { setFeedback("pendingFeedback", "Kein Recht: „Mitglieder sperren“ erforderlich.", true); return; }
                 const bannedAt = new Date().toISOString();
-                appState.bannedUsers[uid] = { ...entry, role: "none", approved: false, banned: true, bannedAt };
+                const patch = { role: "none", approved: false, banned: true, departmentIds: [], departmentRoles: {}, bannedAt };
+                appState.bannedUsers[uid] = { ...entry, ...patch };
                 delete appState.pendingRequests[uid]; saveState();
-                try { await persistUserToFirebase(uid, { role: "none", approved: false, banned: true, bannedAt }); } catch {}
-                renderPendingRequests(); renderBannedUsers();
+                try {
+                    const clubId = await resolveClubId();
+                    await persistUserToFirebase(uid, patch);
+                    await syncDepartmentMembershipsForUser(clubId, uid, { departmentIds: [] }, true);
+                    await cleanupLegacyPendingRequestNodes(clubId, uid);
+                } catch {}
+                renderPendingRequests(); renderBannedUsers(); notifyHostRolesUpdated();
             };
             wrap.append(okBtn, banBtn); tdAct.appendChild(wrap); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
@@ -1073,15 +1205,23 @@
                 const { bannedAt, ...rest } = entry;
                 const restored = { ...rest, uid, role: "Mitglied", approved: true, banned: false, departmentIds: ["allgemein"], departmentRoles: { allgemein: "Mitglied" } };
                 appState.members[uid] = restored; delete appState.bannedUsers[uid]; saveState();
-                try { await persistUserToFirebase(uid, restored); } catch {}
-                renderBannedUsers(); renderMembers();
+                try {
+                    const clubId = await resolveClubId();
+                    await persistUserToFirebase(uid, restored);
+                    await syncDepartmentMembershipsForUser(clubId, uid, restored, false);
+                } catch {}
+                renderBannedUsers(); renderMembers(); notifyHostRolesUpdated();
             };
             const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger member-delete-btn"; delBtn.textContent = "Löschen";
             delBtn.onclick = async () => {
                 if (!canBanMembers() || !confirm(`Gesperrten Nutzer ${entry.email || uid} endgültig löschen?`)) return;
                 delete appState.bannedUsers[uid]; saveState();
-                try { await persistUserToFirebase(uid, entry, true); } catch {}
-                renderBannedUsers();
+                try {
+                    const clubId = await resolveClubId();
+                    await persistUserToFirebase(uid, entry, true);
+                    await syncDepartmentMembershipsForUser(clubId, uid, { departmentIds: [] }, true);
+                } catch {}
+                renderBannedUsers(); notifyHostRolesUpdated();
             };
             wrap.append(resBtn, delBtn); tdAct.appendChild(wrap); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
@@ -1115,7 +1255,12 @@
             else if (deptId) { if (!nextDeptIds.includes(deptId)) nextDeptIds.push(deptId); nextDeptRoles[deptId] = roleVal; }
         });
         m.role = nextPrimaryRole; m.departmentIds = nextDeptIds; m.departmentRoles = nextDeptRoles; saveState();
-        try { await persistUserToFirebase(uid, { role: m.role, departmentIds: m.departmentIds, departmentRoles: m.departmentRoles }); } catch {}
+        try {
+            const clubId = await resolveClubId();
+            await persistUserToFirebase(uid, { role: m.role, departmentIds: m.departmentIds, departmentRoles: m.departmentRoles });
+            await syncDepartmentMembershipsForUser(clubId, uid, m, false);
+            notifyHostRolesUpdated();
+        } catch {}
     }
 
     function appendRoleDeptRow(uid, deptId, roleName) {
