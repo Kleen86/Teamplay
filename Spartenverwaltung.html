@@ -219,26 +219,6 @@
                             </table>
                         </div>
                     </div>
-
-                    <div class="panel-card">
-                        <h2 id="bannedHeading">Sperrliste</h2>
-                        <p class="admin-note">
-                            Gesperrte Nutzer dieses Vereins haben keinen Zugriff. Hier können sie <strong>Freigeben</strong> werden.
-                        </p>
-                        <div class="profile-feedback" id="bannedFeedback"></div>
-                        <div class="table-wrap">
-                            <table class="members-table">
-                                <thead>
-                                    <tr>
-                                        <th>Gesperrter Nutzer (E-Mail / UID)</th>
-                                        <th>Gesperrt am</th>
-                                        <th>Aktion</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="bannedTableBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
                 </div>
             </section>
 
@@ -449,7 +429,6 @@
                 hostPermissionMatrix = data.permissions || data.matrix || data.roleMatrix || data.permissionMatrix;
             }
             renderPendingRequests();
-            renderBannedUsers();
             renderMembers();
         }
         if (data.type === "teamplay:permissions" || data.type === "teamplay:permissionMatrix") {
@@ -457,7 +436,6 @@
             if (Array.isArray(data.roles)) hostPermissionRoles = data.roles;
             if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
             renderPendingRequests();
-            renderBannedUsers();
             renderMembers();
         }
         if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
@@ -874,7 +852,6 @@
     function getPendingEntriesForDepartment() {
         const merged = new Map();
 
-        // 1. Alle Einträge aus /clubs/{clubId}/departments/{activeDepartmentId}/joinRequests
         Object.entries(departmentJoinRequestsMap || {}).forEach(([reqKey, rawVal]) => {
             if (!reqKey || rawVal === false || rawVal === null) return;
             const obj = (rawVal && typeof rawVal === "object") ? rawVal : {};
@@ -893,7 +870,6 @@
             });
         });
 
-        // 2. Ergänzend offene Registrierungen aus usersMap / club-level joinRequests für diese Sparte
         Object.entries(usersMap || {}).forEach(([uid, u]) => {
             if (!u || typeof u !== "object") return;
             if (!isUserPending(u)) return;
@@ -916,10 +892,6 @@
         });
 
         return Array.from(merged.entries());
-    }
-
-    function getBannedEntries() {
-        return Object.entries(usersMap || {}).filter(([, u]) => isUserBanned(u));
     }
 
     function getActiveDepartmentMembers() {
@@ -1113,7 +1085,6 @@
                         delete (deptMembersMap[activeDepartmentId] || {})[uid];
                         updateLocalMembersCache(uid, { ...usersMap[uid], uid });
                         renderMembers();
-                        renderBannedUsers();
                         notifyHostRolesUpdated();
                         setFeedback("membersFeedback", `${getMemberNameOrEmail(uid, m)} wurde gesperrt.`);
                     } catch (err) {
@@ -1139,7 +1110,7 @@
         const canBlock = canBlockMembers();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
         document.getElementById("pendingScopeNote").innerHTML =
-            `Zeigt alle offenen Beitrittsanfragen aus <code>departments/${escapeHtml(activeDepartmentId)}/joinRequests</code> für <strong>${escapeHtml(deptLabel)}</strong>. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.`;
+            `Zeigt alle offenen Beitrittsanfragen aus <code>departments/${escapeHtml(activeDepartmentId)}/joinRequests</code> für <strong>${escapeHtml(deptLabel)}</strong>. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er gesperrt.`;
 
         const entries = getPendingEntriesForDepartment();
         if (!entries.length) {
@@ -1250,9 +1221,8 @@
                     usersMap[uid] = { ...(usersMap[uid] || reqData || {}), ...patch };
                     updateLocalMembersCache(uid, { ...usersMap[uid], uid });
                     renderPendingRequests();
-                    renderBannedUsers();
                     notifyHostRolesUpdated();
-                    setFeedback("pendingFeedback", "Nutzer wurde auf die Sperrliste verschoben.");
+                    setFeedback("pendingFeedback", "Nutzer wurde gesperrt.");
                 } catch (err) {
                     console.error(err);
                     setFeedback("pendingFeedback", `Sperren fehlgeschlagen: ${err.message || err}`, true);
@@ -1263,61 +1233,6 @@
 
             wrap.append(appBtn, banBtn);
             tdAct.appendChild(wrap);
-            tr.appendChild(tdAct);
-            tbody.appendChild(tr);
-        });
-    }
-
-    function renderBannedUsers() {
-        const tbody = document.getElementById("bannedTableBody");
-        if (!tbody) return;
-        tbody.innerHTML = "";
-        const canBlock = canBlockMembers();
-        const entries = getBannedEntries();
-        if (!entries.length) {
-            tbody.innerHTML = '<tr><td colspan="3">Keine gesperrten Nutzer für diesen Verein.</td></tr>';
-            return;
-        }
-        entries.forEach(([uid, entry]) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${escapeHtml(formatPendingUserLabel(uid, entry))}</td><td>${entry.bannedAt ? new Date(entry.bannedAt).toLocaleDateString("de-DE") : "–"}</td>`;
-            const tdAct = document.createElement("td");
-            const resBtn = document.createElement("button");
-            resBtn.type = "button";
-            resBtn.className = "btn btn-success member-delete-btn";
-            resBtn.textContent = "Freigeben";
-            applyButtonDisabledState(resBtn, !canBlock, "Kein Recht „Mitglieder sperren“ in der Berechtigungsmatrix.");
-            resBtn.onclick = async () => {
-                if (!canBlockMembers() || !clubId) return;
-                resBtn.disabled = true;
-                try {
-                    const nextDeptIds = Array.from(new Set([...(Array.isArray(entry.departmentIds) ? entry.departmentIds : []), DEFAULT_DEPARTMENT_ID, activeDepartmentId]));
-                    const nextDeptRoles = { ...(entry.departmentRoles || {}), [DEFAULT_DEPARTMENT_ID]: "Mitglied", [activeDepartmentId]: "Mitglied" };
-                    const restored = {
-                        ...entry,
-                        uid,
-                        role: "Mitglied",
-                        approved: true,
-                        banned: false,
-                        bannedAt: null,
-                        departmentIds: nextDeptIds,
-                        departmentRoles: nextDeptRoles
-                    };
-                    await persistUserToFirebase(uid, restored);
-                    usersMap[uid] = restored;
-                    updateLocalMembersCache(uid, restored);
-                    renderBannedUsers();
-                    renderMembers();
-                    notifyHostRolesUpdated();
-                    setFeedback("bannedFeedback", `${formatPendingUserLabel(uid, entry)} wurde freigegeben.`);
-                } catch (err) {
-                    console.error(err);
-                    setFeedback("bannedFeedback", `Freigeben fehlgeschlagen: ${err.message || err}`, true);
-                } finally {
-                    resBtn.disabled = false;
-                }
-            };
-            tdAct.appendChild(resBtn);
             tr.appendChild(tdAct);
             tbody.appendChild(tr);
         });
@@ -1674,7 +1589,7 @@
         const labels = { permissions: "Mitglieder Sparte", club: "Mannschaften", matchtimes: "Spielzeiten" };
         document.title = `Spartenverwaltung – ${labels[activeAdminSubTab]}`;
 
-        if (activeAdminSubTab === "permissions") { renderMembers(); renderPendingRequests(); renderBannedUsers(); }
+        if (activeAdminSubTab === "permissions") { renderMembers(); renderPendingRequests(); }
         else if (activeAdminSubTab === "club") renderTeams();
         else if (activeAdminSubTab === "matchtimes") renderMatchTimesList();
         setTimeout(notifyHostHeight, 80);
