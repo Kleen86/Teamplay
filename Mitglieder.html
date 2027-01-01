@@ -119,7 +119,7 @@
                 <div class="panel-card" id="pendingRequestsCard">
                     <h2>Offene Freigaben</h2>
                     <p class="admin-note">
-                        Registrierungen über <code>index.html</code> für diesen Verein (synchron mit <code>Spartenverwaltung.html</code>). Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
+                        Offene Sparten-Anfragen aus <code>departments/*/joinRequests</code> für diesen Verein. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong> in der jeweiligen Sparte. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.
                     </p>
                     <div class="profile-feedback" id="pendingFeedback"></div>
                     <div class="table-wrap">
@@ -280,7 +280,6 @@
     const PERM_STORAGE_KEY = "gesamtverein_permissions_matrix_v1";
     const DEFAULT_ROLES = ["Admin", "Mitglied"];
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
-    const LEGACY_REQUEST_PATHS = ["joinRequests", "pendingApprovals", "registrations", "approvals"];
 
     function syncModalBodyLock() {
         const anyOpen = Array.from(document.querySelectorAll(".modal-backdrop"))
@@ -542,13 +541,19 @@
     async function dbPatch(path, payload) { const res = await fetch(`${DB_URL}${path}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`); return res.json(); }
     async function dbDelete(path) { const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" }); if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`); }
 
-    function createInitialState() { return { departments: loadLocalDepartments(), members: {}, pendingRequests: {}, bannedUsers: {}, feeModels: [] }; }
+    function createInitialState() { return { departments: loadLocalDepartments(), members: {}, joinRequests: [], bannedUsers: {}, feeModels: [] }; }
     function loadState() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return createInitialState();
             const parsed = JSON.parse(raw);
-            return { departments: loadLocalDepartments(), members: parsed.members || {}, pendingRequests: parsed.pendingRequests || {}, bannedUsers: parsed.bannedUsers || {}, feeModels: [] };
+            return {
+                departments: loadLocalDepartments(),
+                members: parsed.members || {},
+                joinRequests: Array.isArray(parsed.joinRequests) ? parsed.joinRequests : [],
+                bannedUsers: parsed.bannedUsers || {},
+                feeModels: []
+            };
         } catch { return createInitialState(); }
     }
     function saveState() {
@@ -597,40 +602,6 @@
         return { monthlyAmount: Number.isNaN(Number(model?.monthlyAmount)) ? 0 : roundTwo(Number(model.monthlyAmount)), yearlyAmount: Number.isNaN(Number(model?.yearlyAmount)) ? 0 : roundTwo(Number(model.yearlyAmount)) };
     }
 
-    function extractRequestedDepartmentIds(entry) {
-        if (!entry || typeof entry !== "object") return [];
-        const rawTargets = [];
-        const pushVal = (v) => {
-            if (!v) return;
-            if (Array.isArray(v)) { v.forEach(pushVal); return; }
-            if (typeof v === "object") {
-                Object.entries(v).forEach(([k, flag]) => {
-                    if (flag !== false && flag !== "rejected") rawTargets.push(String(k).trim());
-                });
-                return;
-            }
-            const s = String(v).trim();
-            if (s) rawTargets.push(s);
-        };
-        pushVal(entry.targetDepartmentId);
-        pushVal(entry.departmentId);
-        pushVal(entry.departmentIds);
-        pushVal(entry.department);
-        pushVal(entry.departments);
-        pushVal(entry.selectedDepartments);
-
-        const depts = Array.isArray(appState.departments) ? appState.departments : loadLocalDepartments();
-        const resolved = [];
-        rawTargets.forEach((raw) => {
-            if (!raw || raw === VIRTUAL_ADMIN_DEPT_ID) return;
-            const lower = raw.toLowerCase();
-            const match = depts.find(d => d.id.toLowerCase() === lower || d.name.toLowerCase() === lower);
-            const id = match ? match.id : raw;
-            if (!resolved.includes(id)) resolved.push(id);
-        });
-        return resolved;
-    }
-
     function getPartnerPrimaryUid(uid, member, membersMap = appState.members) {
         if (!uid || !member) return "";
         if (member.partnerPrimaryUid && member.partnerPrimaryUid !== uid) return member.partnerPrimaryUid;
@@ -673,7 +644,7 @@
     }
 
     async function syncRolesAndDepartmentsFromFirebase(clubId) {
-        if (!clubId) return;
+        if (!clubId) return null;
         try {
             const [deptsRaw, rolesRaw, permRolesRaw, matrixRaw, clubRolesRaw] = await Promise.all([
                 dbGet(`/clubs/${clubId}/departments`).catch(() => null),
@@ -714,8 +685,10 @@
                     localStorage.setItem(PERM_STORAGE_KEY, JSON.stringify({ ...prevPerm, roles: collectedRoles }));
                 } catch {}
             }
+            return deptsRaw;
         } catch (err) {
             console.warn("Rollen-/Sparten-Sync fehlgeschlagen:", err);
+            return null;
         }
     }
 
@@ -741,11 +714,41 @@
         await dbPatch(`/clubs/${clubId}/feeModels/${model.id}`, model);
     }
 
-    async function cleanupLegacyPendingRequestNodes(clubId, uid) {
-        if (!clubId || !uid) return;
-        for (const node of LEGACY_REQUEST_PATHS) {
-            try { await dbDelete(`/clubs/${clubId}/${node}/${uid}`); } catch {}
-        }
+    function extractDepartmentJoinRequests(deptsRaw) {
+        const requests = [];
+        if (!deptsRaw || typeof deptsRaw !== "object") return requests;
+
+        Object.entries(deptsRaw).forEach(([deptId, deptObj]) => {
+            if (!deptObj || typeof deptObj !== "object" || deptId === VIRTUAL_ADMIN_DEPT_ID) return;
+            const deptName = String(deptObj.name || deptObj.title || deptObj.label || deptId).trim();
+            const deptIcon = String(deptObj.icon || "🏅").trim() || "🏅";
+            const jrMap = deptObj.joinRequests;
+            if (!jrMap || typeof jrMap !== "object") return;
+
+            Object.entries(jrMap).forEach(([reqKey, rawReq]) => {
+                if (!rawReq) return;
+                const reqObj = typeof rawReq === "object" ? rawReq : { email: String(rawReq) };
+                const email = String(reqObj.email || reqObj.userEmail || (reqKey.includes("@") ? reqKey : "")).trim();
+                const name = String(reqObj.name || reqObj.displayName || "").trim();
+                const uid = String(reqObj.uid || reqObj.userId || emailToKey(email || name || reqKey) || reqKey).trim();
+                requests.push({
+                    reqKey,
+                    deptId,
+                    deptName,
+                    deptIcon,
+                    uid,
+                    email,
+                    name,
+                    role: normalizeRole(reqObj.role || "Mitglied"),
+                    raw: reqObj
+                });
+            });
+        });
+
+        return requests.sort((a, b) =>
+            a.deptName.localeCompare(b.deptName, "de") ||
+            (a.email || a.uid).localeCompare(b.email || b.uid, "de")
+        );
     }
 
     async function syncDepartmentMembershipsForUser(clubId, uid, rec, isRemove = false) {
@@ -778,38 +781,34 @@
     async function syncClubUsersFromFirebase() {
         const clubId = await resolveClubId();
         if (!clubId) return;
-        await Promise.all([
+        const [, deptsRaw] = await Promise.all([
             syncFeeModelsFromFirebase(clubId),
             syncRolesAndDepartmentsFromFirebase(clubId)
         ]);
+        appState.joinRequests = extractDepartmentJoinRequests(deptsRaw);
+
         try {
             const clubUsers = await dbGet(`/clubs/${clubId}/users`);
             const entries = Object.entries((clubUsers && typeof clubUsers === "object") ? clubUsers : {});
-            const nextMembers = {}, nextPending = {}, nextBanned = {};
-            const hasApproved = entries.some(([, u]) => u && u.approved === true && u.banned !== true);
+            const nextMembers = {}, nextBanned = {};
 
             entries.forEach(([uid, u]) => {
                 if (!u) return;
                 const fb = splitNameFallback(u.name);
-                const requestedDepts = extractRequestedDepartmentIds(u);
                 const rec = {
                     uid, lastName: u.lastName ?? fb.lastName, firstName: u.firstName ?? fb.firstName,
                     email: u.email || "", birthDate: u.birthDate || "", phone: u.phone || "",
                     address: u.address || "", postalCode: u.postalCode || "", city: u.city || "",
                     joinDate: u.joinDate || (u.createdAt ? String(u.createdAt).slice(0, 10) : ""),
                     iban: u.iban || "", feeModelId: u.feeModelId || "", role: normalizeRole(u.role || "Mitglied"),
-                    departmentIds: Array.isArray(u.departmentIds) && u.departmentIds.length
-                        ? u.departmentIds
-                        : (requestedDepts.length ? requestedDepts : ["allgemein"]),
+                    departmentIds: Array.isArray(u.departmentIds) ? u.departmentIds : ["allgemein"],
                     departmentRoles: u.departmentRoles || { allgemein: normalizeRole(u.role || "Mitglied") },
-                    targetDepartmentId: u.targetDepartmentId || requestedDepts[0] || "",
                     partnerBillingRole: u.partnerBillingRole || null, partnerPrimaryUid: u.partnerPrimaryUid || null,
                     partnerPrimaryName: u.partnerPrimaryName || null, partnerUids: u.partnerUids || null,
                     partnerMembers: u.partnerMembers || null, createdAt: u.createdAt || ""
                 };
                 if (u.banned === true || u.role === "none") nextBanned[uid] = { ...rec, bannedAt: u.bannedAt || new Date().toISOString() };
                 else if (u.approved === true) nextMembers[uid] = rec;
-                else if (hasApproved || u.isFirstUser !== true) nextPending[uid] = rec;
             });
 
             Object.entries(nextMembers).forEach(([uid, rec]) => {
@@ -826,7 +825,7 @@
                 }
             });
 
-            appState.members = nextMembers; appState.pendingRequests = nextPending; appState.bannedUsers = nextBanned;
+            appState.members = nextMembers; appState.bannedUsers = nextBanned;
             saveState();
         } catch (err) { console.warn("Firebase-Sync fehlgeschlagen:", err); }
     }
@@ -838,7 +837,6 @@
         if (isDelete) {
             await dbDelete(`/clubs/${clubId}/users/${uid}`);
             if (key !== uid) { try { await dbDelete(`/clubs/${clubId}/users/${key}`); } catch {} }
-            await cleanupLegacyPendingRequestNodes(clubId, uid);
             return;
         }
         await dbPatch(`/clubs/${clubId}/users/${uid}`, payload);
@@ -1133,60 +1131,99 @@
 
     function renderPendingRequests() {
         const tbody = document.getElementById("pendingRequestsTableBody"); tbody.innerHTML = "";
-        const entries = Object.entries(appState.pendingRequests || {});
-        if (!entries.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Freigaben für diesen Verein.</td></tr>'; return; }
-        const depts = Array.isArray(appState.departments) ? appState.departments : loadLocalDepartments();
-        entries.forEach(([uid, entry]) => {
-            const requestedDeptIds = extractRequestedDepartmentIds(entry);
-            const deptNames = requestedDeptIds.map(id => depts.find(d => d.id === id)?.name || id);
-            const statusText = deptNames.length ? `Ausstehend · ${deptNames.join(", ")} · Mitglied` : "Ausstehend · Mitglied";
+        const list = Array.isArray(appState.joinRequests) ? appState.joinRequests : [];
+        if (!list.length) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">Keine offenen Freigaben für diesen Verein.</td></tr>'; return; }
+
+        list.forEach((req, idx) => {
+            const userLabel = req.email && req.name && req.name !== req.email
+                ? `${req.name} (${req.email})`
+                : (req.email || req.name || req.reqKey || req.uid);
+            const statusText = `Ausstehend · ${req.deptIcon} ${req.deptName}`;
+
             const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${escapeHtml(getMemberDisplayLabel(uid, entry))}</td><td><span class="status-pending">${escapeHtml(statusText)}</span></td>`;
+            tr.innerHTML = `<td>${escapeHtml(userLabel)}</td><td><span class="status-pending">${escapeHtml(statusText)}</span></td>`;
             const tdAct = document.createElement("td"); const wrap = document.createElement("div"); wrap.className = "member-actions-cell";
+
             const okBtn = document.createElement("button"); okBtn.type = "button"; okBtn.className = "btn btn-success member-delete-btn"; okBtn.textContent = "Freigeben";
             okBtn.onclick = async () => {
                 if (!canApproveRegistrations()) { setFeedback("pendingFeedback", "Kein Recht: „Beitrittsfreigaben“ erforderlich.", true); return; }
-                const existingDeptIds = Array.isArray(entry.departmentIds) ? entry.departmentIds : [];
-                const nextDeptIds = Array.from(new Set(["allgemein", ...existingDeptIds, ...requestedDeptIds]));
-                const nextDeptRoles = { ...(entry.departmentRoles || {}), allgemein: normalizeRole(entry.departmentRoles?.allgemein || "Mitglied") };
-                nextDeptIds.forEach(dId => {
-                    if (dId !== VIRTUAL_ADMIN_DEPT_ID) nextDeptRoles[dId] = normalizeRole(nextDeptRoles[dId] || "Mitglied");
-                });
+                const clubId = await resolveClubId();
+                const uid = req.uid || emailToKey(req.email || req.reqKey);
+                const existingMember = appState.members[uid] || {};
+                const nextDeptIds = Array.from(new Set([
+                    ...(Array.isArray(existingMember.departmentIds) ? existingMember.departmentIds : []),
+                    req.deptId
+                ]));
+                const nextDeptRoles = {
+                    ...(existingMember.departmentRoles || {}),
+                    [req.deptId]: normalizeRole(req.role || "Mitglied")
+                };
+                const fb = splitNameFallback(req.name);
                 const rec = {
-                    ...entry,
+                    ...existingMember,
                     uid,
-                    role: normalizeRole(entry.role || "Mitglied") === "none" ? "Mitglied" : normalizeRole(entry.role || "Mitglied"),
+                    email: req.email || existingMember.email || "",
+                    name: req.name || existingMember.name || req.email || uid,
+                    firstName: existingMember.firstName ?? fb.firstName,
+                    lastName: existingMember.lastName ?? fb.lastName,
+                    role: normalizeRole(existingMember.role || req.role || "Mitglied") === "none" ? "Mitglied" : normalizeRole(existingMember.role || req.role || "Mitglied"),
                     approved: true,
                     banned: false,
                     departmentIds: nextDeptIds,
                     departmentRoles: nextDeptRoles,
                     approvedAt: new Date().toISOString()
                 };
-                appState.members[uid] = rec; delete appState.pendingRequests[uid]; saveState();
+
+                appState.members[uid] = rec;
+                appState.joinRequests = appState.joinRequests.filter((_, i) => i !== idx);
+                saveState();
+
                 try {
-                    const clubId = await resolveClubId();
                     await persistUserToFirebase(uid, rec);
                     await syncDepartmentMembershipsForUser(clubId, uid, rec, false);
-                    await cleanupLegacyPendingRequestNodes(clubId, uid);
+                    if (clubId) await dbDelete(`/clubs/${clubId}/departments/${req.deptId}/joinRequests/${req.reqKey}`);
                 } catch {}
+
                 renderPendingRequests(); renderMembers(); notifyHostRolesUpdated();
-                setFeedback("pendingFeedback", `${entry.email || uid} wurde freigegeben.`);
+                setFeedback("pendingFeedback", `${userLabel} wurde für ${req.deptName} freigegeben.`);
             };
+
             const banBtn = document.createElement("button"); banBtn.type = "button"; banBtn.className = "btn btn-danger member-delete-btn"; banBtn.textContent = "Sperren";
             banBtn.onclick = async () => {
                 if (!canBanMembers()) { setFeedback("pendingFeedback", "Kein Recht: „Mitglieder sperren“ erforderlich.", true); return; }
+                const clubId = await resolveClubId();
+                const uid = req.uid || emailToKey(req.email || req.reqKey);
                 const bannedAt = new Date().toISOString();
-                const patch = { role: "none", approved: false, banned: true, departmentIds: [], departmentRoles: {}, bannedAt };
-                appState.bannedUsers[uid] = { ...entry, ...patch };
-                delete appState.pendingRequests[uid]; saveState();
+                const fb = splitNameFallback(req.name);
+                const bannedRec = {
+                    uid,
+                    email: req.email || "",
+                    name: req.name || req.email || uid,
+                    firstName: fb.firstName,
+                    lastName: fb.lastName,
+                    role: "none",
+                    approved: false,
+                    banned: true,
+                    departmentIds: [],
+                    departmentRoles: {},
+                    bannedAt
+                };
+
+                appState.bannedUsers[uid] = bannedRec;
+                delete appState.members[uid];
+                appState.joinRequests = appState.joinRequests.filter((_, i) => i !== idx);
+                saveState();
+
                 try {
-                    const clubId = await resolveClubId();
-                    await persistUserToFirebase(uid, patch);
+                    await persistUserToFirebase(uid, bannedRec);
                     await syncDepartmentMembershipsForUser(clubId, uid, { departmentIds: [] }, true);
-                    await cleanupLegacyPendingRequestNodes(clubId, uid);
+                    if (clubId) await dbDelete(`/clubs/${clubId}/departments/${req.deptId}/joinRequests/${req.reqKey}`);
                 } catch {}
-                renderPendingRequests(); renderBannedUsers(); notifyHostRolesUpdated();
+
+                renderPendingRequests(); renderMembers(); renderBannedUsers(); notifyHostRolesUpdated();
+                setFeedback("pendingFeedback", `${userLabel} wurde gesperrt.`);
             };
+
             wrap.append(okBtn, banBtn); tdAct.appendChild(wrap); tr.appendChild(tdAct); tbody.appendChild(tr);
         });
     }
