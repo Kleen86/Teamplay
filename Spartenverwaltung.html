@@ -359,6 +359,8 @@
     let hostFrameTop = 0;
     let isReadOnlyEmbed = new URLSearchParams(window.location.search).get("readonly") === "1";
     let hostPermissionMatrix = null;
+    let hostPermissionRoles = [];
+    let hostEffectiveRole = "";
 
     function computeModalTopOffset() {
         const rect = document.documentElement.getBoundingClientRect();
@@ -402,11 +404,19 @@
     window.addEventListener("message", (event) => {
         const data = event?.data;
         if (!data || typeof data !== "object") return;
-        if (data.type === "teamplay:refresh" && typeof data.readOnly === "boolean") {
-            isReadOnlyEmbed = data.readOnly;
+        if ((data.type === "teamplay:refresh" || data.type === "teamplay:rolesSynced")) {
+            if (typeof data.readOnly === "boolean") isReadOnlyEmbed = data.readOnly;
+            if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
+            if (Array.isArray(data.roles)) hostPermissionRoles = data.roles;
+            if (data.permissions || data.matrix) {
+                hostPermissionMatrix = data.permissions || data.matrix;
+            }
+            renderPendingRequests();
+            renderMembers();
         }
         if (data.type === "teamplay:permissions" || data.type === "teamplay:permissionMatrix") {
             hostPermissionMatrix = data.permissions || data.matrix || data.data || null;
+            if (Array.isArray(data.roles)) hostPermissionRoles = data.roles;
             renderPendingRequests();
             renderMembers();
         }
@@ -591,6 +601,7 @@
     let deptMembersMap = {};
     let pendingRequestsSources = [];
     let permissionsMap = {};
+    let clubPermissionsMatrix = null;
     let teams = [];
     let teamCategoriesOrder = [];
     let matchTimesList = [];
@@ -626,7 +637,7 @@
 
     function canManageDepartmentPermissions() {
         if (isReadOnlyEmbed) return false;
-        const hostCtxRole = window.parent?.__activeDepartmentContext?.deptRole;
+        const hostCtxRole = window.parent?.__activeDepartmentContext?.deptRole || hostEffectiveRole;
         if (hostCtxRole && ["admin", "vorstand", "spartenleiter"].includes(normalizeRole(hostCtxRole))) return true;
         return ["admin", "vorstand", "spartenleiter"].includes(currentRole);
     }
@@ -639,6 +650,17 @@
                 if (typeof val === "boolean") return val;
                 if (val && typeof val === "object" && typeof val.allowed === "boolean") return val.allowed;
             }
+        }
+        return null;
+    }
+
+    function resolveRoleKeyInMatrixRow(rowObj, candidateRoles) {
+        if (!rowObj || typeof rowObj !== "object") return null;
+        for (const r of candidateRoles) {
+            if (!r) continue;
+            if (Object.prototype.hasOwnProperty.call(rowObj, r)) return Boolean(rowObj[r]);
+            const foundKey = Object.keys(rowObj).find(k => k.toLowerCase() === String(r).toLowerCase());
+            if (foundKey) return Boolean(rowObj[foundKey]);
         }
         return null;
     }
@@ -656,12 +678,36 @@
             "approvals"
         ];
 
-        const hostMatrix = hostPermissionMatrix || window.parent?.__permissionMatrix || window.parent?.permissionMatrix || null;
-        if (hostMatrix && typeof hostMatrix === "object") {
-            const deptMatrix = hostMatrix.departments?.[activeDepartmentId] || hostMatrix[activeDepartmentId] || null;
+        const activeMatrix = hostPermissionMatrix
+            || clubPermissionsMatrix
+            || window.parent?.__permissionMatrix
+            || window.parent?.permissionMatrix
+            || null;
+
+        if (activeMatrix && typeof activeMatrix === "object") {
+            const candidateRoles = [
+                hostEffectiveRole,
+                window.parent?.__activeDepartmentContext?.deptRole,
+                usersMap?.[currentUserUid]?.role,
+                deptMembersMap?.[activeDepartmentId]?.[currentUserUid]?.role,
+                currentRole,
+                formatRoleLabel(currentRole)
+            ].map(r => String(r || "").trim()).filter(Boolean);
+
+            if (candidateRoles.some(r => r.toLowerCase() === "admin")) return true;
+
+            if (activeMatrix.admin && typeof activeMatrix.admin === "object") {
+                for (const key of approvalKeys) {
+                    const row = activeMatrix.admin[key];
+                    const res = resolveRoleKeyInMatrixRow(row, candidateRoles);
+                    if (res !== null) return res;
+                }
+            }
+
+            const deptMatrix = activeMatrix.departments?.[activeDepartmentId] || activeMatrix[activeDepartmentId] || null;
             const fromDept = hasMatrixPermission(deptMatrix?.permissions || deptMatrix?.rights || deptMatrix, approvalKeys);
             if (fromDept !== null) return fromDept;
-            const fromRoot = hasMatrixPermission(hostMatrix.permissions || hostMatrix.rights || hostMatrix, approvalKeys);
+            const fromRoot = hasMatrixPermission(activeMatrix.permissions || activeMatrix.rights || activeMatrix, approvalKeys);
             if (fromRoot !== null) return fromRoot;
         }
 
@@ -1564,6 +1610,12 @@
             usersMap = club.users || {};
             membersMap = club.members || {};
             permissionsMap = club.permissions || {};
+            clubPermissionsMatrix = (club.permissions && typeof club.permissions.matrix === "object")
+                ? club.permissions.matrix
+                : null;
+            if (Array.isArray(club.permissions?.roles)) {
+                hostPermissionRoles = club.permissions.roles;
+            }
 
             const deptsRaw = club.departments || {};
             departments = sanitizeDepartmentList(Array.isArray(deptsRaw) ? deptsRaw : Object.values(deptsRaw));
