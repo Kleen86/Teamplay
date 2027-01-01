@@ -69,7 +69,7 @@
             min-width: 200px;
         }
         .captain-positions-table-wrap {
-            max-width: 540px;
+            max-width: 660px;
             width: 100%;
         }
         .captain-positions-table {
@@ -158,16 +158,17 @@
                     <table class="members-table captain-positions-table">
                         <thead>
                             <tr>
-                                <th>
+                                <th style="width:24%;">
                                     <button type="button" class="captain-positions-sort-btn" id="sortPositionsByPositionBtn" data-sort-col="position">
                                         Position <span id="sortPositionIndicator">↕</span>
                                     </button>
                                 </th>
-                                <th>
+                                <th style="width:52%;">
                                     <button type="button" class="captain-positions-sort-btn" id="sortPositionsByNameBtn" data-sort-col="name">
                                         Name <span id="sortNameIndicator">↕</span>
                                     </button>
                                 </th>
+                                <th style="width:24%;">Aktion</th>
                             </tr>
                         </thead>
                         <tbody id="captainPositionsTableBody"></tbody>
@@ -300,6 +301,7 @@
     let roleMatrixState = { ...DEFAULT_ROLE_MATRIX };
     let permissionsMap = {};
     let membersMap = {};
+    let usersMap = {};
     let deptMembersMap = {};
     let userMemberships = {};
     let profileData = { firstName: "", lastName: "", team: "", email: "" };
@@ -365,6 +367,20 @@
             if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
             if (typeof data.frameTop === "number") hostFrameTop = data.frameTop;
             applyModalOffsetToOpenModals();
+        }
+        if (data.type === "teamplay:permissions" || data.type === "teamplay:rolesSynced" || data.type === "teamplay:refresh") {
+            if (data.roleMatrix?.dept_captain && typeof data.roleMatrix.dept_captain === "object") {
+                roleMatrixState = { ...roleMatrixState, dept_captain: { ...roleMatrixState.dept_captain, ...data.roleMatrix.dept_captain } };
+            } else if (data.dept_captain && typeof data.dept_captain === "object") {
+                roleMatrixState = { ...roleMatrixState, dept_captain: { ...roleMatrixState.dept_captain, ...data.dept_captain } };
+            }
+            if (data.permissions && typeof data.permissions === "object") {
+                permissionsMap = { ...permissionsMap, ...data.permissions };
+            }
+            if (typeof data.role === "string" && data.role.trim()) {
+                currentRole = normalizeRole(data.role);
+            }
+            applyCaptainAccessUI();
         }
     });
 
@@ -438,6 +454,13 @@
         }[c]));
     }
 
+    function encodeFirebaseKey(value) {
+        return String(value || "")
+            .trim()
+            .replace(/[.#$/[\]%]/g, "_")
+            .replace(/\s+/g, "_");
+    }
+
     function formatDateISO(d) {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
@@ -468,7 +491,7 @@
         if (r === "vorstand" || r === "board" || r === "president") return "vorstand";
         if (r === "kassenwart" || r === "treasurer") return "kassenwart";
         if (r === "spartenleiter" || r === "department_lead" || r === "dept_lead") return "spartenleiter";
-        if (r === "captain") return "captain";
+        if (r === "captain" || r === "kapitän" || r === "kapitaen") return "captain";
         return "reader";
     }
 
@@ -503,6 +526,14 @@
         return Boolean(DEFAULT_ROLE_MATRIX.dept_captain[normalized]);
     }
 
+    function applyCaptainAccessUI() {
+        const hasAccess = canAccessCaptainArea();
+        document.getElementById("openCaptainBlockModalBtn").classList.toggle("hidden", !hasAccess);
+        openPositionAssignmentModalBtn.classList.toggle("hidden", !hasAccess);
+        renderCaptainBlockedTable();
+        renderCaptainPositionsTable();
+    }
+
     function normalizeTeamsData(raw) {
         if (!raw) return [];
         const arr = Array.isArray(raw) ? raw : Object.values(raw);
@@ -527,8 +558,19 @@
         return teams.map(t => t.name);
     }
 
-    function getTeamPositionKey(teamName) {
-        return encodeURIComponent(String(teamName || "").trim());
+    function getTeamPositionBucket(teamName) {
+        const safeKey = encodeFirebaseKey(teamName);
+        if (playerPositionsMap?.[safeKey] && typeof playerPositionsMap[safeKey] === "object") {
+            return playerPositionsMap[safeKey];
+        }
+        const encoded = encodeURIComponent(String(teamName || "").trim());
+        if (playerPositionsMap?.[encoded] && typeof playerPositionsMap[encoded] === "object") {
+            return playerPositionsMap[encoded];
+        }
+        if (playerPositionsMap?.[teamName] && typeof playerPositionsMap[teamName] === "object") {
+            return playerPositionsMap[teamName];
+        }
+        return {};
     }
 
     function getCurrentUserUid() {
@@ -546,15 +588,29 @@
         return String(profileData.team || userMemberships?.[clubId]?.team || currentUserSession?.team || "").trim();
     }
 
-    function getClubMemberNameOrEmail(uid, fallbackEmail = "") {
-        const m = membersMap?.[uid] || {};
+    function getClubMemberNameOrEmail(uid, fallbackEmail = "", fallbackName = "") {
+        const key = String(uid || "").trim();
+        const m = membersMap?.[key] || usersMap?.[key] || deptMembersMap?.[departmentId]?.[key] || {};
         const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
         if (full) return full;
-        if (uid && uid === getCurrentUserUid()) {
+        if (m.name && !String(m.name).includes("@")) return String(m.name).trim();
+        if (key && key === getCurrentUserUid()) {
             const own = `${profileData.firstName || ""} ${profileData.lastName || ""}`.trim();
             if (own) return own;
         }
-        return m.email || fallbackEmail || uid;
+        if (fallbackName && !String(fallbackName).includes("@")) return String(fallbackName).trim();
+
+        const emailTarget = String(m.email || fallbackEmail || (key.includes("@") ? key : "")).trim().toLowerCase();
+        if (emailTarget) {
+            const matchByEmail = Object.values({ ...usersMap, ...membersMap }).find(
+                item => item && String(item.email || "").trim().toLowerCase() === emailTarget
+            );
+            if (matchByEmail) {
+                const matchFull = `${matchByEmail.firstName || ""} ${matchByEmail.lastName || ""}`.trim();
+                if (matchFull) return matchFull;
+            }
+        }
+        return m.email || fallbackEmail || key || "–";
     }
 
     function getActiveDepartmentMembers() {
@@ -562,7 +618,7 @@
         const deptMembers = deptMembersMap?.[departmentId] || {};
         Object.entries(deptMembers).forEach(([uid, entry]) => {
             if (!entry || typeof entry !== "object") return;
-            const clubMember = membersMap?.[uid] || {};
+            const clubMember = membersMap?.[uid] || usersMap?.[uid] || {};
             merged.set(uid, {
                 ...clubMember,
                 ...entry,
@@ -580,13 +636,13 @@
         return Object.entries(deptMembers)
             .filter(([uid, entry]) => {
                 if (!entry || typeof entry !== "object") return false;
-                const clubMember = membersMap?.[uid] || {};
+                const clubMember = membersMap?.[uid] || usersMap?.[uid] || {};
                 const effectiveTeam = String(entry.team ?? clubMember.team ?? "").trim();
                 return effectiveTeam === teamName;
             })
             .map(([uid, entry]) => ({
                 uid,
-                name: getClubMemberNameOrEmail(uid, entry?.email || "")
+                name: getClubMemberNameOrEmail(uid, entry?.email || "", entry?.playerName || entry?.name || "")
             }))
             .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
     }
@@ -715,20 +771,21 @@
 
         const selectedTeam = captainSelectedTeam || captainTeamSelect?.value || "";
         if (!selectedTeam) {
-            captainPositionsTableBody.innerHTML = '<tr><td colspan="2">Keine Mannschaft ausgewählt.</td></tr>';
+            captainPositionsTableBody.innerHTML = '<tr><td colspan="3">Keine Mannschaft ausgewählt.</td></tr>';
             return;
         }
 
-        const teamKey = getTeamPositionKey(selectedTeam);
-        const rawTeamPositions = playerPositionsMap?.[teamKey] || playerPositionsMap?.[selectedTeam] || {};
+        const rawTeamPositions = getTeamPositionBucket(selectedTeam);
         const deptMembers = deptMembersMap?.[departmentId] || {};
+        const canEditPos = canAccessCaptainArea();
 
         const rows = Object.entries(rawTeamPositions)
             .map(([uid, val]) => {
                 const pos = typeof val === "string" ? val.trim() : String(val?.position || "").trim();
                 if (!pos) return null;
                 const memberEntry = deptMembers[uid] || {};
-                const name = getClubMemberNameOrEmail(uid, memberEntry?.email || "");
+                const storedPlayerName = typeof val === "object" ? (val?.playerName || "") : "";
+                const name = getClubMemberNameOrEmail(uid, memberEntry?.email || val?.email || "", storedPlayerName);
                 return { uid, position: pos, name };
             })
             .filter(Boolean);
@@ -742,13 +799,40 @@
         });
 
         if (!rows.length) {
-            captainPositionsTableBody.innerHTML = '<tr><td colspan="2">Noch keine Positionen zugeordnet.</td></tr>';
+            captainPositionsTableBody.innerHTML = '<tr><td colspan="3">Noch keine Positionen zugeordnet.</td></tr>';
             return;
         }
 
         rows.forEach((row) => {
             const tr = document.createElement("tr");
             tr.innerHTML = `<td>${escapeHtml(row.position)}</td><td>${escapeHtml(row.name)}</td>`;
+            const tdAct = document.createElement("td");
+            if (canEditPos) {
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn btn-danger member-delete-btn";
+                delBtn.textContent = "Löschen";
+                delBtn.onclick = async () => {
+                    if (!confirm(`Position für ${row.name} wirklich löschen?`)) return;
+                    const teamKey = encodeFirebaseKey(selectedTeam);
+                    const safeUid = encodeFirebaseKey(row.uid);
+                    try {
+                        if (clubId) {
+                            await dbDelete(`/clubs/${clubId}/departments/${departmentId}/playerPositions/${teamKey}/${safeUid}`);
+                        }
+                        if (playerPositionsMap[teamKey]) delete playerPositionsMap[teamKey][safeUid];
+                        if (playerPositionsMap[selectedTeam]) delete playerPositionsMap[selectedTeam][row.uid];
+                        saveLocalState();
+                        renderCaptainPositionsTable();
+                        setFeedback("captainPositionsFeedback", `Position für ${row.name} gelöscht.`);
+                    } catch (err) {
+                        console.error(err);
+                        setFeedback("captainPositionsFeedback", "Position konnte nicht gelöscht werden.", true);
+                    }
+                };
+                tdAct.appendChild(delBtn);
+            }
+            tr.appendChild(tdAct);
             captainPositionsTableBody.appendChild(tr);
         });
     }
@@ -797,9 +881,8 @@
             paPositionInput.value = "";
             return;
         }
-        const teamKey = getTeamPositionKey(teamName);
-        const rawTeamPositions = playerPositionsMap?.[teamKey] || playerPositionsMap?.[teamName] || {};
-        const entry = rawTeamPositions[uid];
+        const rawTeamPositions = getTeamPositionBucket(teamName);
+        const entry = rawTeamPositions[uid] || rawTeamPositions[encodeFirebaseKey(uid)];
         paPositionInput.value = typeof entry === "string" ? entry : String(entry?.position || "");
     }
 
@@ -854,9 +937,12 @@
         const btn = document.getElementById("savePositionAssignmentBtn");
         btn.disabled = true;
         setFeedback("positionAssignmentFeedback", "Wird gespeichert…");
-        const teamKey = getTeamPositionKey(teamName);
+        const teamKey = encodeFirebaseKey(teamName);
+        const safeUid = encodeFirebaseKey(uid);
+        const playerName = getClubMemberNameOrEmail(uid, deptMembersMap?.[departmentId]?.[uid]?.email || "");
         const payload = {
             uid,
+            playerName,
             team: teamName,
             position,
             updatedAt: Date.now(),
@@ -865,15 +951,15 @@
 
         try {
             if (clubId) {
-                await dbPut(`/clubs/${clubId}/departments/${departmentId}/playerPositions/${teamKey}/${uid}`, payload);
+                await dbPut(`/clubs/${clubId}/departments/${departmentId}/playerPositions/${teamKey}/${safeUid}`, payload);
             }
-            playerPositionsMap[teamKey] = { ...(playerPositionsMap[teamKey] || {}), [uid]: payload };
+            playerPositionsMap[teamKey] = { ...(playerPositionsMap[teamKey] || {}), [safeUid]: payload };
             saveLocalState();
             captainSelectedTeam = teamName;
             captainTeamInitialized = true;
             syncCaptainTeamSelect();
             renderCaptainPositionsTable();
-            setFeedback("captainPositionsFeedback", "Position gespeichert.");
+            setFeedback("captainPositionsFeedback", `Position für ${playerName} gespeichert.`);
             closeModalEl(positionAssignmentModal);
         } catch (err) {
             console.error(err);
@@ -994,9 +1080,10 @@
             return;
         }
 
-        const playerName = cbPlayerSelect.value === "__custom__"
+        const rawPlayer = cbPlayerSelect.value === "__custom__"
             ? cbCustomPlayerInput.value.trim()
             : cbPlayerSelect.value.trim();
+        const playerName = getClubMemberNameOrEmail(rawPlayer, rawPlayer, rawPlayer);
         if (!playerName) {
             setFeedback("captainBlockModalFeedback", "Bitte einen Spielernamen angeben.", true);
             return;
@@ -1058,10 +1145,11 @@
 
         const canDelete = canAccessCaptainArea();
         sorted.forEach((entry) => {
+            const displayName = getClubMemberNameOrEmail(entry.playerName, entry.email || "", entry.playerName || "");
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${escapeHtml(entry.team || "–")}</td>
-                <td>${escapeHtml(entry.playerName || "–")}</td>
+                <td>${escapeHtml(displayName || "–")}</td>
                 <td>${escapeHtml(formatBlockedRange(entry))}</td>
             `;
             const tdAct = document.createElement("td");
@@ -1071,7 +1159,7 @@
                 delBtn.className = "btn btn-danger member-delete-btn";
                 delBtn.textContent = "Löschen";
                 delBtn.onclick = async () => {
-                    if (!confirm(`Sperrtermin für ${entry.playerName} (${formatBlockedRange(entry)}) wirklich löschen?`)) return;
+                    if (!confirm(`Sperrtermin für ${displayName} (${formatBlockedRange(entry)}) wirklich löschen?`)) return;
                     try {
                         if (clubId && entry.id) {
                             await dbDelete(`/clubs/${clubId}/departments/${departmentId}/captainBlockedDates/${entry.id}`);
@@ -1105,8 +1193,7 @@
 
         if (!clubId) {
             syncCaptainTeamSelect();
-            renderCaptainBlockedTable();
-            renderCaptainPositionsTable();
+            applyCaptainAccessUI();
             return;
         }
 
@@ -1116,13 +1203,15 @@
                 deptSnap,
                 roleMatrixSnap,
                 permsSnap,
-                membersSnap
+                membersSnap,
+                usersSnap
             ] = await Promise.all([
                 dbGet(`/clubs/${clubId}`).catch(() => null),
                 dbGet(`/clubs/${clubId}/departments/${departmentId}`).catch(() => null),
                 dbGet(`/clubs/${clubId}/roleMatrix`).catch(() => null),
                 dbGet(`/clubs/${clubId}/permissions`).catch(() => null),
-                dbGet(`/clubs/${clubId}/members`).catch(() => null)
+                dbGet(`/clubs/${clubId}/members`).catch(() => null),
+                dbGet(`/users`).catch(() => null)
             ]);
 
             if (roleMatrixSnap && typeof roleMatrixSnap === "object") {
@@ -1130,10 +1219,15 @@
             }
             if (permsSnap && typeof permsSnap === "object") permissionsMap = permsSnap;
             if (membersSnap && typeof membersSnap === "object") membersMap = membersSnap;
+            if (usersSnap && typeof usersSnap === "object") usersMap = usersSnap;
 
             const remoteTheme = clubSnap?.theme || clubSnap?.settings?.theme;
             if (remoteTheme && VALID_THEMES.has(remoteTheme)) {
                 applyClubTheme(remoteTheme, clubId);
+            }
+
+            if (clubSnap?.users && typeof clubSnap.users === "object") {
+                usersMap = { ...usersMap, ...clubSnap.users };
             }
 
             if (deptSnap && typeof deptSnap === "object") {
@@ -1146,7 +1240,7 @@
                 if (deptSnap.captainBlockedDates && typeof deptSnap.captainBlockedDates === "object") {
                     captainBlockedDates = Object.entries(deptSnap.captainBlockedDates)
                         .map(([id, val]) => ({ id, ...(val || {}) }))
-                        .filter(x => x && x.playerName && x.startDate);
+                        .filter(x => x && (x.playerName || x.email) && x.startDate);
                 }
                 if (deptSnap.playerPositions && typeof deptSnap.playerPositions === "object") {
                     playerPositionsMap = deptSnap.playerPositions;
@@ -1156,11 +1250,11 @@
             const uid = getCurrentUserUid();
             if (uid) {
                 currentRole = resolveDepartmentRole(uid, departmentId);
-                const ownMember = membersMap?.[uid] || {};
+                const ownMember = membersMap?.[uid] || usersMap?.[uid] || {};
                 profileData = {
-                    firstName: ownMember.firstName || "",
-                    lastName: ownMember.lastName || "",
-                    team: ownMember.team || "",
+                    firstName: ownMember.firstName || currentUserSession?.firstName || "",
+                    lastName: ownMember.lastName || currentUserSession?.lastName || "",
+                    team: ownMember.team || currentUserSession?.team || "",
                     email: ownMember.email || currentUserSession?.email || ""
                 };
             }
@@ -1170,13 +1264,8 @@
             console.warn("Firebase-Sync Kapitän fehlgeschlagen:", err);
         }
 
-        const hasAccess = canAccessCaptainArea();
-        document.getElementById("openCaptainBlockModalBtn").classList.toggle("hidden", !hasAccess);
-        openPositionAssignmentModalBtn.classList.toggle("hidden", !hasAccess);
-
         syncCaptainTeamSelect();
-        renderCaptainBlockedTable();
-        renderCaptainPositionsTable();
+        applyCaptainAccessUI();
         setTimeout(notifyHostHeight, 80);
     }
 
