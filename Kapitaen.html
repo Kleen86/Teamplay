@@ -588,29 +588,87 @@
         return String(profileData.team || userMemberships?.[clubId]?.team || currentUserSession?.team || "").trim();
     }
 
+    function formatEmailFallbackName(emailOrKey) {
+        const raw = String(emailOrKey || "").trim();
+        if (!raw.includes("@")) return raw;
+        const localPart = raw.split("@")[0] || raw;
+        const cleaned = localPart.replace(/[._-]+/g, " ").trim();
+        if (!cleaned) return raw;
+        return cleaned
+            .split(/\s+/)
+            .map(part => part ? part.charAt(0).toUpperCase() + part.slice(1) : "")
+            .join(" ");
+    }
+
+    function extractRecordDisplayName(rec) {
+        if (!rec || typeof rec !== "object") return "";
+        const full = `${rec.firstName || ""} ${rec.lastName || ""}`.trim();
+        if (full && !full.includes("@")) return full;
+        const candidates = [
+            rec.fullName,
+            rec.displayName,
+            rec.playerName,
+            rec.name
+        ];
+        for (const c of candidates) {
+            const val = String(c || "").trim();
+            if (val && !val.includes("@")) return val;
+        }
+        return "";
+    }
+
     function getClubMemberNameOrEmail(uid, fallbackEmail = "", fallbackName = "") {
         const key = String(uid || "").trim();
-        const m = membersMap?.[key] || usersMap?.[key] || deptMembersMap?.[departmentId]?.[key] || {};
-        const full = `${m.firstName || ""} ${m.lastName || ""}`.trim();
-        if (full) return full;
-        if (m.name && !String(m.name).includes("@")) return String(m.name).trim();
-        if (key && key === getCurrentUserUid()) {
-            const own = `${profileData.firstName || ""} ${profileData.lastName || ""}`.trim();
-            if (own) return own;
-        }
-        if (fallbackName && !String(fallbackName).includes("@")) return String(fallbackName).trim();
+        const keyLower = key.toLowerCase();
+        const emailLower = String(fallbackEmail || (key.includes("@") ? key : "")).trim().toLowerCase();
 
-        const emailTarget = String(m.email || fallbackEmail || (key.includes("@") ? key : "")).trim().toLowerCase();
-        if (emailTarget) {
-            const matchByEmail = Object.values({ ...usersMap, ...membersMap }).find(
-                item => item && String(item.email || "").trim().toLowerCase() === emailTarget
-            );
-            if (matchByEmail) {
-                const matchFull = `${matchByEmail.firstName || ""} ${matchByEmail.lastName || ""}`.trim();
-                if (matchFull) return matchFull;
+        const pools = [
+            deptMembersMap?.[departmentId] || {},
+            membersMap || {},
+            usersMap || {}
+        ];
+
+        // 1. Direkter Treffer über Key
+        for (const pool of pools) {
+            if (!pool || typeof pool !== "object") continue;
+            const direct = pool[key] || pool[keyLower];
+            const name = extractRecordDisplayName(direct);
+            if (name) return name;
+        }
+
+        // 2. Treffer über uid-Feld oder E-Mail in allen Pools
+        for (const pool of pools) {
+            if (!pool || typeof pool !== "object") continue;
+            for (const [entryKey, rec] of Object.entries(pool)) {
+                if (!rec || typeof rec !== "object") continue;
+                const recUid = String(rec.uid || entryKey || "").trim().toLowerCase();
+                const recEmail = String(rec.email || (entryKey.includes("@") ? entryKey : "")).trim().toLowerCase();
+                if ((keyLower && recUid === keyLower) || (emailLower && recEmail === emailLower)) {
+                    const name = extractRecordDisplayName(rec);
+                    if (name) return name;
+                }
             }
         }
-        return m.email || fallbackEmail || key || "–";
+
+        // 3. Eigener eingeloggter Nutzer
+        const ownUid = String(getCurrentUserUid() || "").trim().toLowerCase();
+        const ownEmail = String(profileData.email || currentUserSession?.email || "").trim().toLowerCase();
+        if ((keyLower && keyLower === ownUid) || (emailLower && emailLower === ownEmail)) {
+            const ownName = `${profileData.firstName || ""} ${profileData.lastName || ""}`.trim()
+                || `${currentUserSession?.firstName || ""} ${currentUserSession?.lastName || ""}`.trim();
+            if (ownName && !ownName.includes("@")) return ownName;
+        }
+
+        // 4. Expliziter Fallback-Name (falls kein E-Mail-String)
+        if (fallbackName && !String(fallbackName).includes("@")) {
+            return String(fallbackName).trim();
+        }
+
+        // 5. Letzter Fallback: lesbare Ableitung aus E-Mail
+        const emailSource = emailLower || (key.includes("@") ? keyLower : "");
+        if (emailSource) return formatEmailFallbackName(emailSource);
+
+        return key || "–";
     }
 
     function getActiveDepartmentMembers() {
@@ -976,13 +1034,14 @@
         const names = new Set();
 
         deptMembers.forEach((m, uid) => {
-            if (!teamName || m?.team === teamName) {
-                const label = getClubMemberNameOrEmail(uid, m?.email || "");
+            const memberTeam = String(m?.team || "").trim();
+            if (!teamName || memberTeam === teamName) {
+                const label = getClubMemberNameOrEmail(uid, m?.email || "", m?.playerName || m?.name || "");
                 if (label) names.add(label);
             }
         });
 
-        const sortedNames = Array.from(names).sort((a, b) => a.localeCompare(b, "de"));
+        const sortedNames = Array.from(names).sort((a, b) => a.localeCompare(b, "de", { sensitivity: "base" }));
         sortedNames.forEach((name) => {
             const opt = document.createElement("option");
             opt.value = name;
@@ -1106,6 +1165,7 @@
             id,
             team,
             playerName,
+            playerEmail: rawPlayer.includes("@") ? rawPlayer : "",
             startDate,
             endDate,
             createdAt: Date.now(),
@@ -1145,7 +1205,7 @@
 
         const canDelete = canAccessCaptainArea();
         sorted.forEach((entry) => {
-            const displayName = getClubMemberNameOrEmail(entry.playerName, entry.email || "", entry.playerName || "");
+            const displayName = getClubMemberNameOrEmail(entry.playerName, entry.playerEmail || entry.email || "", entry.playerName || "");
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${escapeHtml(entry.team || "–")}</td>
