@@ -106,7 +106,6 @@
             overflow-y: auto;
         }
 
-        /* Angepasst an den Social-Media-Button (Primär-Theme-Stil) */
         .btn-link-create {
             background: var(--crest-gradient, linear-gradient(135deg, var(--crest-dark, #08437d), var(--crest-mid, #0b5ba8)));
             color: #ffffff;
@@ -814,6 +813,7 @@
     let linksList = [];
     let socialMediaList = [];
     let activeAttendeesModalKey = null;
+    let activeAttendeesSessionSnapshot = null;
     let activePollVotersModal = null;
     let activePreviewBlobUrl = null;
     let previewToken = 0;
@@ -1183,9 +1183,26 @@
     const attendeesModalMeta = document.getElementById("attendeesModalMeta");
     const attendeesModalList = document.getElementById("attendeesModalList");
 
-    function openAttendeesModal(sessionKey) {
+    function resolveSessionForModal(sessionKey, snapshot = null) {
+        if (snapshot && (snapshot.key === sessionKey || snapshot.sessionId === sessionKey || snapshot.id === sessionKey)) {
+            const storedSnap = findStoredSession(snapshot);
+            return storedSnap ? { ...snapshot, ...storedSnap, attendees: storedSnap.attendees ?? snapshot.attendees } : snapshot;
+        }
+        const fromRange = buildSessionsForRange(getNext7Days()).find(
+            item => item.key === sessionKey || item.sessionId === sessionKey || item.id === sessionKey
+        );
+        if (fromRange) return fromRange;
+
+        const fromStored = trainingSessions.find(
+            s => s && (s.key === sessionKey || s.id === sessionKey || s.sessionId === sessionKey)
+        );
+        return fromStored || null;
+    }
+
+    function openAttendeesModal(sessionKey, sessionSnapshot = null) {
         activePollVotersModal = null;
         activeAttendeesModalKey = sessionKey;
+        activeAttendeesSessionSnapshot = sessionSnapshot ? { ...sessionSnapshot } : null;
         renderAttendeesModal();
         openModalOverlay(attendeesModal);
         try {
@@ -1197,8 +1214,7 @@
 
     function renderAttendeesModal() {
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
-        const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey)
-            || findStoredSession({ key: activeAttendeesModalKey, sessionId: activeAttendeesModalKey });
+        const s = resolveSessionForModal(activeAttendeesModalKey, activeAttendeesSessionSnapshot);
         if (!s) {
             attendeesModalTitle.textContent = "Teilnehmer (0)";
             attendeesModalMeta.textContent = "";
@@ -1221,6 +1237,7 @@
     document.getElementById("closeAttendeesModal").addEventListener("click", () => {
         closeModalOverlay(attendeesModal);
         activeAttendeesModalKey = null;
+        activeAttendeesSessionSnapshot = null;
         activePollVotersModal = null;
     });
 
@@ -1375,7 +1392,7 @@
                     listBtn.type = "button";
                     listBtn.className = "btn training-btn-compact";
                     listBtn.textContent = `Teilnehmer (${displayCount})`;
-                    listBtn.onclick = () => openAttendeesModal(s.key);
+                    listBtn.onclick = () => openAttendeesModal(s.key, s);
 
                     const delBtn = document.createElement("button");
                     delBtn.type = "button";
@@ -1498,6 +1515,7 @@
 
     function openPollVotersModal(pollId, optionIdx) {
         activeAttendeesModalKey = null;
+        activeAttendeesSessionSnapshot = null;
         activePollVotersModal = { pollId, optionIdx };
         renderPollVotersModal();
         openModalOverlay(attendeesModal);
