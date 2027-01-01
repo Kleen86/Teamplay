@@ -106,14 +106,15 @@
             overflow-y: auto;
         }
 
+        /* Angepasst an den Social-Media-Button (Primär-Theme-Stil) */
         .btn-link-create {
-            background: linear-gradient(135deg, #072f5f 0%, #1266b8 55%, #5aa9f5 100%);
+            background: var(--crest-gradient, linear-gradient(135deg, var(--crest-dark, #08437d), var(--crest-mid, #0b5ba8)));
             color: #ffffff;
-            border: 1px solid #0b4a86;
-            box-shadow: 0 2px 8px rgba(7, 47, 95, 0.22);
+            border: 1px solid var(--crest-dark, #08437d);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
         }
         .btn-link-create:hover {
-            background: linear-gradient(135deg, #06254b 0%, #0e579f 55%, #469be8 100%);
+            filter: brightness(0.95);
             color: #ffffff;
         }
         .links-list {
@@ -774,6 +775,10 @@
         return String(str || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
+    function emailToKey(email) {
+        return String(email || "").trim().toLowerCase().replace(/[.#$[\]/@]/g, "_");
+    }
+
     function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
     function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
 
@@ -916,9 +921,27 @@
             || "Mitglied";
     }
 
+    function isCurrentUserKey(keyOrEmail) {
+        const clean = String(keyOrEmail || "").trim().toLowerCase();
+        if (!clean) return false;
+        const uid = String(currentUser?.uid || "").trim().toLowerCase();
+        const email = String(currentUser?.email || "").trim().toLowerCase();
+        const emailKey = email ? emailToKey(email) : "";
+        return clean === uid || (email && clean === email) || (emailKey && (clean === emailKey || clean.startsWith(emailKey)));
+    }
+
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
+        const cleanKey = String(uid || "").trim().toLowerCase();
         const u = clubUsersMap?.[uid]
-            || Object.values(clubUsersMap || {}).find(item => item && (item.uid === uid || item.email === uid));
+            || Object.entries(clubUsersMap || {}).find(([k, item]) => {
+                if (!item || typeof item !== "object") return false;
+                const kLower = String(k || "").trim().toLowerCase();
+                const itemEmail = String(item.email || "").trim().toLowerCase();
+                const itemEmailKey = itemEmail ? emailToKey(itemEmail) : "";
+                return kLower === cleanKey
+                    || (itemEmail && (itemEmail === cleanKey || itemEmail === String(fallbackEmail || "").trim().toLowerCase()))
+                    || (itemEmailKey && cleanKey.startsWith(itemEmailKey));
+            })?.[1];
         if (u) {
             const full = `${u.firstName || u.vorname || ""} ${u.lastName || u.nachname || ""}`.trim();
             if (full) return full;
@@ -927,7 +950,7 @@
             if (u.email) return u.email;
         }
         if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
-        if (uid === currentUser?.uid || (currentUser?.email && uid === currentUser.email)) return getCurrentUserDisplayName();
+        if (isCurrentUserKey(uid) || isCurrentUserKey(fallbackEmail)) return getCurrentUserDisplayName();
         return fallbackEmail || uid;
     }
 
@@ -935,9 +958,9 @@
         let entries = [];
         if (Array.isArray(attendeesObj)) {
             entries = attendeesObj.filter(Boolean).map((item, idx) => {
-                if (typeof item === "string") return { uid: item, name: getMemberDisplayName(item), isSelf: item === currentUser?.uid };
+                if (typeof item === "string") return { uid: item, name: getMemberDisplayName(item), isSelf: isCurrentUserKey(item) };
                 const uid = item.uid || item.id || String(idx);
-                return { uid, name: getMemberDisplayName(uid, item.email || "", item.name || item.displayName || ""), isSelf: uid === currentUser?.uid };
+                return { uid, name: getMemberDisplayName(uid, item.email || "", item.name || item.displayName || ""), isSelf: isCurrentUserKey(uid) || isCurrentUserKey(item.email) };
             });
         } else if (attendeesObj && typeof attendeesObj === "object") {
             entries = Object.entries(attendeesObj)
@@ -945,7 +968,7 @@
                 .map(([uid, info]) => {
                     const infoObj = typeof info === "object" && info !== null ? info : {};
                     const name = getMemberDisplayName(uid, infoObj.email || "", infoObj.name || infoObj.displayName || "");
-                    return { uid, name, isSelf: uid === currentUser?.uid };
+                    return { uid, name, isSelf: isCurrentUserKey(uid) || isCurrentUserKey(infoObj.email) };
                 });
         }
         if (!entries.length && sessionObj && Number(sessionObj.attendeeCount) > 0 && currentUser?.name) {
@@ -968,7 +991,6 @@
         return [];
     }
 
-    /* Suche nach Sparten-ID in user.departmentIds (Array/Objekt) sowie sekundär in user.departments */
     function hasDepartmentIdInUser(userObj, targetDeptId) {
         if (!userObj || typeof userObj !== "object" || !targetDeptId) return false;
         const target = String(targetDeptId).trim().toLowerCase();
@@ -1090,7 +1112,11 @@
             if (byKey) return byKey;
         }
         if (sessionObj.sessionId) {
-            const byId = trainingSessions.find(s => s?.id === sessionObj.sessionId || s?.sessionId === sessionObj.sessionId);
+            const byId = trainingSessions.find(s =>
+                s?.id === sessionObj.sessionId
+                || s?.sessionId === sessionObj.sessionId
+                || String(s?.id || "").startsWith(String(sessionObj.sessionId))
+            );
             if (byId) return byId;
         }
         return trainingSessions.find(s =>
@@ -1180,7 +1206,8 @@
             return;
         }
         const entries = getAttendeeEntries(s.attendees || {}, s);
-        attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
+        const count = entries.length || Number(s.attendeeCount) || 0;
+        attendeesModalTitle.textContent = `Teilnehmer (${count})`;
         attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
         attendeesModalList.innerHTML = entries.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
         entries.forEach(entry => {
@@ -1228,8 +1255,16 @@
         const attendees = Array.isArray(existing.attendees)
             ? Object.fromEntries(existing.attendees.map((v, i) => [typeof v === "string" ? v : (v?.uid || String(i)), v]))
             : { ...(existing.attendees || {}) };
-        if (attendees[currentUser.uid]) delete attendees[currentUser.uid];
-        else attendees[currentUser.uid] = { name: getCurrentUserDisplayName(), email: currentUser.email || "", updatedAt: Date.now() };
+        const matchingKeys = Object.keys(attendees).filter(k => {
+            const info = attendees[k];
+            return isCurrentUserKey(k) || (typeof info === "object" && info && isCurrentUserKey(info.email));
+        });
+        if (matchingKeys.length) {
+            matchingKeys.forEach(k => delete attendees[k]);
+        } else {
+            const writeKey = currentUser.email ? emailToKey(currentUser.email) : currentUser.uid;
+            attendees[writeKey] = { uid: currentUser.uid, name: getCurrentUserDisplayName(), email: currentUser.email || "", updatedAt: Date.now() };
+        }
         await persistTrainingSession({ ...existing, id: sessionId, key: session.key, attendees, attendeeCount: Object.keys(attendees).length });
         if (activeClubSubTab === "training") renderClubView();
         renderAttendeesModal();
@@ -1325,8 +1360,8 @@
                     const attendeeEntries = getAttendeeEntries(attendeesObj, s);
                     const displayCount = attendeeEntries.length || Number(s.attendeeCount) || 0;
                     const isJoined = Array.isArray(attendeesObj)
-                        ? attendeesObj.some(v => (typeof v === "string" ? v : v?.uid) === currentUser.uid)
-                        : Boolean(attendeesObj[currentUser.uid]);
+                        ? attendeesObj.some(v => isCurrentUserKey(typeof v === "string" ? v : (v?.uid || v?.email)))
+                        : Object.entries(attendeesObj).some(([k, v]) => v !== false && v !== null && (isCurrentUserKey(k) || (typeof v === "object" && isCurrentUserKey(v?.email))));
                     const actions = document.createElement("div");
                     actions.className = "training-actions";
 
@@ -1545,9 +1580,7 @@
                 let nextDate = new Date(now.getFullYear(), parts.month - 1, parts.day);
                 if (nextDate < todayStart) nextDate = new Date(now.getFullYear() + 1, parts.month - 1, parts.day);
                 const diffDays = Math.round((nextDate - todayStart) / 86400000);
-                const dd = String(parts.day).padStart(2, "0");
-                const mm = String(parts.month).padStart(2, "0");
-                return { uid, name: getMemberDisplayName(uid, userObj?.email || ""), displayDate: `${dd}.${mm}.`, diffDays };
+                return { uid, name: getMemberDisplayName(uid, userObj?.email || ""), diffDays };
             })
             .filter(Boolean)
             .sort((a, b) => a.diffDays - b.diffDays || a.name.localeCompare(b.name, "de"));
@@ -1567,7 +1600,7 @@
         const nextEntry = entries[0];
         const daysText = nextEntry.diffDays === 0
             ? "Heute!"
-            : `${nextEntry.displayDate} · noch ${nextEntry.diffDays} ${nextEntry.diffDays === 1 ? "Tag" : "Tage"}`;
+            : `noch ${nextEntry.diffDays} ${nextEntry.diffDays === 1 ? "Tag" : "Tage"}`;
 
         const banner = document.createElement("div");
         banner.className = "birthday-next-banner";
