@@ -398,7 +398,7 @@
         <div class="club-page-header">
             <div>
                 <h2>Downloads</h2>
-                <p class="club-page-sub">Dokumente werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
+                <p class="club-page-sub" id="downloadsDepartmentSub">Dokumente dieser Sparte werden nach Ablauf des festgelegten Datums automatisch entfernt.</p>
             </div>
             <button type="button" class="btn btn-primary" id="openUploadDownloadBtn">+ Dokument hochladen</button>
         </div>
@@ -1096,6 +1096,10 @@
         const linksSub = document.getElementById("linksDepartmentSub");
         if (linksSub) {
             linksSub.textContent = `Nützliche Webseiten und Portale der Sparte ${dept.name} (neueste zuerst).`;
+        }
+        const downloadsSub = document.getElementById("downloadsDepartmentSub");
+        if (downloadsSub) {
+            downloadsSub.textContent = `Dokumente der Sparte ${dept.name} werden nach Ablauf des festgelegten Datums automatisch entfernt.`;
         }
     }
 
@@ -1850,7 +1854,8 @@
         const clubId = getActiveClubId();
         if (clubId) {
             for (const d of expired) {
-                try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/downloads/${d.id}`); } catch (_) {}
+                const deptId = d.departmentId || activeDepartmentId;
+                try { await dbDelete(`/clubs/${clubId}/departments/${deptId}/downloads/${d.id}`); } catch (_) {}
             }
         }
     }
@@ -1865,7 +1870,7 @@
             ...extractIdList(doc.departmentId),
             ...extractIdList(doc.sparte)
         ];
-        if (!deptIds.length) return true;
+        if (!deptIds.length) return false;
         const activeLower = String(activeDepartmentId || "").toLowerCase();
         const activeObj = departments.find(d => d.id === activeDepartmentId);
         const activeNameLower = String(activeObj?.name || "").toLowerCase();
@@ -1888,11 +1893,19 @@
         if (file.size > MAX_DOWNLOAD_BYTES) { setFeedback("downloadFeedback", "Datei ist größer als 2 MB.", true); return; }
         const reader = new FileReader();
         reader.onload = async () => {
+            const deptObj = getActiveDepartmentObj();
             const id = "dl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
             const item = {
-                id, title: document.getElementById("downloadTitle").value.trim(), fileName: file.name,
-                mimeType: file.type || "application/octet-stream", size: file.size,
-                expiresAt: document.getElementById("downloadExpires").value, uploadedAt: Date.now(), dataUrl: String(reader.result || "")
+                id,
+                title: document.getElementById("downloadTitle").value.trim(),
+                fileName: file.name,
+                mimeType: file.type || "application/octet-stream",
+                size: file.size,
+                expiresAt: document.getElementById("downloadExpires").value,
+                departmentId: activeDepartmentId,
+                departmentName: deptObj.name,
+                uploadedAt: Date.now(),
+                dataUrl: String(reader.result || "")
             };
             downloadsList.push(item);
             saveLocalState();
@@ -1906,16 +1919,21 @@
     });
 
     function renderDownloadsTab() {
+        updateDepartmentSubtitles();
         cleanupExpiredDownloads();
         const container = document.getElementById("downloadsListContainer"); container.innerHTML = "";
         const todayIso = formatDateISO(new Date());
-        const deptItems = downloadsList.filter(d => !d.expiresAt || d.expiresAt >= todayIso).map(d => ({ ...d, _origin: "department" }));
-        const centralItems = clubDocumentsList.filter(d => {
-            if (d?.expiresAt && d.expiresAt < todayIso) return false;
-            return isClubDocumentForActiveDepartment(d);
-        }).map(d => ({ ...d, _origin: "club" }));
+        const deptItems = downloadsList
+            .filter(d => belongsToActiveDepartment(d) && (!d.expiresAt || d.expiresAt >= todayIso))
+            .map(d => ({ ...d, _origin: "department" }));
+        const centralItems = clubDocumentsList
+            .filter(d => {
+                if (d?.expiresAt && d.expiresAt < todayIso) return false;
+                return isClubDocumentForActiveDepartment(d);
+            })
+            .map(d => ({ ...d, _origin: "club" }));
         const valid = [...deptItems, ...centralItems].sort((a, b) => (b.uploadedAt || b.createdAt || 0) - (a.uploadedAt || a.createdAt || 0));
-        if (!valid.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente verfügbar.</p>'; return; }
+        if (!valid.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine Dokumente für diese Sparte verfügbar.</p>'; return; }
         valid.forEach(item => {
             const row = document.createElement("div"); row.className = "download-item";
             const badgeHtml = item._origin === "club" ? '<span class="doc-origin-pill">Gesamtverein</span>' : "";
@@ -1928,10 +1946,11 @@
                 const del = document.createElement("button"); del.type = "button"; del.className = "btn btn-danger"; del.textContent = "Löschen";
                 del.onclick = async () => {
                     if (!confirm("Dokument wirklich löschen?")) return;
-                    downloadsList = downloadsList.filter(d => d.id !== item.id);
+                    const itemDeptId = item.departmentId || activeDepartmentId;
+                    downloadsList = downloadsList.filter(d => !(d.id === item.id && (d.departmentId || activeDepartmentId) === itemDeptId));
                     saveLocalState();
                     const clubId = getActiveClubId();
-                    if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/downloads/${item.id}`); } catch (_) {} }
+                    if (clubId) { try { await dbDelete(`/clubs/${clubId}/departments/${itemDeptId}/downloads/${item.id}`); } catch (_) {} }
                     renderDownloadsTab();
                 };
                 actions.appendChild(del);
@@ -2170,7 +2189,13 @@
                     if (deptData.polls) {
                         pollsList = Object.entries(deptData.polls).map(([id, p]) => ({ id, ...(p || {}) }));
                     }
-                    if (deptData.downloads) downloadsList = Object.values(deptData.downloads);
+                    if (deptData.downloads) {
+                        downloadsList = Object.entries(deptData.downloads)
+                            .map(([id, d]) => ({ id, ...(d || {}), departmentId: d?.departmentId || activeDepartmentId }))
+                            .filter(belongsToActiveDepartment);
+                    } else {
+                        downloadsList = downloadsList.filter(belongsToActiveDepartment);
+                    }
                     if (deptData.links) {
                         linksList = Object.entries(deptData.links)
                             .map(([id, v]) => ({ id, ...(v || {}), departmentId: v?.departmentId || activeDepartmentId }))
@@ -2186,6 +2211,7 @@
                         socialMediaList = socialMediaList.filter(belongsToActiveDepartment);
                     }
                 } else {
+                    downloadsList = downloadsList.filter(belongsToActiveDepartment);
                     linksList = linksList.filter(belongsToActiveDepartment);
                     socialMediaList = socialMediaList.filter(belongsToActiveDepartment);
                 }
