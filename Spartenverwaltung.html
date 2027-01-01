@@ -589,7 +589,7 @@
     let usersMap = {};
     let membersMap = {};
     let deptMembersMap = {};
-    let pendingRequestsMap = {};
+    let pendingRequestsSources = [];
     let permissionsMap = {};
     let teams = [];
     let teamCategoriesOrder = [];
@@ -735,26 +735,71 @@
         return ordered;
     }
 
+    function normalizeRequestTargets(entry) {
+        if (!entry || typeof entry !== "object") return [DEFAULT_DEPARTMENT_ID];
+        const targets = [];
+        const pushVal = (v) => {
+            if (!v) return;
+            if (Array.isArray(v)) { v.forEach(pushVal); return; }
+            if (typeof v === "object") {
+                Object.entries(v).forEach(([k, flag]) => {
+                    if (flag !== false && flag !== "rejected") targets.push(String(k).trim());
+                });
+                return;
+            }
+            const s = String(v).trim();
+            if (s) targets.push(s);
+        };
+        pushVal(entry.targetDepartmentId);
+        pushVal(entry.departmentId);
+        pushVal(entry.department);
+        pushVal(entry.departments);
+        pushVal(entry.selectedDepartments);
+        pushVal(entry.scope);
+        pushVal(entry.registrationType);
+
+        if (!targets.length) return [DEFAULT_DEPARTMENT_ID];
+        return targets.map(t => {
+            const lower = t.toLowerCase();
+            if (lower === "allgemein" || lower === DEFAULT_DEPARTMENT_ID) return DEFAULT_DEPARTMENT_ID;
+            if (lower === "verwaltung" || lower === "club" || lower === VIRTUAL_ADMIN_DEPT_ID) return VIRTUAL_ADMIN_DEPT_ID;
+            return t;
+        });
+    }
+
+    function requestMatchesDepartment(entry, deptId = activeDepartmentId) {
+        const targets = normalizeRequestTargets(entry);
+        if (targets.includes(deptId)) return true;
+        const deptObj = departments.find(d => d.id === deptId);
+        const deptNameLower = String(deptObj?.name || "").trim().toLowerCase();
+        if (deptNameLower && targets.some(t => t.toLowerCase() === deptNameLower)) return true;
+        if (deptId === DEFAULT_DEPARTMENT_ID && targets.includes(VIRTUAL_ADMIN_DEPT_ID)) return true;
+        return false;
+    }
+
+    function isPendingStatusValue(val) {
+        const s = String(val || "").trim().toLowerCase();
+        return s === "pending" || s === "open" || s === "ausstehend" || s === "requested" || s === "awaiting_approval";
+    }
+
     function isUserPendingForDepartment(uid, deptId = activeDepartmentId) {
-        if (pendingRequestsMap?.[uid] && pendingRequestsMap[uid].status === "pending") {
-            if (normalizeRequestScope(pendingRequestsMap[uid]) === deptId) return true;
+        for (const src of pendingRequestsSources) {
+            const entry = src.map?.[uid];
+            if (entry && typeof entry === "object") {
+                const st = entry.status ?? entry.state ?? "pending";
+                if (isPendingStatusValue(st) && requestMatchesDepartment(entry, deptId)) return true;
+            }
         }
         const u = usersMap?.[uid] || {};
         const permDept = permissionsMap?.[uid]?.departments?.[deptId] || {};
         const deptMember = deptMembersMap?.[deptId]?.[uid] || {};
-        const userStatus = String(u.status || "").toLowerCase();
-        const deptStatus = String(u.departmentStatus?.[deptId] || "").toLowerCase();
-        const deptRoleStatus = String(u.departmentRoles?.[deptId] || "").toLowerCase();
-        const permStatus = String(permDept.status || "").toLowerCase();
-        const memberStatus = String(deptMember.status || "").toLowerCase();
-
         if (
-            userStatus === "pending" ||
+            isPendingStatusValue(u.status) ||
             u.approved === false ||
-            deptStatus === "pending" ||
-            deptRoleStatus === "pending" ||
-            permStatus === "pending" ||
-            memberStatus === "pending"
+            isPendingStatusValue(u.departmentStatus?.[deptId]) ||
+            isPendingStatusValue(u.departmentRoles?.[deptId]) ||
+            isPendingStatusValue(permDept.status) ||
+            isPendingStatusValue(deptMember.status)
         ) {
             return true;
         }
@@ -826,26 +871,19 @@
     function getMemberNameOrEmail(uid, m) {
         const userObj = usersMap?.[uid] || {};
         const memberObj = membersMap?.[uid] || m || {};
-        const fullName = `${userObj.firstName || memberObj.firstName || ""} ${userObj.lastName || memberObj.lastName || ""}`.trim();
+        const fullName = `${userObj.firstName || memberObj.firstName || m?.firstName || ""} ${userObj.lastName || memberObj.lastName || m?.lastName || ""}`.trim();
         if (fullName) return fullName;
-        if (userObj.name || memberObj.name) return userObj.name || memberObj.name;
+        if (userObj.name || memberObj.name || m?.name) return userObj.name || memberObj.name || m?.name;
         return userObj.email || memberObj.email || m?.email || uid;
     }
 
-    function normalizeRequestScope(entry) {
-        if (!entry || typeof entry !== "object") return DEFAULT_DEPARTMENT_ID;
-        const rawDept = String(
-            entry.targetDepartmentId ||
-            entry.departmentId ||
-            entry.department ||
-            entry.scope ||
-            entry.registrationType ||
-            ""
-        ).trim();
-        const lower = rawDept.toLowerCase();
-        if (!lower || lower === "allgemein" || lower === DEFAULT_DEPARTMENT_ID) return DEFAULT_DEPARTMENT_ID;
-        if (lower === "verwaltung" || lower === "club" || lower === VIRTUAL_ADMIN_DEPT_ID) return VIRTUAL_ADMIN_DEPT_ID;
-        return rawDept;
+    function formatPendingUserLabel(uid, reqData) {
+        const u = usersMap?.[uid] || {};
+        const email = reqData?.email || u.email || (uid.includes("@") ? uid : "");
+        const fullName = `${reqData?.firstName || u.firstName || ""} ${reqData?.lastName || u.lastName || ""}`.trim()
+            || reqData?.name || u.name || "";
+        if (fullName && email) return `${fullName} (${email})`;
+        return fullName || email || uid;
     }
 
     function renderMembers() {
@@ -952,30 +990,36 @@
     function getPendingEntriesForDepartment() {
         const merged = new Map();
 
-        Object.entries(pendingRequestsMap || {}).forEach(([uid, r]) => {
-            if (!r || r.status !== "pending") return;
-            if (normalizeRequestScope(r) === activeDepartmentId) {
-                merged.set(uid, { uid, ...r, source: "joinRequests" });
-            }
+        pendingRequestsSources.forEach((src) => {
+            Object.entries(src.map || {}).forEach(([uid, r]) => {
+                if (!r || typeof r !== "object") return;
+                const st = r.status ?? r.state ?? "pending";
+                if (!isPendingStatusValue(st)) return;
+                if (requestMatchesDepartment(r, activeDepartmentId)) {
+                    const prev = merged.get(uid) || {};
+                    merged.set(uid, { uid, ...prev, ...r, sourcePath: src.path });
+                }
+            });
         });
 
         Object.entries(usersMap || {}).forEach(([uid, u]) => {
             if (!u || typeof u !== "object") return;
-            const userStatus = String(u.status || "").toLowerCase();
-            const isUserPending = userStatus === "pending" || u.approved === false;
-            const targetDept = normalizeRequestScope(u);
+            const isUserPending = isPendingStatusValue(u.status) || u.approved === false;
             const hasDeptPending =
-                String(u.departmentStatus?.[activeDepartmentId] || "").toLowerCase() === "pending" ||
-                String(u.departmentRoles?.[activeDepartmentId] || "").toLowerCase() === "pending" ||
-                String(permissionsMap?.[uid]?.departments?.[activeDepartmentId]?.status || "").toLowerCase() === "pending";
+                isPendingStatusValue(u.departmentStatus?.[activeDepartmentId]) ||
+                isPendingStatusValue(u.departmentRoles?.[activeDepartmentId]) ||
+                isPendingStatusValue(permissionsMap?.[uid]?.departments?.[activeDepartmentId]?.status);
 
-            if ((isUserPending && targetDept === activeDepartmentId) || hasDeptPending) {
+            if ((isUserPending && requestMatchesDepartment(u, activeDepartmentId)) || hasDeptPending) {
                 if (!merged.has(uid)) {
                     merged.set(uid, {
                         uid,
                         email: u.email || uid,
+                        firstName: u.firstName || "",
+                        lastName: u.lastName || "",
+                        name: u.name || "",
                         status: "pending",
-                        source: "users"
+                        sourcePath: `/clubs/${clubId}/users/${uid}`
                     });
                 }
             }
@@ -983,12 +1027,14 @@
 
         Object.entries(deptMembersMap?.[activeDepartmentId] || {}).forEach(([uid, dm]) => {
             if (!dm || typeof dm !== "object") return;
-            if (String(dm.status || "").toLowerCase() === "pending" && !merged.has(uid)) {
+            if (isPendingStatusValue(dm.status) && !merged.has(uid)) {
                 merged.set(uid, {
                     uid,
                     email: dm.email || usersMap?.[uid]?.email || uid,
+                    firstName: dm.firstName || usersMap?.[uid]?.firstName || "",
+                    lastName: dm.lastName || usersMap?.[uid]?.lastName || "",
                     status: "pending",
-                    source: "departmentMembers"
+                    sourcePath: `/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`
                 });
             }
         });
@@ -1014,7 +1060,7 @@
         }
         entries.forEach(([uid, reqData]) => {
             const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${escapeHtml(reqData.email || uid)}</td><td><span class="status-pending">Ausstehend · Rolle: Leser</span></td>`;
+            tr.innerHTML = `<td>${escapeHtml(formatPendingUserLabel(uid, reqData))}</td><td><span class="status-pending">Ausstehend · Rolle: Leser</span></td>`;
             const tdAct = document.createElement("td");
             const wrap = document.createElement("div");
             wrap.className = "member-actions-cell";
@@ -1031,25 +1077,33 @@
                 }
                 const approvedAt = Date.now();
                 const nowIso = new Date(approvedAt).toISOString();
-                await dbPatch("", {
+                const emailVal = reqData.email || usersMap?.[uid]?.email || "";
+                const patchPayload = {
                     [`/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`]: {
-                        uid, email: reqData.email || "", role: "reader", status: "approved", departmentId: activeDepartmentId, approvedBy: currentUserUid, joinedAt: approvedAt
+                        uid, email: emailVal, role: "reader", status: "approved", departmentId: activeDepartmentId, approvedBy: currentUserUid, joinedAt: approvedAt
                     },
                     [`/clubs/${clubId}/users/${uid}/departmentRoles/${activeDepartmentId}`]: "reader",
                     [`/clubs/${clubId}/users/${uid}/departmentStatus/${activeDepartmentId}`]: "approved",
                     [`/clubs/${clubId}/users/${uid}/status`]: "approved",
                     [`/clubs/${clubId}/users/${uid}/approved`]: true,
-                    [`/clubs/${clubId}/permissions/${uid}/email`]: reqData.email || "",
+                    [`/clubs/${clubId}/permissions/${uid}/email`]: emailVal,
                     [`/clubs/${clubId}/permissions/${uid}/departments/${activeDepartmentId}`]: {
                         role: "reader", status: "approved", updatedAt: nowIso
-                    },
-                    [`/clubs/${clubId}/joinRequests/${uid}`]: null
+                    }
+                };
+                pendingRequestsSources.forEach((src) => {
+                    if (src.map && Object.prototype.hasOwnProperty.call(src.map, uid)) {
+                        patchPayload[`${src.path}/${uid}`] = null;
+                    }
                 });
+                await dbPatch("", patchPayload);
                 await dbPost(`/clubs/${clubId}/roleAudit`, {
-                    targetUid: uid, targetEmail: reqData.email || "", action: "department_approve_reader",
+                    targetUid: uid, targetEmail: emailVal, action: "department_approve_reader",
                     role: "reader", departmentId: activeDepartmentId, actorUid: currentUserUid, createdAt: approvedAt
                 }).catch(() => {});
-                delete pendingRequestsMap[uid];
+                pendingRequestsSources.forEach((src) => {
+                    if (src.map) delete src.map[uid];
+                });
                 if (usersMap?.[uid]) {
                     usersMap[uid] = {
                         ...usersMap[uid],
@@ -1068,11 +1122,11 @@
                 };
                 deptMembersMap[activeDepartmentId] = {
                     ...(deptMembersMap[activeDepartmentId] || {}),
-                    [uid]: { uid, email: reqData.email || "", role: "reader", status: "approved", departmentId: activeDepartmentId, joinedAt: approvedAt }
+                    [uid]: { uid, email: emailVal, role: "reader", status: "approved", departmentId: activeDepartmentId, joinedAt: approvedAt }
                 };
                 renderPendingRequests();
                 renderMembers();
-                setFeedback("pendingFeedback", `${reqData.email || uid} als Leser in ${deptLabel} freigegeben.`);
+                setFeedback("pendingFeedback", `${emailVal || uid} als Leser in ${deptLabel} freigegeben.`);
             };
 
             const rejBtn = document.createElement("button");
@@ -1085,12 +1139,21 @@
                     setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
                     return;
                 }
-                await dbDelete(`/clubs/${clubId}/joinRequests/${uid}`).catch(() => {});
-                await dbPatch(`/clubs/${clubId}/users/${uid}/departmentRoles`, { [activeDepartmentId]: null }).catch(() => {});
-                await dbPatch(`/clubs/${clubId}/users/${uid}/departmentStatus`, { [activeDepartmentId]: "rejected" }).catch(() => {});
-                await dbPatch(`/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`, null).catch(() => {});
-                await dbPatch(`/clubs/${clubId}/users/${uid}`, { status: "rejected" }).catch(() => {});
-                delete pendingRequestsMap[uid];
+                const patchPayload = {
+                    [`/clubs/${clubId}/users/${uid}/departmentRoles/${activeDepartmentId}`]: null,
+                    [`/clubs/${clubId}/users/${uid}/departmentStatus/${activeDepartmentId}`]: "rejected",
+                    [`/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`]: null,
+                    [`/clubs/${clubId}/users/${uid}/status`]: "rejected"
+                };
+                pendingRequestsSources.forEach((src) => {
+                    if (src.map && Object.prototype.hasOwnProperty.call(src.map, uid)) {
+                        patchPayload[`${src.path}/${uid}`] = null;
+                    }
+                });
+                await dbPatch("", patchPayload).catch(() => {});
+                pendingRequestsSources.forEach((src) => {
+                    if (src.map) delete src.map[uid];
+                });
                 if (deptMembersMap?.[activeDepartmentId]) delete deptMembersMap[activeDepartmentId][uid];
                 if (usersMap?.[uid]) {
                     usersMap[uid].status = "rejected";
@@ -1501,18 +1564,30 @@
             usersMap = club.users || {};
             membersMap = club.members || {};
             permissionsMap = club.permissions || {};
-            pendingRequestsMap = club.joinRequests || {};
-            if (Array.isArray(club.trainingSchedules)) trainingSchedules = club.trainingSchedules;
-            else if (club.trainingSchedules && typeof club.trainingSchedules === "object") trainingSchedules = Object.values(club.trainingSchedules);
 
             const deptsRaw = club.departments || {};
             departments = sanitizeDepartmentList(Array.isArray(deptsRaw) ? deptsRaw : Object.values(deptsRaw));
             deptMembersMap = {};
+            const deptRequestsMaps = [];
             Object.entries(deptsRaw).forEach(([dId, dVal]) => {
                 if (dVal && typeof dVal === "object") {
                     if (dVal.members && typeof dVal.members === "object") deptMembersMap[dId] = dVal.members;
+                    if (dId === activeDepartmentId && dVal.joinRequests && typeof dVal.joinRequests === "object") {
+                        deptRequestsMaps.push({ path: `/clubs/${clubId}/departments/${dId}/joinRequests`, map: dVal.joinRequests });
+                    }
                 }
             });
+
+            pendingRequestsSources = [
+                { path: `/clubs/${clubId}/joinRequests`, map: club.joinRequests || {} },
+                { path: `/clubs/${clubId}/pendingApprovals`, map: club.pendingApprovals || {} },
+                { path: `/clubs/${clubId}/registrations`, map: club.registrations || {} },
+                { path: `/clubs/${clubId}/approvals`, map: club.approvals || {} },
+                ...deptRequestsMaps
+            ].filter(s => s.map && typeof s.map === "object");
+
+            if (Array.isArray(club.trainingSchedules)) trainingSchedules = club.trainingSchedules;
+            else if (club.trainingSchedules && typeof club.trainingSchedules === "object") trainingSchedules = Object.values(club.trainingSchedules);
 
             const activeDept = deptsRaw[activeDepartmentId] || {};
             teams = normalizeTeamsData(activeDept.teams);
