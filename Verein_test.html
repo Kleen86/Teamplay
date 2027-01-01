@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="blue">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verein</title>
+    <script>
+        (function () {
+            const VALID = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
+            let theme = "blue";
+            try {
+                const rawSession = localStorage.getItem("teamplay_user_session") || sessionStorage.getItem("teamplay_user_session");
+                const session = rawSession ? JSON.parse(rawSession) : null;
+                const clubId = session?.clubId || sessionStorage.getItem("activeClubId") || "";
+                const keys = [
+                    clubId ? `clubTheme_${clubId}` : "",
+                    clubId ? `teamplay_club_theme_${clubId}` : "",
+                    "clubTheme_global",
+                    "teamplay_club_theme_default",
+                    "teamplay_active_theme"
+                ].filter(Boolean);
+                for (const k of keys) {
+                    const v = localStorage.getItem(k);
+                    if (v && VALID.has(v)) { theme = v; break; }
+                }
+            } catch (_) {}
+            const all = Array.from(VALID).map(t => `theme-${t}`);
+            document.documentElement.dataset.theme = theme;
+            document.documentElement.classList.remove(...all);
+            document.documentElement.classList.add(`theme-${theme}`);
+            window.__initialClubTheme = theme;
+        })();
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .modal-backdrop.is-open,
+        .modal-overlay.open {
+            position: fixed;
+            inset: 0;
+            align-items: flex-start;
+            padding-top: var(--embed-modal-top, 1.25rem);
+        }
+        .modal-backdrop.is-open .modal-card,
+        .modal-overlay.open .modal {
+            transform: none !important;
+            margin-top: 0;
+        }
+        .club-profile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 0.6rem;
+            margin-top: 0.65rem;
+        }
+        .club-profile-subblock {
+            margin-top: 0.9rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--crest-border, rgba(15, 23, 42, 0.14));
+        }
+        .club-profile-subhead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.5rem;
+        }
+        .club-profile-subhead h3 {
+            margin: 0;
+            font-size: 0.95rem;
+        }
+        .club-repeater-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+        .club-repeater-card {
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.14));
+            border-radius: 10px;
+            background: var(--crest-soft, #f8fafc);
+            padding: 0.65rem 0.75rem;
+        }
+        .club-repeater-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.45rem;
+        }
+        .club-repeater-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: var(--crest-dark, #0f172a);
+        }
+        .club-repeater-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 0.5rem;
+        }
+        .club-profile-grid .field-group,
+        .club-repeater-grid .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .club-profile-grid label,
+        .club-repeater-grid label {
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+        .club-profile-grid input,
+        .club-repeater-grid input {
+            width: 100%;
+            padding: 0.44rem 0.6rem;
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.2));
+            border-radius: 8px;
+            background: #fff;
+            font-size: 0.88rem;
+            box-sizing: border-box;
+        }
+        .club-profile-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 0.8rem;
+        }
+
+        /* Hallenbelegungsplan (Wochenkalender) */
+        .hall-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 0.65rem;
+            margin-bottom: 0.75rem;
+        }
+        .hall-toolbar .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            min-width: 220px;
+            flex: 1 1 240px;
+        }
+        .hall-toolbar label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--crest-dark, #0f172a);
+        }
+        .hall-toolbar select {
+            padding: 0.5rem 0.65rem;
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.22));
+            border-radius: 8px;
+            background: var(--crest-soft, #f8fafc);
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .calendar-scroll-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.16));
+            border-radius: 12px;
+            background: #fff;
+        }
+        .week-calendar {
+            --hour-height: 36px;
+            min-width: 780px;
+            display: grid;
+            grid-template-columns: 64px repeat(7, minmax(96px, 1fr));
+        }
+        .week-cal-corner,
+        .week-cal-day-head {
+            position: sticky;
+            top: 0;
+            z-index: 4;
+            background: var(--crest-soft, #eef5fc);
+            border-bottom: 1px solid var(--crest-border, rgba(15, 23, 42, 0.16));
+            padding: 0.55rem 0.35rem;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-align: center;
+            color: var(--crest-dark, #0f172a);
+        }
+        .week-cal-corner {
+            left: 0;
+            z-index: 5;
+            border-right: 1px solid var(--crest-border, rgba(15, 23, 42, 0.14));
+        }
+        .week-cal-day-head {
+            border-right: 1px solid var(--crest-border, rgba(15, 23, 42, 0.1));
+        }
+        .week-cal-day-head:last-child { border-right: none; }
+        .week-cal-hours {
+            position: sticky;
+            left: 0;
+            z-index: 3;
+            background: #f8fafc;
+            border-right: 1px solid var(--crest-border, rgba(15, 23, 42, 0.14));
+        }
+        .week-cal-hour-label {
+            height: var(--hour-height);
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+            padding: 0.12rem 0.45rem 0 0;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-muted, #64748b);
+            border-top: 1px solid rgba(15, 23, 42, 0.1);
+            box-sizing: border-box;
+        }
+        .week-cal-hour-label:first-child { border-top: none; }
+        .week-cal-day-col {
+            position: relative;
+            height: calc(24 * var(--hour-height));
+            border-right: 1px solid rgba(15, 23, 42, 0.1);
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0,
+                transparent calc(var(--hour-height) - 1px),
+                rgba(15, 23, 42, 0.1) calc(var(--hour-height) - 1px),
+                rgba(15, 23, 42, 0.1) var(--hour-height)
+            );
+            cursor: pointer;
+        }
+        .week-cal-day-col:last-child { border-right: none; }
+        .week-cal-day-col:hover {
+            background-color: rgba(11, 91, 168, 0.03);
+        }
+        .week-cal-slot-hit {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: var(--hour-height);
+            border: 0;
+            background: transparent;
+            padding: 0;
+            cursor: pointer;
+        }
+        .week-cal-slot-hit:hover {
+            background: rgba(11, 91, 168, 0.09);
+        }
+        .week-cal-event {
+            position: absolute;
+            left: 3px;
+            right: 3px;
+            z-index: 2;
+            border-radius: 7px;
+            padding: 0.25rem 0.4rem;
+            font-size: 0.74rem;
+            line-height: 1.22;
+            color: #fff;
+            background: linear-gradient(135deg, var(--crest-dark, #08437d) 0%, var(--crest-main, #0b5ba8) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+            text-align: left;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        .week-cal-event strong {
+            display: block;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .week-cal-event span {
+            display: block;
+            opacity: 0.92;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .schedule-modal-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 0.6rem;
+        }
+        .schedule-modal-grid .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+        .schedule-modal-grid label {
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+        .schedule-modal-grid input,
+        .schedule-modal-grid select {
+            width: 100%;
+            padding: 0.46rem 0.6rem;
+            border: 1px solid var(--crest-border, rgba(15, 23, 42, 0.22));
+            border-radius: 8px;
+            background: #fff;
+            font-size: 0.88rem;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body data-theme="blue" class="theme-blue">
+
+<nav class="mgmt-tabs-bar" aria-label="Vereinsbereiche">
+    <div class="mgmt-tabs-scroll" id="mgmtTabsBar">
+        <button type="button" class="mgmt-tab-btn active" data-mgmt-tab="verwaltung" data-mgmt-section="verein">Verwaltung</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sparten" data-mgmt-section="verein">Sparten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="sportstaetten" data-mgmt-section="verein">Sportstätten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="trainingszeiten" data-mgmt-section="verein">Trainingszeiten</button>
+        <button type="button" class="mgmt-tab-btn" data-mgmt-tab="dokumente" data-mgmt-section="verein">Dokumente</button>
+    </div>
+</nav>
+
+<main class="mgmt-scroll-body" id="mgmtScrollBody">
+    <div class="page-stack">
+        <section id="tabPanelVerwaltung">
+            <div class="panel-card">
+                <h2>Vereinsdaten</h2>
+                <p class="admin-note">Kontaktadresse, Registerdaten, weitere Postadressen und Bankverbindungen des Vereins.</p>
+                <form id="clubProfileForm">
+                    <div class="club-profile-grid">
+                        <div class="field-group">
+                            <label for="clubProfileName">Vereinsname</label>
+                            <input type="text" id="clubProfileName" placeholder="z. B. Elsflether Turnbund e. V.">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileShortForm">Kurzform</label>
+                            <input type="text" id="clubProfileShortForm" placeholder="z. B. ETB">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileFoundedYear">Gründungsjahr</label>
+                            <input type="number" id="clubProfileFoundedYear" min="1700" max="2100" step="1" placeholder="z. B. 1898">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileAddress">Anschrift</label>
+                            <input type="text" id="clubProfileAddress" placeholder="Straße und Hausnummer">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileZip">Postleitzahl</label>
+                            <input type="text" id="clubProfileZip" inputmode="numeric" maxlength="12" placeholder="z. B. 26931">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileCity">Ort</label>
+                            <input type="text" id="clubProfileCity" placeholder="z. B. Elsfleth">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileTaxNumber">Steuernummer</label>
+                            <input type="text" id="clubProfileTaxNumber" placeholder="z. B. 63/201/12345">
+                        </div>
+                        <div class="field-group">
+                            <label for="clubProfileRegisterNumber">Nummer Vereinsregister</label>
+                            <input type="text" id="clubProfileRegisterNumber" placeholder="z. B. VR 12345">
+                        </div>
+                    </div>
+
+                    <div class="club-profile-subblock">
+                        <div class="club-profile-subhead">
+                            <h3>Postadressen</h3>
+                            <button type="button" class="btn" id="addPostalAddressBtn">+ Postadresse</button>
+                        </div>
+                        <div class="club-repeater-list" id="postalAddressesList"></div>
+                    </div>
+
+                    <div class="club-profile-subblock">
+                        <div class="club-profile-subhead">
+                            <h3>Bankverbindungen</h3>
+                            <button type="button" class="btn" id="addBankAccountBtn">+ Bankverbindung</button>
+                        </div>
+                        <div class="club-repeater-list" id="bankAccountsList"></div>
+                    </div>
+
+                    <div class="club-profile-actions">
+                        <button type="submit" class="btn btn-primary" id="saveClubProfileBtn">Vereinsdaten speichern</button>
+                    </div>
+                </form>
+                <div class="profile-feedback" id="clubProfileFeedback"></div>
+            </div>
+
+            <div class="panel-card" style="margin-top:0.85rem;">
+                <h2>Vereinslogo</h2>
+                <p class="admin-note">Logo für Header, Sidebar und Vereinsübersicht.</p>
+                <div class="logo-preview-box" style="margin-top:0.65rem;">
+                    <img id="previewLogoImg" alt="Vorschau Vereinslogo">
+                    <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1;">
+                        <label class="btn" for="logoFileInput" style="justify-content:center; font-size:0.8rem;">Vereinslogo hochladen</label>
+                        <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
+                        <button type="button" class="btn" id="removeLogoBtn" style="justify-content:center; font-size:0.78rem;">Logo entfernen</button>
+                    </div>
+                </div>
+                <div class="profile-feedback" id="logoFeedback"></div>
+            </div>
+
+            <div class="panel-card" style="margin-top:0.85rem;">
+                <h2>Vereinsfarbe (Grundansicht)</h2>
+                <p class="admin-note">
+                    Legt den Farbverlauf (dunkel → hell) für Header und Schaltflächen sowie die sanfte Hintergrundfarbe des Vereins fest.
+                </p>
+                <div class="theme-picker-grid" id="clubThemePicker" role="radiogroup" aria-label="Vereinsfarbe wählen"></div>
+                <div class="profile-feedback" id="themeFeedback"></div>
+            </div>
+        </section>
+
+        <section id="tabPanelSparten" class="hidden">
+            <div class="panel-card">
+                <h2>Sparten verwalten</h2>
+                <p class="admin-note">
+                    Die Sparte <strong>Allgemein</strong> kann nicht gelöscht oder verschoben werden. Weitere Sparten lassen sich per Drag-and-Drop oder Pfeilen sortieren, umbenennen und löschen.
+                </p>
+                <form id="createDeptForm" class="dept-create-row" style="margin-top:0.45rem;">
+                    <button type="button" class="icon-picker-btn" id="newDeptIconBtn" title="Sport-Icon wählen" aria-expanded="false">🏅</button>
+                    <input type="text" id="newDeptNameInput" placeholder="z. B. Fußball" required style="flex:1; min-width:200px; padding:0.48rem 0.65rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <button type="submit" class="btn btn-primary" id="saveDeptBtn">+ Sparten hinzufügen</button>
+                </form>
+                <div class="icon-picker-popover hidden" id="newDeptIconPopover" role="listbox" aria-label="Sport-Icons"></div>
+                <div class="icon-picker-popover hidden" id="editDeptIconPopover" role="listbox" aria-label="Sport-Icon ändern"></div>
+                <div class="profile-feedback" id="deptFeedback"></div>
+                <ul class="team-list" id="departmentsManageList"></ul>
+            </div>
+        </section>
+
+        <section id="tabPanelSportstaetten" class="hidden">
+            <div class="panel-card">
+                <h2>Sportstätten anlegen</h2>
+                <div style="display:flex; gap:0.45rem;">
+                    <input type="text" id="newHallInput" placeholder="z. B. Sporthalle Mitte" style="flex:1; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft);">
+                    <button type="button" class="btn btn-primary" id="addHallBtn">Halle speichern</button>
+                </div>
+                <div class="profile-feedback" id="hallFeedback"></div>
+                <ul class="team-list" id="hallList"></ul>
+            </div>
+        </section>
+
+        <section id="tabPanelTrainingszeiten" class="hidden">
+            <div class="panel-card">
+                <h2>Hallenbelegungsplan (Trainingszeiten)</h2>
+                <p class="admin-note">
+                    Sportstätte wählen und in den Wochenkalender (01–24 Uhr) klicken, um eine Trainingszeit für eine Sparte zu erfassen oder zu bearbeiten.
+                </p>
+
+                <div class="hall-toolbar">
+                    <div class="field-group">
+                        <label for="calendarHallSelect">Sportstätte</label>
+                        <select id="calendarHallSelect"></select>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openNewScheduleModalBtn">+ Trainingszeit erfassen</button>
+                </div>
+
+                <div class="calendar-scroll-wrap">
+                    <div class="week-calendar" id="hallWeekCalendar" aria-label="Wochenkalender Hallenbelegung"></div>
+                </div>
+
+                <div class="profile-feedback" id="scheduleFeedback"></div>
+                <ul class="schedule-list" id="trainingScheduleList"></ul>
+            </div>
+        </section>
+
+        <section id="tabPanelDokumente" class="hidden">
+            <div class="panel-card">
+                <div class="cashbook-header">
+                    <div>
+                        <h2 style="margin:0;">Dokumente (zentral)</h2>
+                        <p class="admin-note" style="margin:0.2rem 0 0;">
+                            Zentrale Vereinsdokumente hochladen und für alle oder ausgewählte Sparten im Reiter <strong>Downloads</strong> bereitstellen. Abgelaufene Dokumente werden automatisch entfernt.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="openClubDocModalBtn">+ Dokument hochladen</button>
+                </div>
+                <div class="profile-feedback" id="clubDocsFeedback"></div>
+                <div class="download-list" id="clubDocsListContainer"></div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<div class="modal-backdrop hidden" id="scheduleModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="scheduleModalTitle">Trainingszeit erfassen</h3>
+            <button type="button" class="btn" id="closeScheduleModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="trainingScheduleForm" class="modal-body">
+            <input type="hidden" id="scheduleEditId">
+            <div class="schedule-modal-grid">
+                <div class="field-group">
+                    <label for="scheduleHall">Halle</label>
+                    <select id="scheduleHall" required></select>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleDepartment">Sparte</label>
+                    <select id="scheduleDepartment"></select>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleWeekday">Wochentag</label>
+                    <select id="scheduleWeekday">
+                        <option value="1">Montag</option>
+                        <option value="2">Dienstag</option>
+                        <option value="3">Mittwoch</option>
+                        <option value="4">Donnerstag</option>
+                        <option value="5">Freitag</option>
+                        <option value="6">Samstag</option>
+                        <option value="0">Sonntag</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleStart">Startzeit</label>
+                    <input type="time" id="scheduleStart" value="20:00" required>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleEnd">Endzeit</label>
+                    <input type="time" id="scheduleEnd" value="22:00" required>
+                </div>
+                <div class="field-group">
+                    <label for="scheduleTargetMode">Für wen ist das Training?</label>
+                    <select id="scheduleTargetMode">
+                        <option value="__ALL__">Alle</option>
+                        <option value="__CUSTOM__">Freitext…</option>
+                    </select>
+                </div>
+            </div>
+            <div class="schedule-custom-wrap hidden" id="scheduleCustomWrap" style="margin-top:0.55rem;">
+                <input type="text" id="scheduleTargetCustom" placeholder="Freie Bezeichnung, z. B. Jugend & Damen" style="width:100%; padding:0.48rem; border:1px solid var(--crest-border); border-radius:8px; background:var(--crest-soft); box-sizing:border-box;">
+            </div>
+            <div class="profile-feedback" id="scheduleModalFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-danger hidden" id="deleteScheduleModalBtn" style="margin-right:auto;">Löschen</button>
+            <button type="button" class="btn" id="cancelScheduleModalBtn">Abbrechen</button>
+            <button type="submit" form="trainingScheduleForm" class="btn btn-primary" id="addScheduleBtn">Speichern</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-backdrop hidden" id="clubDocModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="clubDocModalTitle">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="clubDocModalTitle">Dokument hochladen</h3>
+            <button type="button" class="btn" id="closeClubDocModalBtn" style="padding:0.2rem 0.5rem;">✕</button>
+        </div>
+        <form id="clubDocForm" class="modal-body">
+            <div class="field-group">
+                <label for="clubDocTitle">Bezeichnung</label>
+                <input type="text" id="clubDocTitle" placeholder="z. B. Vereinssatzung 2026" required>
+            </div>
+            <div class="field-group">
+                <label for="clubDocExpires">Gültig bis (automatische Löschung)</label>
+                <input type="date" id="clubDocExpires" required>
+            </div>
+            <div class="field-group">
+                <label>Sichtbar in folgenden Sparten</label>
+                <div class="doc-depts-grid" id="clubDocDeptsContainer"></div>
+            </div>
+            <div class="doc-drop-box">
+                <label for="clubDocFileInput" style="font-weight:700; color:var(--crest-dark); font-size:0.86rem;">Datei (max. 2 MB)</label>
+                <input type="file" id="clubDocFileInput" required>
+                <div id="clubDocFileInfo" style="font-size:0.8rem; color:var(--text-muted);">Keine Datei ausgewählt.</div>
+            </div>
+            <div class="profile-feedback" id="clubDocFormFeedback"></div>
+        </form>
+        <div class="modal-footer">
+            <button type="button" class="btn" id="cancelClubDocModalBtn">Abbrechen</button>
+            <button type="submit" form="clubDocForm" class="btn btn-primary" id="saveClubDocBtn">Hochladen</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="docPreviewModal">
+    <div class="modal modal-preview">
+        <h2 id="docPreviewTitle">Vorschau</h2>
+        <div class="preview-frame-wrap" id="docPreviewBody"></div>
+        <div class="modal-actions">
+            <a class="btn btn-primary hidden" id="previewDownloadBtn" style="margin-right:auto;">Herunterladen</a>
+            <button type="button" class="btn" id="closeDocPreviewModal">Schließen</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const PDFJS_SOURCES = [
+        { script: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" },
+        { script: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js" }
+    ];
+    let pdfJsLoadPromise = null;
+
+    function configurePdfJsWorker(workerUrl) {
+        if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions && workerUrl) window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+    }
+    function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector(`script[data-pdfjs-src="${src}"]`);
+            if (existing) {
+                if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") return resolve();
+                existing.addEventListener("load", () => resolve(), { once: true });
+                existing.addEventListener("error", () => reject(new Error(`Script-Fehler: ${src}`)), { once: true });
+                return;
+            }
+            const s = document.createElement("script");
+            s.src = src; s.async = true; s.dataset.pdfjsSrc = src;
+            s.onload = () => resolve(); s.onerror = () => reject(new Error(`Script-Fehler: ${src}`));
+            document.head.appendChild(s);
+        });
+    }
+    async function ensurePdfJsLoaded() {
+        if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") { configurePdfJsWorker(PDFJS_SOURCES[0].worker); return window.pdfjsLib; }
+        if (pdfJsLoadPromise) return pdfJsLoadPromise;
+        pdfJsLoadPromise = (async () => {
+            for (const src of PDFJS_SOURCES) {
+                try {
+                    await loadScriptOnce(src.script);
+                    if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === "function") { configurePdfJsWorker(src.worker); return window.pdfjsLib; }
+                } catch (err) { console.warn("PDF.js Quelle fehlgeschlagen:", err); }
+            }
+            throw new Error("PDF.js nicht geladen.");
+        })().finally(() => { if (!window.pdfjsLib || typeof window.pdfjsLib.getDocument !== "function") pdfJsLoadPromise = null; });
+        return pdfJsLoadPromise;
+    }
+    ensurePdfJsLoaded().catch(() => {});
+
+    const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
+    const USER_SESSION_KEY = "teamplay_user_session";
+    const STORAGE_KEY = "verein_local_v1";
+    const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
+    const CLUB_LOGO_CACHE_STORAGE_KEY = "gesamtverein_club_logo_cache_v1";
+    const MAX_INLINE_DOC_BYTES = 2 * 1024 * 1024;
+    const DEFAULT_DEPARTMENT_ID = "allgemein";
+    const DEFAULT_DEPARTMENT_NAME = "Allgemein";
+    const DEFAULT_DEPARTMENT_ICON = "🏅";
+
+    const SPORT_ICONS = [
+        { icon: "🏅", label: "Allgemein" }, { icon: "⚽", label: "Fußball" }, { icon: "🏓", label: "Tischtennis" },
+        { icon: "🏀", label: "Basketball" }, { icon: "🏐", label: "Volleyball" }, { icon: "🎾", label: "Tennis" },
+        { icon: "🤾", label: "Handball" }, { icon: "🏃", label: "Leichtathletik" }, { icon: "🏊", label: "Schwimmen" },
+        { icon: "🤸", label: "Turnen" }, { icon: "🏸", label: "Badminton" }, { icon: "🚴", label: "Radsport" }
+    ];
+
+    const KNOWN_SPORT_LABELS = {
+        allgemein: { icon: "🏅", name: "Allgemein" },
+        fussball: { icon: "⚽", name: "Fußball" },
+        tischtennis: { icon: "🏓", name: "Tischtennis" },
+        basketball: { icon: "🏀", name: "Basketball" },
+        volleyball: { icon: "🏐", name: "Volleyball" },
+        tennis: { icon: "🎾", name: "Tennis" },
+        handball: { icon: "🤾", name: "Handball" },
+        leichtathletik: { icon: "🏃", name: "Leichtathletik" },
+        schwimmen: { icon: "🏊", name: "Schwimmen" },
+        turnen: { icon: "🤸", name: "Turnen" },
+        badminton: { icon: "🏸", name: "Badminton" },
+        radsport: { icon: "🚴", name: "Radsport" }
+    };
+
+    const CLUB_THEMES = [
+        { key: "blue", label: "Blau", dark: "#08437d", main: "#0b5ba8", light: "#1d70b8", soft: "#eef5fc" },
+        { key: "yellow", label: "Gelb", dark: "#854d0e", main: "#ca8a04", light: "#eab308", soft: "#fefce8" },
+        { key: "green", label: "Grün", dark: "#14532d", main: "#15803d", light: "#22c55e", soft: "#f0fdf4" },
+        { key: "red", label: "Rot", dark: "#7f1d1d", main: "#b91c1c", light: "#ef4444", soft: "#fef2f2" },
+        { key: "brown", label: "Braun", dark: "#451a03", main: "#78350f", light: "#b45309", soft: "#fdf8f6" },
+        { key: "purple", label: "Lila", dark: "#4c1d95", main: "#6d28d9", light: "#8b5cf6", soft: "#f5f3ff" },
+        { key: "magenta", label: "Magenta", dark: "#701a75", main: "#a21caf", light: "#d946ef", soft: "#fdf4ff" }
+    ];
+    const VALID_THEMES = new Set(CLUB_THEMES.map(t => t.key));
+    const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
+    const CALENDAR_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+
+    function weekdaySortRank(weekday) {
+        const wd = Number(weekday);
+        if (!Number.isInteger(wd) || wd < 0 || wd > 6) return 99;
+        return wd === 0 ? 7 : wd; // Mo=1, Di=2, Mi=3, Do=4, Fr=5, Sa=6, So=7
+    }
+
+    function timeToMinutes(timeStr) {
+        const match = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || "").trim());
+        if (!match) return Number.MAX_SAFE_INTEGER;
+        const hours = Number(match[1]);
+        const minutes = Number(match[2]);
+        if (hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return Number.MAX_SAFE_INTEGER;
+        return hours * 60 + minutes;
+    }
+
+    function compareTrainingSchedules(a, b) {
+        const dayDiff = weekdaySortRank(a?.weekday) - weekdaySortRank(b?.weekday);
+        if (dayDiff !== 0) return dayDiff;
+
+        const startDiff = timeToMinutes(a?.startTime) - timeToMinutes(b?.startTime);
+        if (startDiff !== 0) return startDiff;
+
+        const endDiff = timeToMinutes(a?.endTime) - timeToMinutes(b?.endTime);
+        if (endDiff !== 0) return endDiff;
+
+        const deptDiff = String(a?.departmentId || "").localeCompare(String(b?.departmentId || ""), "de");
+        if (deptDiff !== 0) return deptDiff;
+
+        return String(a?.hall || "").localeCompare(String(b?.hall || ""), "de");
+    }
+
+    function getThemeCacheKey(clubId) { return `clubTheme_${clubId || "default"}`; }
+
+    function applyThemeClassToDoc(doc, themeKey) {
+        if (!doc?.body || !doc?.documentElement) return;
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        const allClasses = Array.from(VALID_THEMES).map(t => `theme-${t}`);
+        doc.documentElement.dataset.theme = safe;
+        doc.body.dataset.theme = safe;
+        doc.documentElement.classList.remove(...allClasses);
+        doc.body.classList.remove(...allClasses);
+        doc.documentElement.classList.add(`theme-${safe}`);
+        doc.body.classList.add(`theme-${safe}`);
+    }
+
+    function applyClubTheme(themeKey, activeClubId, targetDoc = document) {
+        const safe = VALID_THEMES.has(themeKey) ? themeKey : "blue";
+        applyThemeClassToDoc(targetDoc, safe);
+        try {
+            localStorage.setItem("clubTheme_global", safe);
+            localStorage.setItem("teamplay_active_theme", safe);
+            localStorage.setItem(getThemeCacheKey(activeClubId), safe);
+            if (activeClubId) localStorage.setItem(`teamplay_club_theme_${activeClubId}`, safe);
+        } catch (_) {}
+        try {
+            if (window.parent && window.parent !== window) {
+                if (typeof window.parent.applyClubTheme === "function") {
+                    window.parent.applyClubTheme(safe, activeClubId, window.parent.document);
+                } else {
+                    applyThemeClassToDoc(window.parent.document, safe);
+                }
+            }
+        } catch (_) {}
+        if (targetDoc === document) renderThemePicker();
+    }
+    window.applyClubTheme = applyClubTheme;
+
+    function loadUserSession() {
+        try {
+            const raw = localStorage.getItem(USER_SESSION_KEY)
+                || sessionStorage.getItem(USER_SESSION_KEY)
+                || (window.parent && window.parent !== window ? window.parent.localStorage.getItem(USER_SESSION_KEY) : null);
+            return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+    }
+
+    function getActiveClubId() {
+        const params = new URLSearchParams(window.location.search);
+        const qClub = params.get("club");
+        if (qClub) return String(qClub).trim();
+        const ctxClubId = window.parent?.__activeDepartmentContext?.clubId || window.__activeDepartmentContext?.clubId;
+        if (ctxClubId) return String(ctxClubId).trim();
+        const sessionClub = sessionStorage.getItem("activeClubId");
+        if (sessionClub) return String(sessionClub).trim();
+        return String(loadUserSession()?.clubId || "").trim();
+    }
+
+    function getActiveClubName() {
+        return String(loadUserSession()?.clubName || "Gesamtverein").trim();
+    }
+
+    function slugifyDeptId(name) {
+        const base = String(name || "").trim().toLowerCase()
+            .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        return base || `sparte_${Date.now()}`;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
+
+    function setFeedback(elId, msg, isError = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.toggle("error", isError);
+        el.textContent = msg;
+    }
+
+    function createEmptyClubProfile(clubName = "") {
+        return {
+            name: String(clubName || "").trim(),
+            shortForm: "",
+            foundedYear: "",
+            address: "",
+            zip: "",
+            city: "",
+            taxNumber: "",
+            registerNumber: "",
+            postalAddresses: [],
+            bankAccounts: []
+        };
+    }
+
+    function sanitizeClubProfile(raw, fallbackName = "") {
+        const src = raw && typeof raw === "object" ? raw : {};
+        const rawPostal = Array.isArray(src.postalAddresses)
+            ? src.postalAddresses
+            : (src.postalAddresses && typeof src.postalAddresses === "object" ? Object.values(src.postalAddresses) : []);
+        const rawBanks = Array.isArray(src.bankAccounts)
+            ? src.bankAccounts
+            : (src.bankAccounts && typeof src.bankAccounts === "object" ? Object.values(src.bankAccounts) : []);
+
+        return {
+            name: String(src.name ?? fallbackName ?? "").trim(),
+            shortForm: String(src.shortForm ?? src.shortName ?? "").trim(),
+            foundedYear: String(src.foundedYear ?? "").trim(),
+            address: String(src.address ?? "").trim(),
+            zip: String(src.zip ?? "").trim(),
+            city: String(src.city ?? "").trim(),
+            taxNumber: String(src.taxNumber ?? "").trim(),
+            registerNumber: String(src.registerNumber ?? "").trim(),
+            postalAddresses: rawPostal.filter(Boolean).map((p, i) => ({
+                id: String(p.id || `addr_${i + 1}`),
+                label: String(p.label || "").trim(),
+                recipient: String(p.recipient || "").trim(),
+                address: String(p.address || "").trim(),
+                zip: String(p.zip || "").trim(),
+                city: String(p.city || "").trim()
+            })),
+            bankAccounts: rawBanks.filter(Boolean).map((b, i) => ({
+                id: String(b.id || `bank_${i + 1}`),
+                label: String(b.label || "").trim(),
+                accountHolder: String(b.accountHolder || "").trim(),
+                bankName: String(b.bankName || "").trim(),
+                iban: String(b.iban || "").trim(),
+                bic: String(b.bic || "").trim()
+            }))
+        };
+    }
+
+    function sanitizeDepartmentList(list) {
+        const map = new Map();
+        (Array.isArray(list) ? list : []).forEach((item, idx) => {
+            if (!item) return;
+            const id = String(item.id || slugifyDeptId(item.name)).trim();
+            if (!id) return;
+            const isDefault = id === DEFAULT_DEPARTMENT_ID;
+            const name = isDefault ? DEFAULT_DEPARTMENT_NAME : String(item.name || id).trim();
+            const icon = String(item.icon || DEFAULT_DEPARTMENT_ICON).trim() || DEFAULT_DEPARTMENT_ICON;
+            const order = isDefault ? -1 : (Number.isFinite(Number(item.order)) ? Number(item.order) : idx);
+            map.set(id, { id, name, icon, order, isDefault });
+        });
+        if (!map.has(DEFAULT_DEPARTMENT_ID)) {
+            map.set(DEFAULT_DEPARTMENT_ID, { id: DEFAULT_DEPARTMENT_ID, name: DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON, order: -1, isDefault: true });
+        }
+        return Array.from(map.values()).sort((a, b) => (a.isDefault && !b.isDefault) ? -1 : (!a.isDefault && b.isDefault) ? 1 : a.order - b.order);
+    }
+
+    function createInitialState() {
+        const clubId = getActiveClubId();
+        const clubName = getActiveClubName();
+        let cachedTheme = "blue";
+        try {
+            const k = localStorage.getItem("clubTheme_global")
+                || localStorage.getItem(getThemeCacheKey(clubId))
+                || (clubId ? localStorage.getItem(`teamplay_club_theme_${clubId}`) : null)
+                || localStorage.getItem("teamplay_active_theme");
+            if (k && VALID_THEMES.has(k)) cachedTheme = k;
+        } catch (_) {}
+        return {
+            clubId, clubName, clubProfile: createEmptyClubProfile(clubName), logoDataUrl: "", theme: cachedTheme,
+            departments: sanitizeDepartmentList([]), halls: ["Sporthalle Mitte"],
+            trainingSchedules: [], clubDocuments: []
+        };
+    }
+
+    function loadState() {
+        const base = createInitialState();
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return base;
+            const parsed = JSON.parse(raw);
+            let logoDataUrl = parsed.logoDataUrl || "";
+            if (!logoDataUrl) {
+                try {
+                    const cRaw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+                    const cMap = cRaw ? JSON.parse(cRaw) : {};
+                    if (base.clubId && cMap[base.clubId]) logoDataUrl = cMap[base.clubId];
+                } catch {}
+            }
+            const theme = VALID_THEMES.has(parsed.theme) ? parsed.theme : base.theme;
+            const clubProfile = sanitizeClubProfile(parsed.clubProfile, parsed.clubName || base.clubName);
+            return {
+                ...base, ...parsed, logoDataUrl, theme, clubProfile,
+                clubName: clubProfile.name || parsed.clubName || base.clubName,
+                departments: sanitizeDepartmentList(parsed.departments),
+                halls: Array.isArray(parsed.halls) ? parsed.halls : base.halls,
+                trainingSchedules: Array.isArray(parsed.trainingSchedules) ? parsed.trainingSchedules.slice().sort(compareTrainingSchedules) : [],
+                clubDocuments: Array.isArray(parsed.clubDocuments) ? parsed.clubDocuments : []
+            };
+        } catch { return base; }
+    }
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            const deptPayload = sanitizeDepartmentList(appState.departments);
+            localStorage.setItem(DEPTS_CACHE_STORAGE_KEY, JSON.stringify(deptPayload));
+            const clubId = getActiveClubId();
+            if (clubId) {
+                localStorage.setItem(getThemeCacheKey(clubId), appState.theme);
+                const cRaw = localStorage.getItem(CLUB_LOGO_CACHE_STORAGE_KEY);
+                const cMap = cRaw ? JSON.parse(cRaw) : {};
+                if (appState.logoDataUrl) cMap[clubId] = appState.logoDataUrl;
+                else delete cMap[clubId];
+                localStorage.setItem(CLUB_LOGO_CACHE_STORAGE_KEY, JSON.stringify(cMap));
+            }
+        } catch (err) { console.warn("LocalStorage speichern fehlgeschlagen:", err); }
+    }
+
+    async function dbGet(path) { const res = await fetch(`${DB_URL}${path}.json`, { cache: "no-store" }); if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`); return res.json(); }
+    async function dbPatch(path, payload) { const res = await fetch(`${DB_URL}${path}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`); return res.json(); }
+    async function dbPut(path, payload) { const res = await fetch(`${DB_URL}${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!res.ok) throw new Error(`PUT ${path} -> ${res.status}`); return res.json(); }
+    async function dbDelete(path) { const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" }); if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`); }
+
+    let appState = loadState();
+    let activeTab = "verwaltung";
+    let selectedCalendarHall = appState.halls[0] || "";
+    let newDeptIcon = DEFAULT_DEPARTMENT_ICON;
+    let draggedDeptId = null;
+    let activePreviewBlobUrl = null;
+    let previewToken = 0;
+
+    function notifyHostHeight() {
+        try {
+            if (window.parent && window.parent !== window) {
+                const h = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
+                window.parent.postMessage({ type: "teamplay:frameHeight", height: h }, "*");
+            }
+        } catch (_) {}
+    }
+
+    function applyModalOffset(el, isOpen) {
+        if (!el) return;
+        if (!isOpen) {
+            el.style.removeProperty("--embed-modal-top");
+            return;
+        }
+        const topPx = Math.max(12, Math.round(window.scrollY || window.pageYOffset || 0) + 12);
+        el.style.setProperty("--embed-modal-top", `${topPx}px`);
+    }
+
+    window.addEventListener("message", (event) => {
+        const data = event.data;
+        if (!data || typeof data !== "object") return;
+        if ((data.type === "teamplay:hostViewport" || data.type === "teamplay:modalOffset") && typeof data.topPx === "number") {
+            const top = Math.max(12, Math.round(data.topPx));
+            document.documentElement.style.setProperty("--embed-modal-top", `${top}px`);
+        }
+    });
+
+    const TAB_LABELS = {
+        verwaltung: "Verwaltung", sparten: "Sparten", sportstaetten: "Sportstätten",
+        trainingszeiten: "Trainingszeiten", dokumente: "Dokumente"
+    };
+
+    function switchTab(tab) {
+        activeTab = TAB_LABELS[tab] ? tab : "verwaltung";
+        document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.mgmtTab === activeTab));
+        document.getElementById("tabPanelVerwaltung").classList.toggle("hidden", activeTab !== "verwaltung");
+        document.getElementById("tabPanelSparten").classList.toggle("hidden", activeTab !== "sparten");
+        document.getElementById("tabPanelSportstaetten").classList.toggle("hidden", activeTab !== "sportstaetten");
+        document.getElementById("tabPanelTrainingszeiten").classList.toggle("hidden", activeTab !== "trainingszeiten");
+        document.getElementById("tabPanelDokumente").classList.toggle("hidden", activeTab !== "dokumente");
+        document.title = `Verein – ${TAB_LABELS[activeTab]}`;
+
+        if (activeTab === "verwaltung") { renderClubProfile(); renderLogoAndTheme(); }
+        else if (activeTab === "sparten") renderDepartmentsManageList();
+        else if (activeTab === "sportstaetten") renderHalls();
+        else if (activeTab === "trainingszeiten") { renderScheduleSelects(); renderHallWeekCalendar(); renderTrainingSchedules(); }
+        else if (activeTab === "dokumente") renderClubDocuments();
+
+        setTimeout(notifyHostHeight, 80);
+    }
+
+    document.querySelectorAll("[data-mgmt-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.mgmtTab)));
+
+    function syncClubProfileFromDom() {
+        const profile = sanitizeClubProfile(appState.clubProfile, appState.clubName);
+        profile.name = document.getElementById("clubProfileName")?.value.trim() || "";
+        profile.shortForm = document.getElementById("clubProfileShortForm")?.value.trim() || "";
+        profile.foundedYear = document.getElementById("clubProfileFoundedYear")?.value.trim() || "";
+        profile.address = document.getElementById("clubProfileAddress")?.value.trim() || "";
+        profile.zip = document.getElementById("clubProfileZip")?.value.trim() || "";
+        profile.city = document.getElementById("clubProfileCity")?.value.trim() || "";
+        profile.taxNumber = document.getElementById("clubProfileTaxNumber")?.value.trim() || "";
+        profile.registerNumber = document.getElementById("clubProfileRegisterNumber")?.value.trim() || "";
+
+        profile.postalAddresses = Array.from(document.querySelectorAll("#postalAddressesList .club-repeater-card")).map((card, i) => ({
+            id: card.dataset.entryId || `addr_${i + 1}`,
+            label: card.querySelector('[data-field="label"]')?.value.trim() || "",
+            recipient: card.querySelector('[data-field="recipient"]')?.value.trim() || "",
+            address: card.querySelector('[data-field="address"]')?.value.trim() || "",
+            zip: card.querySelector('[data-field="zip"]')?.value.trim() || "",
+            city: card.querySelector('[data-field="city"]')?.value.trim() || ""
+        }));
+
+        profile.bankAccounts = Array.from(document.querySelectorAll("#bankAccountsList .club-repeater-card")).map((card, i) => ({
+            id: card.dataset.entryId || `bank_${i + 1}`,
+            label: card.querySelector('[data-field="label"]')?.value.trim() || "",
+            accountHolder: card.querySelector('[data-field="accountHolder"]')?.value.trim() || "",
+            bankName: card.querySelector('[data-field="bankName"]')?.value.trim() || "",
+            iban: card.querySelector('[data-field="iban"]')?.value.trim() || "",
+            bic: card.querySelector('[data-field="bic"]')?.value.trim() || ""
+        }));
+
+        appState.clubProfile = profile;
+        if (profile.name) appState.clubName = profile.name;
+        return profile;
+    }
+
+    function renderPostalAddressesList() {
+        const list = document.getElementById("postalAddressesList");
+        if (!list) return;
+        const addresses = appState.clubProfile?.postalAddresses || [];
+        list.innerHTML = "";
+        if (!addresses.length) {
+            list.innerHTML = '<div style="color:var(--text-muted); font-size:0.84rem;">Noch keine zusätzlichen Postadressen angelegt.</div>';
+            return;
+        }
+        addresses.forEach((addr, idx) => {
+            const card = document.createElement("div");
+            card.className = "club-repeater-card";
+            card.dataset.entryId = addr.id || `addr_${idx + 1}`;
+
+            const top = document.createElement("div");
+            top.className = "club-repeater-top";
+            const title = document.createElement("span");
+            title.className = "club-repeater-title";
+            title.textContent = `Postadresse ${idx + 1}`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Postadresse entfernen";
+            delBtn.addEventListener("click", () => {
+                syncClubProfileFromDom();
+                appState.clubProfile.postalAddresses.splice(idx, 1);
+                renderPostalAddressesList();
+                setTimeout(notifyHostHeight, 40);
+            });
+            top.append(title, delBtn);
+
+            const grid = document.createElement("div");
+            grid.className = "club-repeater-grid";
+            grid.innerHTML = `
+                <div class="field-group">
+                    <label>Bezeichnung</label>
+                    <input type="text" data-field="label" value="${escapeHtml(addr.label)}" placeholder="z. B. Geschäftsstelle, Postfach">
+                </div>
+                <div class="field-group">
+                    <label>Empfänger / Zusatz</label>
+                    <input type="text" data-field="recipient" value="${escapeHtml(addr.recipient)}" placeholder="z. B. Vorstand / Kasse">
+                </div>
+                <div class="field-group">
+                    <label>Anschrift</label>
+                    <input type="text" data-field="address" value="${escapeHtml(addr.address)}" placeholder="Straße / Postfach">
+                </div>
+                <div class="field-group">
+                    <label>Postleitzahl</label>
+                    <input type="text" data-field="zip" value="${escapeHtml(addr.zip)}" placeholder="PLZ">
+                </div>
+                <div class="field-group">
+                    <label>Ort</label>
+                    <input type="text" data-field="city" value="${escapeHtml(addr.city)}" placeholder="Ort">
+                </div>
+            `;
+            card.append(top, grid);
+            list.appendChild(card);
+        });
+    }
+
+    function renderBankAccountsList() {
+        const list = document.getElementById("bankAccountsList");
+        if (!list) return;
+        const banks = appState.clubProfile?.bankAccounts || [];
+        list.innerHTML = "";
+        if (!banks.length) {
+            list.innerHTML = '<div style="color:var(--text-muted); font-size:0.84rem;">Noch keine Bankverbindungen angelegt.</div>';
+            return;
+        }
+        banks.forEach((bank, idx) => {
+            const card = document.createElement("div");
+            card.className = "club-repeater-card";
+            card.dataset.entryId = bank.id || `bank_${idx + 1}`;
+
+            const top = document.createElement("div");
+            top.className = "club-repeater-top";
+            const title = document.createElement("span");
+            title.className = "club-repeater-title";
+            title.textContent = `Bankverbindung ${idx + 1}`;
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn team-move-btn";
+            delBtn.textContent = "✕";
+            delBtn.title = "Bankverbindung entfernen";
+            delBtn.addEventListener("click", () => {
+                syncClubProfileFromDom();
+                appState.clubProfile.bankAccounts.splice(idx, 1);
+                renderBankAccountsList();
+                setTimeout(notifyHostHeight, 40);
+            });
+            top.append(title, delBtn);
+
+            const grid = document.createElement("div");
+            grid.className = "club-repeater-grid";
+            grid.innerHTML = `
+                <div class="field-group">
+                    <label>Bezeichnung</label>
+                    <input type="text" data-field="label" value="${escapeHtml(bank.label)}" placeholder="z. B. Hauptkonto, Jugendkonto">
+                </div>
+                <div class="field-group">
+                    <label>Kontoinhaber</label>
+                    <input type="text" data-field="accountHolder" value="${escapeHtml(bank.accountHolder)}" placeholder="Vereinsname">
+                </div>
+                <div class="field-group">
+                    <label>Kreditinstitut</label>
+                    <input type="text" data-field="bankName" value="${escapeHtml(bank.bankName)}" placeholder="z. B. Sparkasse">
+                </div>
+                <div class="field-group">
+                    <label>IBAN</label>
+                    <input type="text" data-field="iban" value="${escapeHtml(bank.iban)}" placeholder="DE...">
+                </div>
+                <div class="field-group">
+                    <label>BIC</label>
+                    <input type="text" data-field="bic" value="${escapeHtml(bank.bic)}" placeholder="z. B. BRLADE21ELS">
+                </div>
+            `;
+            card.append(top, grid);
+            list.appendChild(card);
+        });
+    }
+
+    function renderClubProfile() {
+        const profile = sanitizeClubProfile(appState.clubProfile, appState.clubName);
+        appState.clubProfile = profile;
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
+        setVal("clubProfileName", profile.name);
+        setVal("clubProfileShortForm", profile.shortForm);
+        setVal("clubProfileFoundedYear", profile.foundedYear);
+        setVal("clubProfileAddress", profile.address);
+        setVal("clubProfileZip", profile.zip);
+        setVal("clubProfileCity", profile.city);
+        setVal("clubProfileTaxNumber", profile.taxNumber);
+        setVal("clubProfileRegisterNumber", profile.registerNumber);
+        renderPostalAddressesList();
+        renderBankAccountsList();
+    }
+
+    document.getElementById("addPostalAddressBtn").addEventListener("click", () => {
+        syncClubProfileFromDom();
+        appState.clubProfile.postalAddresses.push({
+            id: `addr_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            label: "", recipient: "", address: "", zip: "", city: ""
+        });
+        renderPostalAddressesList();
+        setTimeout(notifyHostHeight, 40);
+    });
+
+    document.getElementById("addBankAccountBtn").addEventListener("click", () => {
+        syncClubProfileFromDom();
+        appState.clubProfile.bankAccounts.push({
+            id: `bank_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            label: "", accountHolder: appState.clubProfile.name || "", bankName: "", iban: "", bic: ""
+        });
+        renderBankAccountsList();
+        setTimeout(notifyHostHeight, 40);
+    });
+
+    document.getElementById("clubProfileForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const profile = syncClubProfileFromDom();
+        saveState();
+        const clubId = getActiveClubId();
+        if (clubId) {
+            try {
+                await dbPut(`/clubs/${clubId}/clubProfile`, profile);
+                await dbPatch(`/clubs/${clubId}`, {
+                    name: profile.name || appState.clubName,
+                    shortName: profile.shortForm || null,
+                    city: profile.city || null
+                });
+                setFeedback("clubProfileFeedback", "Vereinsdaten gespeichert.");
+            } catch (err) {
+                setFeedback("clubProfileFeedback", `Lokal gespeichert, Firebase-Sync fehlgeschlagen (${err.message}).`, true);
+            }
+        } else {
+            setFeedback("clubProfileFeedback", "Vereinsdaten lokal gespeichert.");
+        }
+    });
+
+    function renderThemePicker() {
+        const container = document.getElementById("clubThemePicker");
+        if (!container) return;
+        const currentTheme = VALID_THEMES.has(appState.theme) ? appState.theme : "blue";
+        container.innerHTML = "";
+        CLUB_THEMES.forEach((t) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "theme-choice-btn" + (t.key === currentTheme ? " active" : "");
+            btn.setAttribute("role", "radio");
+            btn.setAttribute("aria-checked", String(t.key === currentTheme));
+
+            const swatch = document.createElement("span");
+            swatch.className = "theme-swatch";
+            swatch.style.background = `linear-gradient(135deg, ${t.dark} 0%, ${t.main} 52%, ${t.soft} 100%)`;
+
+            const label = document.createElement("span");
+            label.textContent = t.label;
+
+            btn.append(swatch, label);
+            btn.addEventListener("click", async () => {
+                appState.theme = t.key;
+                saveState();
+                applyClubTheme(t.key, getActiveClubId());
+                const clubId = getActiveClubId();
+                if (clubId) {
+                    try {
+                        await dbPatch(`/clubs/${clubId}`, { theme: t.key });
+                        await dbPatch(`/clubs/${clubId}/settings`, { theme: t.key });
+                    } catch (_) {}
+                }
+                setFeedback("themeFeedback", `Vereinsfarbe „${t.label}“ gespeichert.`);
+            });
+            container.appendChild(btn);
+        });
+    }
+
+    function renderLogoAndTheme() {
+        const logoUrl = appState.logoDataUrl || "";
+        const previewImg = document.getElementById("previewLogoImg");
+        if (previewImg) {
+            if (logoUrl) { previewImg.src = logoUrl; previewImg.style.display = "block"; }
+            else { previewImg.removeAttribute("src"); previewImg.style.display = "none"; }
+        }
+        applyClubTheme(VALID_THEMES.has(appState.theme) ? appState.theme : "blue", getActiveClubId());
+    }
+
+    document.getElementById("logoFileInput").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith("image/")) { setFeedback("logoFeedback", "Bitte eine Bilddatei auswählen.", true); return; }
+        if (file.size > 1.5 * 1024 * 1024) { setFeedback("logoFeedback", "Logo ist zu groß (max. 1,5 MB).", true); return; }
+        const reader = new FileReader();
+        reader.onload = async () => {
+            appState.logoDataUrl = String(reader.result || "");
+            saveState(); renderLogoAndTheme();
+            const clubId = getActiveClubId();
+            if (clubId) {
+                try {
+                    await dbPatch(`/clubs/${clubId}`, { logoDataUrl: appState.logoDataUrl });
+                    await dbPatch(`/clubs/${clubId}/settings`, { logoDataUrl: appState.logoDataUrl });
+                } catch {}
+            }
+            setFeedback("logoFeedback", "Vereinslogo gespeichert.");
+        };
+        reader.readAsDataURL(file);
+    });
+
+    document.getElementById("removeLogoBtn").addEventListener("click", async () => {
+        appState.logoDataUrl = "";
+        saveState(); renderLogoAndTheme();
+        const clubId = getActiveClubId();
+        if (clubId) {
+            try {
+                await dbPatch(`/clubs/${clubId}`, { logoDataUrl: null });
+                await dbPatch(`/clubs/${clubId}/settings`, { logoDataUrl: null });
+            } catch {}
+        }
+        setFeedback("logoFeedback", "Vereinslogo entfernt.");
+    });
+
+    function buildIconPopover(popoverEl, currentIcon, onSelect) {
+        popoverEl.innerHTML = "";
+        SPORT_ICONS.forEach(({ icon, label }) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "icon-choice-btn" + (icon === currentIcon ? " selected" : "");
+            btn.textContent = icon; btn.title = label;
+            btn.addEventListener("click", () => { onSelect(icon); popoverEl.classList.add("hidden"); });
+            popoverEl.appendChild(btn);
+        });
+    }
+
+    const newDeptIconBtn = document.getElementById("newDeptIconBtn");
+    const newDeptIconPopover = document.getElementById("newDeptIconPopover");
+    const editDeptIconPopover = document.getElementById("editDeptIconPopover");
+
+    newDeptIconBtn.addEventListener("click", () => {
+        editDeptIconPopover.classList.add("hidden");
+        const willOpen = newDeptIconPopover.classList.contains("hidden");
+        if (willOpen) {
+            buildIconPopover(newDeptIconPopover, newDeptIcon, icon => { newDeptIcon = icon; newDeptIconBtn.textContent = icon; });
+            newDeptIconPopover.classList.remove("hidden");
+        } else newDeptIconPopover.classList.add("hidden");
+        newDeptIconBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+
+    async function persistDepartmentsOrderAndFirebase(changedDept = null, deletedDeptId = null) {
+        appState.departments = sanitizeDepartmentList(appState.departments).map((d, i) => ({ ...d, order: d.isDefault ? -1 : i }));
+        saveState();
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            if (deletedDeptId) await dbDelete(`/clubs/${clubId}/departments/${deletedDeptId}`);
+            if (changedDept) await dbPatch(`/clubs/${clubId}/departments/${changedDept.id}`, changedDept);
+            const mapPayload = {};
+            appState.departments.forEach(d => { mapPayload[d.id] = d; });
+            await dbPut(`/clubs/${clubId}/departments`, mapPayload);
+        } catch (err) { console.warn("Firebase Sparten-Sync fehlgeschlagen:", err); }
+    }
+
+    function renderDepartmentsManageList() {
+        const listEl = document.getElementById("departmentsManageList");
+        listEl.innerHTML = "";
+        const depts = sanitizeDepartmentList(appState.departments);
+        appState.departments = depts;
+        depts.forEach((dept, idx) => {
+            const li = document.createElement("li"); li.className = "team-item"; li.dataset.deptId = dept.id;
+            const isDefault = dept.id === DEFAULT_DEPARTMENT_ID;
+            if (!isDefault) {
+                li.draggable = true;
+                li.addEventListener("dragstart", () => { draggedDeptId = dept.id; li.classList.add("dragging"); });
+                li.addEventListener("dragend", () => { draggedDeptId = null; li.classList.remove("dragging"); });
+                li.addEventListener("dragover", e => e.preventDefault());
+                li.addEventListener("drop", async e => {
+                    e.preventDefault();
+                    if (!draggedDeptId || draggedDeptId === dept.id) return;
+                    const movable = appState.departments.filter(d => d.id !== DEFAULT_DEPARTMENT_ID);
+                    const fromIdx = movable.findIndex(d => d.id === draggedDeptId);
+                    const toIdx = movable.findIndex(d => d.id === dept.id);
+                    if (fromIdx < 0 || toIdx < 0) return;
+                    const [moved] = movable.splice(fromIdx, 1);
+                    movable.splice(toIdx, 0, moved);
+                    appState.departments = sanitizeDepartmentList([appState.departments.find(d => d.id === DEFAULT_DEPARTMENT_ID), ...movable]);
+                    await persistDepartmentsOrderAndFirebase(); renderDepartmentsManageList();
+                    setFeedback("deptFeedback", "Spartenreihenfolge gespeichert.");
+                });
+            }
+            const left = document.createElement("div"); left.style.display = "flex"; left.style.alignItems = "center"; left.style.gap = "0.5rem";
+            const iconBtn = document.createElement("button"); iconBtn.type = "button"; iconBtn.className = "icon-picker-btn";
+            iconBtn.style.width = "32px"; iconBtn.style.height = "32px"; iconBtn.style.fontSize = "1rem";
+            iconBtn.textContent = dept.icon || DEFAULT_DEPARTMENT_ICON; iconBtn.title = "Sport-Icon ändern";
+            iconBtn.addEventListener("click", () => {
+                newDeptIconPopover.classList.add("hidden");
+                buildIconPopover(editDeptIconPopover, dept.icon, async chosenIcon => {
+                    dept.icon = chosenIcon;
+                    await persistDepartmentsOrderAndFirebase(dept); renderDepartmentsManageList();
+                    setFeedback("deptFeedback", `Icon für „${dept.name}“ aktualisiert.`);
+                });
+                editDeptIconPopover.classList.remove("hidden");
+            });
+            const nameSpan = document.createElement("span"); nameSpan.className = "team-name"; nameSpan.textContent = dept.name;
+            left.append(iconBtn, nameSpan);
+
+            const actions = document.createElement("div"); actions.className = "team-actions";
+            if (!isDefault) {
+                const upBtn = document.createElement("button"); upBtn.type = "button"; upBtn.className = "btn team-move-btn"; upBtn.textContent = "↑"; upBtn.disabled = idx <= 1;
+                upBtn.addEventListener("click", async () => {
+                    const movable = appState.departments.filter(d => d.id !== DEFAULT_DEPARTMENT_ID);
+                    const mIdx = movable.findIndex(d => d.id === dept.id);
+                    if (mIdx <= 0) return;
+                    [movable[mIdx - 1], movable[mIdx]] = [movable[mIdx], movable[mIdx - 1]];
+                    appState.departments = sanitizeDepartmentList([appState.departments.find(d => d.id === DEFAULT_DEPARTMENT_ID), ...movable]);
+                    await persistDepartmentsOrderAndFirebase(); renderDepartmentsManageList();
+                });
+                const downBtn = document.createElement("button"); downBtn.type = "button"; downBtn.className = "btn team-move-btn"; downBtn.textContent = "↓"; downBtn.disabled = idx >= depts.length - 1;
+                downBtn.addEventListener("click", async () => {
+                    const movable = appState.departments.filter(d => d.id !== DEFAULT_DEPARTMENT_ID);
+                    const mIdx = movable.findIndex(d => d.id === dept.id);
+                    if (mIdx < 0 || mIdx >= movable.length - 1) return;
+                    [movable[mIdx], movable[mIdx + 1]] = [movable[mIdx + 1], movable[mIdx]];
+                    appState.departments = sanitizeDepartmentList([appState.departments.find(d => d.id === DEFAULT_DEPARTMENT_ID), ...movable]);
+                    await persistDepartmentsOrderAndFirebase(); renderDepartmentsManageList();
+                });
+                const renameBtn = document.createElement("button"); renameBtn.type = "button"; renameBtn.className = "btn team-move-btn"; renameBtn.title = "Umbenennen"; renameBtn.setAttribute("aria-label", "Umbenennen"); renameBtn.textContent = "✎";
+                renameBtn.addEventListener("click", async () => {
+                    const nextName = prompt("Neuer Spartenname:", dept.name);
+                    if (!nextName || !nextName.trim()) return;
+                    dept.name = nextName.trim();
+                    await persistDepartmentsOrderAndFirebase(dept); renderDepartmentsManageList();
+                    setFeedback("deptFeedback", `Sparte in „${dept.name}“ umbenannt.`);
+                });
+                const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn team-move-btn"; delBtn.textContent = "✕";
+                delBtn.addEventListener("click", async () => {
+                    if (!confirm(`Sparte „${dept.name}“ wirklich löschen?`)) return;
+                    appState.departments = appState.departments.filter(d => d.id !== dept.id);
+                    await persistDepartmentsOrderAndFirebase(null, dept.id); renderDepartmentsManageList();
+                    setFeedback("deptFeedback", `Sparte „${dept.name}“ gelöscht.`);
+                });
+                actions.append(upBtn, downBtn, renameBtn, delBtn);
+            } else {
+                const badge = document.createElement("span"); badge.className = "role-pill"; badge.textContent = "Standard";
+                actions.appendChild(badge);
+            }
+            li.append(left, actions); listEl.appendChild(li);
+        });
+    }
+
+    document.getElementById("createDeptForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const input = document.getElementById("newDeptNameInput");
+        const name = input.value.trim();
+        if (!name) return;
+        let id = slugifyDeptId(name);
+        if (id === DEFAULT_DEPARTMENT_ID) id = `sparte_${Date.now()}`;
+        const existing = appState.departments.find(d => d.id === id || d.name.toLowerCase() === name.toLowerCase());
+        if (existing) { setFeedback("deptFeedback", `Die Sparte „${existing.name}“ existiert bereits.`, true); return; }
+        const newDept = { id, name, icon: newDeptIcon || DEFAULT_DEPARTMENT_ICON, order: appState.departments.length, isDefault: false };
+        appState.departments.push(newDept);
+        await persistDepartmentsOrderAndFirebase(newDept);
+        input.value = ""; newDeptIcon = DEFAULT_DEPARTMENT_ICON; newDeptIconBtn.textContent = newDeptIcon;
+        newDeptIconPopover.classList.add("hidden"); renderDepartmentsManageList();
+        setFeedback("deptFeedback", `Sparte „${name}“ angelegt.`);
+    });
+
+    function renderHalls() {
+        const list = document.getElementById("hallList");
+        list.innerHTML = "";
+        if (!appState.halls.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Sporthallen angelegt.</li>'; return; }
+        appState.halls.forEach((hall, idx) => {
+            const li = document.createElement("li"); li.className = "team-item";
+            const span = document.createElement("span"); span.className = "team-name"; span.textContent = hall;
+            const del = document.createElement("button"); del.type = "button"; del.className = "btn team-move-btn"; del.textContent = "✕";
+            del.onclick = async () => {
+                appState.halls.splice(idx, 1); saveState(); renderHalls(); renderScheduleSelects(); renderHallWeekCalendar();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbPut(`/clubs/${clubId}/halls`, appState.halls); } catch {} }
+            };
+            li.append(span, del); list.appendChild(li);
+        });
+    }
+
+    document.getElementById("addHallBtn").addEventListener("click", async () => {
+        const input = document.getElementById("newHallInput");
+        const hall = input.value.trim();
+        if (!hall) return;
+        if (!appState.halls.includes(hall)) appState.halls.push(hall);
+        if (!selectedCalendarHall) selectedCalendarHall = hall;
+        input.value = ""; saveState(); renderHalls(); renderScheduleSelects(); renderHallWeekCalendar();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPut(`/clubs/${clubId}/halls`, appState.halls); } catch {} }
+        setFeedback("hallFeedback", `Sporthalle „${hall}“ gespeichert.`);
+    });
+
+    const calendarHallSelect = document.getElementById("calendarHallSelect");
+    const scheduleModalBackdrop = document.getElementById("scheduleModalBackdrop");
+    const scheduleModalTitle = document.getElementById("scheduleModalTitle");
+    const scheduleEditIdInput = document.getElementById("scheduleEditId");
+    const deleteScheduleModalBtn = document.getElementById("deleteScheduleModalBtn");
+    const scheduleTargetMode = document.getElementById("scheduleTargetMode");
+    const scheduleCustomWrap = document.getElementById("scheduleCustomWrap");
+    scheduleTargetMode.addEventListener("change", () => scheduleCustomWrap.classList.toggle("hidden", scheduleTargetMode.value !== "__CUSTOM__"));
+
+    function renderScheduleSelects() {
+        const deptSel = document.getElementById("scheduleDepartment");
+        const hallSel = document.getElementById("scheduleHall");
+        const halls = Array.isArray(appState.halls) ? appState.halls : [];
+
+        if (!halls.includes(selectedCalendarHall)) {
+            selectedCalendarHall = halls[0] || "";
+        }
+
+        calendarHallSelect.innerHTML = "";
+        if (!halls.length) {
+            const o = document.createElement("option");
+            o.value = "";
+            o.textContent = "Keine Sporthalle angelegt";
+            calendarHallSelect.appendChild(o);
+            calendarHallSelect.disabled = true;
+        } else {
+            calendarHallSelect.disabled = false;
+            halls.forEach(h => {
+                const o = document.createElement("option");
+                o.value = h;
+                o.textContent = h;
+                calendarHallSelect.appendChild(o);
+            });
+            calendarHallSelect.value = selectedCalendarHall;
+        }
+
+        deptSel.innerHTML = "";
+        sanitizeDepartmentList(appState.departments).forEach(d => { const o = document.createElement("option"); o.value = d.id; o.textContent = `${d.icon} ${d.name}`; deptSel.appendChild(o); });
+        hallSel.innerHTML = "";
+        if (!halls.length) { const o = document.createElement("option"); o.value = ""; o.textContent = "Keine Halle angelegt"; hallSel.appendChild(o); }
+        else halls.forEach(h => { const o = document.createElement("option"); o.value = h; o.textContent = h; hallSel.appendChild(o); });
+    }
+
+    calendarHallSelect.addEventListener("change", () => {
+        selectedCalendarHall = calendarHallSelect.value;
+        renderHallWeekCalendar();
+        setTimeout(notifyHostHeight, 50);
+    });
+
+    function closeScheduleModal() {
+        scheduleModalBackdrop.classList.add("hidden");
+        scheduleModalBackdrop.classList.remove("is-open");
+        applyModalOffset(scheduleModalBackdrop, false);
+        setFeedback("scheduleModalFeedback", "");
+    }
+
+    function openScheduleModal(options = {}) {
+        renderScheduleSelects();
+        const halls = Array.isArray(appState.halls) ? appState.halls : [];
+        if (!halls.length) {
+            setFeedback("scheduleFeedback", "Bitte zuerst im Reiter Sportstätten eine Sporthalle anlegen.", true);
+            return;
+        }
+
+        const existing = options.schedule || null;
+        scheduleEditIdInput.value = existing?.id || "";
+        scheduleModalTitle.textContent = existing ? "Trainingszeit bearbeiten" : "Trainingszeit erfassen";
+        deleteScheduleModalBtn.classList.toggle("hidden", !existing);
+
+        document.getElementById("scheduleHall").value = existing?.hall || selectedCalendarHall || halls[0];
+        document.getElementById("scheduleDepartment").value = existing?.departmentId || DEFAULT_DEPARTMENT_ID;
+        document.getElementById("scheduleWeekday").value = String(existing?.weekday ?? options.weekday ?? 1);
+
+        const defaultHour = Number.isInteger(options.hour) ? Math.min(Math.max(options.hour, 1), 23) : 20;
+        const startDefault = `${String(defaultHour).padStart(2, "0")}:00`;
+        const endDefault = `${String(Math.min(defaultHour + 1, 24)).padStart(2, "0")}:00`;
+        document.getElementById("scheduleStart").value = existing?.startTime || startDefault;
+        document.getElementById("scheduleEnd").value = existing?.endTime || (endDefault === "24:00" ? "23:59" : endDefault);
+
+        const target = existing?.targetGroup || "Alle";
+        if (target === "Alle") {
+            scheduleTargetMode.value = "__ALL__";
+            scheduleCustomWrap.classList.add("hidden");
+            document.getElementById("scheduleTargetCustom").value = "";
+        } else {
+            scheduleTargetMode.value = "__CUSTOM__";
+            scheduleCustomWrap.classList.remove("hidden");
+            document.getElementById("scheduleTargetCustom").value = target;
+        }
+
+        setFeedback("scheduleModalFeedback", "");
+        applyModalOffset(scheduleModalBackdrop, true);
+        scheduleModalBackdrop.classList.add("is-open");
+        scheduleModalBackdrop.classList.remove("hidden");
+    }
+
+    document.getElementById("openNewScheduleModalBtn").addEventListener("click", () => {
+        openScheduleModal({ weekday: 1, hour: 18 });
+    });
+    document.getElementById("closeScheduleModalBtn").addEventListener("click", closeScheduleModal);
+    document.getElementById("cancelScheduleModalBtn").addEventListener("click", closeScheduleModal);
+    scheduleModalBackdrop.addEventListener("click", e => { if (e.target === scheduleModalBackdrop) closeScheduleModal(); });
+
+    deleteScheduleModalBtn.addEventListener("click", async () => {
+        const id = scheduleEditIdInput.value;
+        if (!id) return;
+        const target = appState.trainingSchedules.find(item => item.id === id);
+        if (!confirm(`Trainingszeit „${target?.startTime || ""}–${target?.endTime || ""}“ wirklich löschen?`)) return;
+        appState.trainingSchedules = appState.trainingSchedules.filter(item => item.id !== id);
+        saveState();
+        closeScheduleModal();
+        renderHallWeekCalendar();
+        renderTrainingSchedules();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbDelete(`/clubs/${clubId}/trainingSchedules/${id}`); } catch {} }
+        setFeedback("scheduleFeedback", "Trainingszeit gelöscht.");
+    });
+
+    function renderHallWeekCalendar() {
+        const cal = document.getElementById("hallWeekCalendar");
+        if (!cal) return;
+        const hourHeight = 36;
+        const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
+        const activeHall = selectedCalendarHall || (appState.halls[0] || "");
+
+        cal.innerHTML = "";
+
+        const corner = document.createElement("div");
+        corner.className = "week-cal-corner";
+        corner.textContent = "Uhr";
+        cal.appendChild(corner);
+
+        CALENDAR_WEEKDAYS.forEach(wd => {
+            const head = document.createElement("div");
+            head.className = "week-cal-day-head";
+            head.textContent = weekdayNames[wd];
+            cal.appendChild(head);
+        });
+
+        const hoursCol = document.createElement("div");
+        hoursCol.className = "week-cal-hours";
+        for (let h = 1; h <= 24; h++) {
+            const lbl = document.createElement("div");
+            lbl.className = "week-cal-hour-label";
+            lbl.textContent = `${String(h).padStart(2, "0")}:00`;
+            hoursCol.appendChild(lbl);
+        }
+        cal.appendChild(hoursCol);
+
+        const hallSchedules = (appState.trainingSchedules || []).filter(sch => !activeHall || sch.hall === activeHall);
+
+        CALENDAR_WEEKDAYS.forEach(wd => {
+            const dayCol = document.createElement("div");
+            dayCol.className = "week-cal-day-col";
+            dayCol.dataset.weekday = String(wd);
+
+            for (let h = 1; h <= 24; h++) {
+                const hit = document.createElement("button");
+                hit.type = "button";
+                hit.className = "week-cal-slot-hit";
+                hit.style.top = `${(h - 1) * hourHeight}px`;
+                hit.title = `${weekdayNames[wd]} ${String(h).padStart(2, "0")}:00 Uhr – Trainingszeit erfassen`;
+                hit.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    openScheduleModal({ weekday: wd, hour: h });
+                });
+                dayCol.appendChild(hit);
+            }
+
+            hallSchedules
+                .filter(sch => Number(sch.weekday) === wd)
+                .forEach(sch => {
+                    const startMinRaw = timeToMinutes(sch.startTime);
+                    const endMinRaw = timeToMinutes(sch.endTime);
+                    const startMin = Number.isFinite(startMinRaw) ? Math.max(60, Math.min(startMinRaw, 24 * 60)) : 20 * 60;
+                    const endMin = Number.isFinite(endMinRaw) && endMinRaw > startMin ? Math.min(endMinRaw, 24 * 60) : Math.min(startMin + 60, 24 * 60);
+
+                    const topPx = ((startMin - 60) / 60) * hourHeight;
+                    const heightPx = Math.max(22, ((endMin - startMin) / 60) * hourHeight);
+                    const dept = deptMap.get(sch.departmentId) || { name: sch.departmentId || DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON };
+
+                    const ev = document.createElement("button");
+                    ev.type = "button";
+                    ev.className = "week-cal-event";
+                    ev.style.top = `${topPx}px`;
+                    ev.style.height = `${heightPx}px`;
+                    ev.title = `${dept.name} (${sch.startTime}–${sch.endTime}) – Klicken zum Bearbeiten`;
+                    ev.innerHTML = `<strong>${escapeHtml(dept.icon)} ${escapeHtml(dept.name)}</strong><span>${escapeHtml(sch.startTime)}–${escapeHtml(sch.endTime)} · ${escapeHtml(sch.targetGroup || "Alle")}</span>`;
+                    ev.addEventListener("click", (e) => {
+                        e.stopPropagation();
+                        openScheduleModal({ schedule: sch });
+                    });
+                    dayCol.appendChild(ev);
+                });
+
+            cal.appendChild(dayCol);
+        });
+    }
+
+    function renderTrainingSchedules() {
+        const list = document.getElementById("trainingScheduleList");
+        list.innerHTML = "";
+        if (!appState.trainingSchedules.length) { list.innerHTML = '<li style="color:var(--text-muted); font-size:0.86rem;">Noch keine Regeltrainingszeiten hinterlegt.</li>'; return; }
+        const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
+        const sortedSchedules = appState.trainingSchedules.slice().sort(compareTrainingSchedules);
+        sortedSchedules.forEach(sch => {
+            const dept = deptMap.get(sch.departmentId) || { name: sch.departmentId || DEFAULT_DEPARTMENT_NAME, icon: DEFAULT_DEPARTMENT_ICON };
+            const li = document.createElement("li"); li.className = "schedule-item";
+            const info = document.createElement("div");
+            info.innerHTML = `<strong>${weekdayNames[Number(sch.weekday)] ?? sch.weekday}</strong> · ${sch.startTime}–${sch.endTime} Uhr · ${escapeHtml(sch.hall)} <span class="doc-scope-pill">${escapeHtml(dept.icon)} ${escapeHtml(dept.name)}</span> <span style="color:var(--text-muted);">Für: ${escapeHtml(sch.targetGroup || "Alle")}</span>`;
+            const del = document.createElement("button"); del.type = "button"; del.className = "btn team-move-btn"; del.textContent = "✕";
+            del.onclick = async () => {
+                appState.trainingSchedules = appState.trainingSchedules.filter(item => item.id !== sch.id);
+                saveState(); renderHallWeekCalendar(); renderTrainingSchedules();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/trainingSchedules/${sch.id}`); } catch {} }
+            };
+            li.append(info, del); list.appendChild(li);
+        });
+    }
+
+    document.getElementById("trainingScheduleForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const departmentId = document.getElementById("scheduleDepartment").value || DEFAULT_DEPARTMENT_ID;
+        const weekday = Number(document.getElementById("scheduleWeekday").value);
+        const startTime = document.getElementById("scheduleStart").value;
+        const endTime = document.getElementById("scheduleEnd").value;
+        const hall = document.getElementById("scheduleHall").value;
+        if (!hall) { setFeedback("scheduleModalFeedback", "Bitte zuerst eine Sporthalle anlegen.", true); return; }
+        if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+            setFeedback("scheduleModalFeedback", "Die Endzeit muss nach der Startzeit liegen.", true);
+            return;
+        }
+        const targetGroup = scheduleTargetMode.value === "__CUSTOM__" ? (document.getElementById("scheduleTargetCustom").value.trim() || "Alle") : "Alle";
+        const editId = scheduleEditIdInput.value.trim();
+        const entry = {
+            id: editId || `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            departmentId, weekday, startTime, endTime, hall, targetGroup
+        };
+
+        if (editId) {
+            appState.trainingSchedules = appState.trainingSchedules.map(item => item.id === editId ? entry : item);
+        } else {
+            appState.trainingSchedules.push(entry);
+        }
+        appState.trainingSchedules.sort(compareTrainingSchedules);
+        selectedCalendarHall = hall;
+        saveState();
+        closeScheduleModal();
+        renderScheduleSelects();
+        renderHallWeekCalendar();
+        renderTrainingSchedules();
+        const clubId = getActiveClubId();
+        if (clubId) { try { await dbPatch(`/clubs/${clubId}/trainingSchedules/${entry.id}`, entry); } catch {} }
+        document.getElementById("scheduleTargetCustom").value = "";
+        setFeedback("scheduleFeedback", "Trainingszeit gespeichert.");
+    });
+
+    const docPreviewModal = document.getElementById("docPreviewModal");
+    const docPreviewTitle = document.getElementById("docPreviewTitle");
+    const docPreviewBody = document.getElementById("docPreviewBody");
+    const previewDownloadBtn = document.getElementById("previewDownloadBtn");
+
+    function clearPreviewBlobUrl() { if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; } }
+    function closeDocPreview() {
+        previewToken++; docPreviewModal.classList.remove("open"); applyModalOffset(docPreviewModal, false); docPreviewBody.innerHTML = "";
+        docPreviewBody.classList.remove("pdf-mode"); previewDownloadBtn.classList.add("hidden");
+        previewDownloadBtn.removeAttribute("href"); previewDownloadBtn.removeAttribute("download");
+        clearPreviewBlobUrl();
+    }
+    document.getElementById("closeDocPreviewModal").addEventListener("click", closeDocPreview);
+    docPreviewModal.addEventListener("click", e => { if (e.target === docPreviewModal) closeDocPreview(); });
+
+    async function openPdfBlobPreviewModal(title, blob, filename) {
+        closeDocPreview();
+        const token = ++previewToken;
+        clearPreviewBlobUrl();
+        activePreviewBlobUrl = URL.createObjectURL(blob);
+        docPreviewTitle.textContent = title; docPreviewBody.classList.add("pdf-mode");
+        docPreviewBody.innerHTML = '<div style="padding:1rem; color:var(--text-muted); font-weight:700;">Vorschau wird gerendert…</div>';
+        previewDownloadBtn.href = activePreviewBlobUrl; previewDownloadBtn.download = filename;
+        previewDownloadBtn.classList.remove("hidden"); applyModalOffset(docPreviewModal, true); docPreviewModal.classList.add("open");
+        try {
+            const pdfjsLib = await ensurePdfJsLoaded();
+            const pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+            if (token !== previewToken) return;
+            docPreviewBody.innerHTML = "";
+            for (let p = 1; p <= pdfDoc.numPages; p++) {
+                const page = await pdfDoc.getPage(p);
+                if (token !== previewToken) return;
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement("canvas");
+                canvas.className = "preview-pdf-page"; canvas.width = viewport.width; canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                const wrap = document.createElement("div"); wrap.className = "preview-pdf-page-wrap";
+                wrap.innerHTML = `<div class="preview-pdf-page-label">Seite ${p} von ${pdfDoc.numPages}</div>`;
+                wrap.appendChild(canvas); docPreviewBody.appendChild(wrap);
+            }
+        } catch { docPreviewBody.innerHTML = '<div style="padding:1rem; color:#b91c1c; font-weight:700;">Vorschau nicht verfügbar.</div>'; }
+    }
+
+    function openClubDocPreview(doc) {
+        if (!doc?.dataUrl) return;
+        const mime = doc.mimeType || ""; const title = doc.title || doc.fileName || "Dokument";
+        if (mime.startsWith("image/")) {
+            closeDocPreview(); docPreviewTitle.textContent = title;
+            docPreviewBody.innerHTML = `<img src="${doc.dataUrl}" alt="${escapeHtml(title)}">`;
+            previewDownloadBtn.href = doc.dataUrl; previewDownloadBtn.download = doc.fileName || "download";
+            previewDownloadBtn.classList.remove("hidden"); applyModalOffset(docPreviewModal, true); docPreviewModal.classList.add("open");
+        } else if (mime === "application/pdf") {
+            fetch(doc.dataUrl).then(r => r.blob()).then(b => openPdfBlobPreviewModal(title, b, doc.fileName || "dokument.pdf"));
+        } else {
+            const a = document.createElement("a"); a.href = doc.dataUrl; a.download = doc.fileName || "download"; a.click();
+        }
+    }
+
+    const clubDocModalBackdrop = document.getElementById("clubDocModalBackdrop");
+    const clubDocForm = document.getElementById("clubDocForm");
+    const clubDocFileInput = document.getElementById("clubDocFileInput");
+    const clubDocFileInfo = document.getElementById("clubDocFileInfo");
+
+    function renderClubDocDeptsCheckboxes() {
+        const container = document.getElementById("clubDocDeptsContainer");
+        container.innerHTML = "";
+        const depts = sanitizeDepartmentList(appState.departments);
+        const allLbl = document.createElement("label");
+        const allCb = document.createElement("input");
+        allCb.type = "checkbox"; allCb.id = "clubDocAllDepts"; allCb.checked = true;
+        allLbl.append(allCb, document.createTextNode("Alle Sparten"));
+        container.appendChild(allLbl);
+
+        const deptCbs = [];
+        depts.forEach(d => {
+            const lbl = document.createElement("label");
+            const cb = document.createElement("input");
+            cb.type = "checkbox"; cb.value = d.id; cb.checked = true;
+            cb.addEventListener("change", () => { allCb.checked = deptCbs.every(x => x.checked); });
+            deptCbs.push(cb); lbl.append(cb, document.createTextNode(`${d.icon} ${d.name}`));
+            container.appendChild(lbl);
+        });
+        allCb.addEventListener("change", () => deptCbs.forEach(cb => { cb.checked = allCb.checked; }));
+    }
+
+    function closeClubDocModal() {
+        clubDocModalBackdrop.classList.add("hidden");
+        clubDocModalBackdrop.classList.remove("is-open");
+        applyModalOffset(clubDocModalBackdrop, false);
+    }
+
+    document.getElementById("openClubDocModalBtn").addEventListener("click", () => {
+        clubDocForm.reset();
+        document.getElementById("clubDocExpires").value = formatDateISO(new Date(Date.now() + 30 * 86400000));
+        clubDocFileInfo.textContent = "Keine Datei ausgewählt.";
+        renderClubDocDeptsCheckboxes(); setFeedback("clubDocFormFeedback", "");
+        applyModalOffset(clubDocModalBackdrop, true);
+        clubDocModalBackdrop.classList.add("is-open");
+        clubDocModalBackdrop.classList.remove("hidden");
+    });
+    document.getElementById("closeClubDocModalBtn").addEventListener("click", closeClubDocModal);
+    document.getElementById("cancelClubDocModalBtn").addEventListener("click", closeClubDocModal);
+    clubDocFileInput.addEventListener("change", () => {
+        const f = clubDocFileInput.files?.[0];
+        clubDocFileInfo.textContent = f ? `${f.name} (${Math.round(f.size / 1024)} KB)` : "Keine Datei ausgewählt.";
+    });
+
+    clubDocForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const file = clubDocFileInput.files?.[0];
+        if (!file) { setFeedback("clubDocFormFeedback", "Bitte eine Datei auswählen.", true); return; }
+        if (file.size > MAX_INLINE_DOC_BYTES) { setFeedback("clubDocFormFeedback", "Datei ist größer als 2 MB.", true); return; }
+        const allDepts = Boolean(document.getElementById("clubDocAllDepts")?.checked);
+        const selectedDeptIds = Array.from(document.querySelectorAll("#clubDocDeptsContainer input[type='checkbox'][value]"))
+            .filter(cb => cb.checked).map(cb => cb.value);
+        if (!allDepts && !selectedDeptIds.length) { setFeedback("clubDocFormFeedback", "Bitte mindestens eine Sparte wählen.", true); return; }
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const docEntry = {
+                id: `cdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title: document.getElementById("clubDocTitle").value.trim(),
+                fileName: file.name, mimeType: file.type || "application/octet-stream", size: file.size,
+                expiresAt: document.getElementById("clubDocExpires").value,
+                allDepartments: allDepts, departmentIds: allDepts ? [] : selectedDeptIds,
+                uploadedAt: Date.now(), dataUrl: String(reader.result || "")
+            };
+            appState.clubDocuments.push(docEntry); saveState();
+            const clubId = getActiveClubId();
+            if (clubId) { try { await dbPatch(`/clubs/${clubId}/documents/${docEntry.id}`, docEntry); } catch {} }
+            closeClubDocModal(); renderClubDocuments();
+            setFeedback("clubDocsFeedback", `Dokument „${docEntry.title}“ hochgeladen.`);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function cleanupExpiredClubDocs() {
+        const todayIso = formatDateISO(new Date());
+        const before = appState.clubDocuments.length;
+        appState.clubDocuments = appState.clubDocuments.filter(d => !(d?.expiresAt && d.expiresAt < todayIso));
+        if (appState.clubDocuments.length !== before) saveState();
+    }
+
+    function resolveDepartmentLabel(deptMap, id) {
+        const raw = String(id || "").trim();
+        if (!raw) return `${DEFAULT_DEPARTMENT_ICON} ${DEFAULT_DEPARTMENT_NAME}`;
+
+        const direct = deptMap.get(raw);
+        if (direct) return `${direct.icon || DEFAULT_DEPARTMENT_ICON} ${direct.name}`;
+
+        const normalizedRaw = slugifyDeptId(raw);
+        const bySlug = deptMap.get(normalizedRaw);
+        if (bySlug) return `${bySlug.icon || DEFAULT_DEPARTMENT_ICON} ${bySlug.name}`;
+
+        for (const d of deptMap.values()) {
+            const dSlug = slugifyDeptId(d.name);
+            if (
+                d.id === normalizedRaw ||
+                dSlug === normalizedRaw ||
+                normalizedRaw.startsWith(`${d.id}_`) ||
+                normalizedRaw.startsWith(`${dSlug}_`)
+            ) {
+                return `${d.icon || DEFAULT_DEPARTMENT_ICON} ${d.name}`;
+            }
+        }
+
+        const rootToken = normalizedRaw.split("_")[0];
+        const known = KNOWN_SPORT_LABELS[normalizedRaw] || KNOWN_SPORT_LABELS[rootToken];
+        if (known) return `${known.icon} ${known.name}`;
+
+        const cleanedRoot = (rootToken || raw).replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+        return `${DEFAULT_DEPARTMENT_ICON} ${cleanedRoot}`;
+    }
+
+    function renderClubDocuments() {
+        cleanupExpiredClubDocs();
+        const container = document.getElementById("clubDocsListContainer");
+        container.innerHTML = "";
+        const deptMap = new Map(sanitizeDepartmentList(appState.departments).map(d => [d.id, d]));
+        const docs = appState.clubDocuments.slice().sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+        if (!docs.length) { container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem;">Keine zentralen Vereinsdokumente vorhanden.</p>'; return; }
+        docs.forEach(doc => {
+            const row = document.createElement("div"); row.className = "download-item";
+            const scopeHtml = doc.allDepartments
+                ? '<span class="doc-scope-pill">Alle Sparten</span>'
+                : (doc.departmentIds || []).map(id => `<span class="doc-scope-pill">${escapeHtml(resolveDepartmentLabel(deptMap, id))}</span>`).join("");
+            row.innerHTML = `<div><div class="download-title">${escapeHtml(doc.title || doc.fileName)}</div><div class="download-meta">${scopeHtml} · Gültig bis ${formatDateDE(doc.expiresAt)}</div></div>`;
+            const actions = document.createElement("div"); actions.className = "download-actions";
+            const openBtn = document.createElement("button"); openBtn.type = "button"; openBtn.className = "btn btn-primary"; openBtn.textContent = "Öffnen";
+            openBtn.onclick = () => openClubDocPreview(doc);
+            const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger"; delBtn.textContent = "Löschen";
+            delBtn.onclick = async () => {
+                if (!confirm(`Dokument „${doc.title || doc.fileName}“ wirklich löschen?`)) return;
+                appState.clubDocuments = appState.clubDocuments.filter(d => d.id !== doc.id);
+                saveState(); renderClubDocuments();
+                const clubId = getActiveClubId();
+                if (clubId) { try { await dbDelete(`/clubs/${clubId}/documents/${doc.id}`); } catch {} }
+            };
+            actions.append(openBtn, delBtn); row.appendChild(actions); container.appendChild(row);
+        });
+    }
+
+    async function syncClubSettingsFromFirebase() {
+        const clubId = getActiveClubId();
+        if (!clubId) return;
+        try {
+            const club = await dbGet(`/clubs/${clubId}`);
+            if (!club || typeof club !== "object") return;
+            if (club.name) appState.clubName = String(club.name).trim();
+            const remoteProfile = club.clubProfile && typeof club.clubProfile === "object"
+                ? club.clubProfile
+                : {
+                    name: club.name || appState.clubName,
+                    shortForm: club.shortName || "",
+                    city: club.city || ""
+                };
+            appState.clubProfile = sanitizeClubProfile(remoteProfile, appState.clubName);
+            if (club.logoDataUrl) appState.logoDataUrl = club.logoDataUrl;
+            else if (club.settings?.logoDataUrl) appState.logoDataUrl = club.settings.logoDataUrl;
+            const remoteTheme = club.theme || club.settings?.theme;
+            if (remoteTheme && VALID_THEMES.has(remoteTheme)) { appState.theme = remoteTheme; applyClubTheme(remoteTheme, clubId); }
+            if (club.departments && typeof club.departments === "object") {
+                const rawDepts = Array.isArray(club.departments)
+                    ? club.departments
+                    : Object.entries(club.departments).map(([k, v]) => (v && typeof v === "object" ? { id: v.id || k, ...v } : { id: k, name: String(v) }));
+                appState.departments = sanitizeDepartmentList(rawDepts);
+            }
+            if (Array.isArray(club.halls)) appState.halls = club.halls;
+            else if (club.halls && typeof club.halls === "object") appState.halls = Object.values(club.halls).filter(Boolean);
+            if (club.trainingSchedules && typeof club.trainingSchedules === "object") {
+                const rawSchedules = Array.isArray(club.trainingSchedules) ? club.trainingSchedules : Object.values(club.trainingSchedules);
+                appState.trainingSchedules = rawSchedules.filter(Boolean).slice().sort(compareTrainingSchedules);
+            }
+            if (club.documents && typeof club.documents === "object") {
+                appState.clubDocuments = Array.isArray(club.documents) ? club.documents : Object.values(club.documents);
+            }
+            saveState();
+            renderClubProfile(); renderLogoAndTheme(); renderDepartmentsManageList(); renderHalls();
+            renderScheduleSelects(); renderHallWeekCalendar(); renderTrainingSchedules(); renderClubDocuments();
+            setTimeout(notifyHostHeight, 100);
+        } catch (err) { console.warn("Firebase-Sync Vereinsdaten fehlgeschlagen:", err); }
+    }
+
+    renderClubProfile();
+    renderLogoAndTheme();
+    switchTab("verwaltung");
+    syncClubSettingsFromFirebase();
+</script>
+</body>
+</html>
