@@ -106,6 +106,23 @@
             font-size: 0.92rem;
         }
 
+        .team-filter-select {
+            padding: 0.42rem 0.65rem;
+            border-radius: 8px;
+            border: 1px solid var(--crest-border);
+            background: var(--bg-surface);
+            color: var(--text-main);
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .team-filter-select.has-selection {
+            background: #fef08a;
+            border-color: #ca8a04;
+            color: #713f12;
+        }
+
         .view-btn.btn-active,
         .view-btn.btn-active:hover,
         #exportBtn {
@@ -261,6 +278,17 @@
         .day-cell:last-child { border-right: none; }
         .day-cell.other-month { background: var(--crest-soft); opacity: 0.65; }
         .day-cell.today { background: var(--crest-soft); box-shadow: inset 0 0 0 2px var(--crest-primary); }
+        .day-cell.sperrtermin-highlight {
+            background: #fef9c3 !important;
+            box-shadow: inset 0 0 0 2px #eab308;
+        }
+        .week-row.sperrtermin-highlight {
+            background: #fef9c3 !important;
+            box-shadow: inset 4px 0 0 #ca8a04;
+        }
+        .day-view.sperrtermin-highlight {
+            background: #fef9c3 !important;
+        }
         .day-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 0.2rem; flex-shrink: 0; }
         .day-number { font-size: clamp(0.68rem, 11cqi, 0.82rem); font-weight: 700; color: var(--text-main); }
         .today .day-number { color: var(--crest-primary); }
@@ -310,6 +338,11 @@
             background: var(--danger-soft, #fef2f2);
             border-color: var(--danger-bg, #dc2626);
             color: var(--danger-hover, #991b1b);
+        }
+        .event-sperre-team {
+            background: #fef08a !important;
+            border-color: #ca8a04 !important;
+            color: #713f12 !important;
         }
 
         .day-modal-list { display: flex; flex-direction: column; gap: 0.55rem; }
@@ -513,6 +546,9 @@
         <div class="toolbar-group">
             <button type="button" class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
             <button type="button" class="btn" id="exportBtn">Export</button>
+            <select id="calendarTeamFilter" class="team-filter-select hidden" title="Sperrtermine" aria-label="Sperrtermine nach Mannschaft filtern">
+                <option value="">Mannschaft wählen…</option>
+            </select>
         </div>
         <div class="toolbar-group">
             <button type="button" class="btn" id="prevBtn">◀</button>
@@ -531,6 +567,7 @@
         <span class="legend-item"><span class="legend-dot" style="background:var(--success-soft); border-color:var(--success-bg);"></span>Heimspiel</span>
         <span class="legend-item"><span class="legend-dot" style="background:#fefce8; border-color:#ca8a04;"></span>Auswärtsspiel</span>
         <span class="legend-item"><span class="legend-dot" style="background:var(--danger-soft); border-color:var(--danger-bg);"></span>Halle gesperrt</span>
+        <span class="legend-item hidden" id="legendTeamSperrtermine"><span class="legend-dot" style="background:#fef08a; border-color:#ca8a04;"></span>Sperrtermine (Mannschaft)</span>
     </div>
 
     <main class="cal-main">
@@ -646,6 +683,7 @@
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const USER_SESSION_KEY = "teamplay_user_session";
     const STORAGE_KEY = "termine_local_v1";
+    const DEFAULT_DEPARTMENT_ID = "allgemein";
     const VALID_THEMES = new Set(["blue", "yellow", "green", "red", "brown", "purple", "magenta"]);
 
     const dayNamesShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -658,6 +696,8 @@
     let hostScrollTop = 0;
     let hostViewportHeight = 0;
     let hostFrameTop = 0;
+    let hostAllowedMenuItems = null;
+    let hostEffectiveRole = "";
 
     function computeModalTopOffset() {
         const rect = document.documentElement.getBoundingClientRect();
@@ -706,6 +746,13 @@
             if (typeof data.viewportHeight === "number") hostViewportHeight = data.viewportHeight;
             if (typeof data.frameTop === "number") hostFrameTop = data.frameTop;
             applyModalOffsetToOpenModals();
+        }
+        if (data.type === "teamplay:refresh" || data.type === "teamplay:rolesSynced" || data.type === "teamplay:permissions") {
+            if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
+            if (Array.isArray(data.allowedMenuItems)) hostAllowedMenuItems = data.allowedMenuItems;
+            else if (Array.isArray(data.menuItems)) hostAllowedMenuItems = data.menuItems;
+            syncCaptainSperrtermineVisibility();
+            render();
         }
     });
 
@@ -828,6 +875,17 @@
         return String(loadUserSession()?.clubId || "").trim();
     }
 
+    function getActiveDepartmentId() {
+        const params = new URLSearchParams(window.location.search);
+        const qDept = params.get("dept");
+        if (qDept) return String(qDept).trim();
+        const ctxDeptId = window.parent?.__activeDepartmentContext?.deptId
+            || window.parent?.__activeDepartmentContext?.departmentId
+            || window.__activeDepartmentContext?.deptId;
+        if (ctxDeptId) return String(ctxDeptId).trim();
+        return DEFAULT_DEPARTMENT_ID;
+    }
+
     function getActiveClubName() {
         const session = loadUserSession();
         return String(session?.clubName || window.parent?.__activeDepartmentContext?.clubName || "Verein").trim() || "Verein";
@@ -841,6 +899,26 @@
         const clubId = getActiveClubId();
         const role = session?.memberships?.[clubId]?.role || session?.role || window.parent?.__activeDepartmentContext?.role || "admin";
         return ["admin", "captain", "reader"].includes(role) ? role : "admin";
+    }
+
+    function canSeeCaptainMenu() {
+        const allowedList = hostAllowedMenuItems || window.parent?.__allowedMenuItems;
+        if (Array.isArray(allowedList)) {
+            return allowedList.some(item => String(item || "").trim().toLowerCase().includes("kapit"));
+        }
+        const deptId = getActiveDepartmentId();
+        const session = loadUserSession();
+        const clubId = getActiveClubId();
+        const candidates = [
+            hostEffectiveRole,
+            window.parent?.__activeDepartmentContext?.deptRole,
+            session?.departmentRoles?.[deptId],
+            session?.memberships?.[clubId]?.role,
+            session?.role,
+            currentRole
+        ].map(r => String(r || "").trim().toLowerCase());
+
+        return candidates.some(r => ["captain", "kapitän", "kapitaen", "admin"].includes(r));
     }
 
     function getProfileData() {
@@ -917,10 +995,13 @@
     }
 
     let clubId = getActiveClubId();
+    let activeDepartmentId = getActiveDepartmentId();
     let clubName = getActiveClubName();
     let currentRole = getCurrentRole();
     let profileData = getProfileData();
-    let teams = ["1. Herren", "2. Herren", "1. Jugend"];
+    let teams = [];
+    let teamSperrtermine = [];
+    let selectedCalendarTeam = "";
     let events = [];
     let currentView = "week";
     let activeCalendarSubTab = "upcoming";
@@ -928,20 +1009,53 @@
     let activePreviewBlobUrl = null;
     let previewToken = 0;
 
+    function normalizeTeamNames(raw) {
+        if (!raw) return [];
+        const arr = Array.isArray(raw) ? raw : Object.values(raw);
+        return arr
+            .map(t => typeof t === "string" ? t.trim() : String(t?.name || t?.team || "").trim())
+            .filter(Boolean);
+    }
+
+    function normalizeSperrtermine(raw, deptId) {
+        const list = [];
+        if (!raw) return list;
+        const arr = Array.isArray(raw) ? raw : Object.entries(raw).map(([id, val]) => ({ id, ...(val && typeof val === "object" ? val : {}) }));
+        arr.forEach((item) => {
+            if (!item || typeof item !== "object") return;
+            const itemDept = String(item.departmentId || item.deptId || deptId || DEFAULT_DEPARTMENT_ID).trim();
+            if (deptId && item.departmentId && itemDept !== deptId) return;
+            const startDate = String(item.startDate || item.dateFrom || item.from || item.date || "").trim();
+            const endDate = String(item.endDate || item.dateTo || item.to || item.date || startDate).trim();
+            if (!startDate) return;
+            const team = String(item.team || item.teamName || item.mannschaft || "").trim();
+            const reason = String(item.reason || item.title || item.note || item.label || "Sperrtermin").trim();
+            list.push({
+                id: item.id || `${startDate}_${team}`,
+                team,
+                startDate,
+                endDate: endDate || startDate,
+                reason
+            });
+        });
+        return list;
+    }
+
     function loadLocalEvents() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return;
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed.events)) events = parsed.events;
-            if (Array.isArray(parsed.teams) && parsed.teams.length) teams = parsed.teams;
+            if (Array.isArray(parsed.teams)) teams = normalizeTeamNames(parsed.teams);
+            if (Array.isArray(parsed.teamSperrtermine)) teamSperrtermine = parsed.teamSperrtermine;
             if (parsed.clubName) clubName = parsed.clubName;
         } catch (_) {}
     }
 
     function saveLocalEvents() {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ clubId, clubName, teams, events }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ clubId, clubName, teams, teamSperrtermine, events }));
         } catch (_) {}
     }
 
@@ -973,6 +1087,29 @@
             .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
     }
 
+    function getTeamSperrtermineForDate(isoDate) {
+        if (!canSeeCaptainMenu() || !selectedCalendarTeam) return [];
+        const targetTeam = selectedCalendarTeam.trim().toLowerCase();
+        const fromDedicated = teamSperrtermine.filter((sp) => {
+            if (!sp || !sp.startDate) return false;
+            const end = sp.endDate || sp.startDate;
+            if (isoDate < sp.startDate || isoDate > end) return false;
+            const spTeam = String(sp.team || "").trim().toLowerCase();
+            return !spTeam || spTeam === targetTeam;
+        });
+        if (fromDedicated.length) return fromDedicated;
+
+        return events
+            .filter(ev => ev && ev.type === "Sperre" && ev.date === isoDate && String(ev.team || "").trim().toLowerCase() === targetTeam)
+            .map(ev => ({
+                id: ev.id,
+                team: ev.team,
+                startDate: ev.date,
+                endDate: ev.endDate || ev.date,
+                reason: ev.note || ev.opponent || "Sperrtermin"
+            }));
+    }
+
     function isHallBlocked(dateISO, startTime) {
         return events.some(
             ev => ev.type === "Sperre"
@@ -995,6 +1132,52 @@
         if (prev && teams.includes(prev)) sel.value = prev;
     }
 
+    function syncCalendarTeamFilterSelect() {
+        const sel = document.getElementById("calendarTeamFilter");
+        const legendItem = document.getElementById("legendTeamSperrtermine");
+        const allowed = canSeeCaptainMenu();
+
+        sel.classList.toggle("hidden", !allowed);
+        if (!allowed) {
+            selectedCalendarTeam = "";
+            sel.value = "";
+            sel.classList.remove("has-selection");
+            legendItem.classList.add("hidden");
+            return;
+        }
+
+        const prev = selectedCalendarTeam;
+        sel.innerHTML = '<option value="">Mannschaft wählen…</option>';
+        teams.forEach((t) => {
+            const opt = document.createElement("option");
+            opt.value = t;
+            opt.textContent = t;
+            sel.appendChild(opt);
+        });
+
+        if (prev && teams.includes(prev)) {
+            sel.value = prev;
+            selectedCalendarTeam = prev;
+        } else {
+            sel.value = "";
+            selectedCalendarTeam = "";
+        }
+
+        const hasSelection = Boolean(selectedCalendarTeam);
+        sel.classList.toggle("has-selection", hasSelection);
+        legendItem.classList.toggle("hidden", !hasSelection);
+    }
+
+    function syncCaptainSperrtermineVisibility() {
+        syncCalendarTeamFilterSelect();
+    }
+
+    document.getElementById("calendarTeamFilter").addEventListener("change", (e) => {
+        selectedCalendarTeam = String(e.target.value || "").trim();
+        syncCalendarTeamFilterSelect();
+        render();
+    });
+
     function switchCalendarSubTab(subTab) {
         activeCalendarSubTab = subTab === "calendar" ? "calendar" : "upcoming";
         document.querySelectorAll("[data-calendar-tab]").forEach((btn) => {
@@ -1007,7 +1190,10 @@
         document.title = activeCalendarSubTab === "calendar" ? "Termine – Kalender" : "Termine – Anstehende Termine";
 
         if (activeCalendarSubTab === "upcoming") renderUpcomingEvents();
-        else render();
+        else {
+            syncCaptainSperrtermineVisibility();
+            render();
+        }
         setTimeout(notifyHostHeight, 60);
     }
 
@@ -1022,17 +1208,30 @@
 
     function openDayEventsModal(isoDate) {
         const dayEvents = getEventsForDate(isoDate);
+        const daySperrtermine = getTeamSperrtermineForDate(isoDate);
         dayEventsModalTitle.textContent = `Termine am ${formatDateDE(isoDate)}`;
-        dayEventsModalMeta.textContent = `${dayEvents.length} ${dayEvents.length === 1 ? "Termin" : "Termine"}`;
+        dayEventsModalMeta.textContent = `${dayEvents.length + daySperrtermine.length} ${dayEvents.length + daySperrtermine.length === 1 ? "Eintrag" : "Einträge"}`;
         dayEventsModalList.innerHTML = "";
 
-        if (!dayEvents.length) {
+        if (!dayEvents.length && !daySperrtermine.length) {
             const empty = document.createElement("p");
             empty.style.color = "var(--text-muted)";
             empty.style.fontSize = "0.9rem";
             empty.textContent = "Keine Termine für diesen Tag eingetragen.";
             dayEventsModalList.appendChild(empty);
         } else {
+            daySperrtermine.forEach((sp) => {
+                const item = document.createElement("div");
+                item.className = "day-modal-item event-sperre-team";
+                const top = document.createElement("div");
+                top.className = "day-modal-item-top";
+                const title = document.createElement("span");
+                title.textContent = `Sperrtermin (${selectedCalendarTeam}): ${sp.reason || "Gesperrt"}`;
+                top.appendChild(title);
+                item.appendChild(top);
+                dayEventsModalList.appendChild(item);
+            });
+
             dayEvents.forEach((ev) => {
                 const item = document.createElement("div");
                 item.className = "day-modal-item";
@@ -1129,6 +1328,20 @@
         });
     }
 
+    function createTeamSperrterminElement(sp) {
+        const div = document.createElement("div");
+        div.className = "event-ticket event-sperre-team";
+        const label = document.createElement("span");
+        label.className = "event-team";
+        label.textContent = `Sperrtermin: ${sp.reason || selectedCalendarTeam}`;
+        div.appendChild(label);
+        div.onclick = (e) => {
+            e.stopPropagation();
+            openDayEventsModal(sp.startDate);
+        };
+        return div;
+    }
+
     function createEventElement(ev, mode = "short") {
         const div = document.createElement("div");
         div.className = "event-ticket";
@@ -1161,6 +1374,7 @@
     }
 
     function render() {
+        syncCaptainSperrtermineVisibility();
         const container = document.getElementById("calendarContainer");
         container.innerHTML = "";
         document.querySelectorAll(".view-btn").forEach(btn => btn.classList.toggle("btn-active", btn.dataset.view === currentView));
@@ -1184,9 +1398,12 @@
             const d = new Date(monday);
             d.setDate(monday.getDate() + i);
             const iso = formatDateISO(d);
+            const daySperrtermine = getTeamSperrtermineForDate(iso);
 
             const row = document.createElement("div");
-            row.className = "week-row" + (iso === todayISO ? " today" : "");
+            row.className = "week-row"
+                + (iso === todayISO ? " today" : "")
+                + (daySperrtermine.length ? " sperrtermin-highlight" : "");
 
             const label = document.createElement("div");
             label.className = "week-day-label";
@@ -1194,6 +1411,7 @@
 
             const evBox = document.createElement("div");
             evBox.className = "week-row-events";
+            daySperrtermine.forEach(sp => evBox.appendChild(createTeamSperrterminElement(sp)));
             getEventsForDate(iso).forEach(ev => evBox.appendChild(createEventElement(ev, "full")));
 
             row.append(label, evBox);
@@ -1220,8 +1438,13 @@
             const d = new Date(startDay);
             d.setDate(startDay.getDate() + i);
             const iso = formatDateISO(d);
+            const daySperrtermine = getTeamSperrtermineForDate(iso);
+
             const cell = document.createElement("div");
-            cell.className = "day-cell" + (d.getMonth() !== month ? " other-month" : "") + (iso === todayISO ? " today" : "");
+            cell.className = "day-cell"
+                + (d.getMonth() !== month ? " other-month" : "")
+                + (iso === todayISO ? " today" : "")
+                + (daySperrtermine.length ? " sperrtermin-highlight" : "");
 
             const top = document.createElement("div");
             top.className = "day-cell-top";
@@ -1231,6 +1454,7 @@
             top.appendChild(num);
             cell.appendChild(top);
 
+            daySperrtermine.forEach(sp => cell.appendChild(createTeamSperrterminElement(sp)));
             getEventsForDate(iso).forEach(ev => cell.appendChild(createEventElement(ev, "short")));
             cell.onclick = () => {
                 if (canEditEvents()) openNewModal(iso);
@@ -1243,9 +1467,10 @@
 
     function renderDay(container) {
         const iso = formatDateISO(currentDate);
+        const daySperrtermine = getTeamSperrtermineForDate(iso);
         document.getElementById("periodLabel").textContent = `${currentDate.getDate()}. ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
         const view = document.createElement("div");
-        view.className = "day-view";
+        view.className = "day-view" + (daySperrtermine.length ? " sperrtermin-highlight" : "");
 
         const header = document.createElement("div");
         header.className = "day-view-header";
@@ -1257,8 +1482,9 @@
 
         const list = document.createElement("div");
         list.className = "day-view-events";
+        daySperrtermine.forEach(sp => list.appendChild(createTeamSperrterminElement(sp)));
         const dayEvents = getEventsForDate(iso);
-        if (!dayEvents.length) {
+        if (!dayEvents.length && !daySperrtermine.length) {
             const empty = document.createElement("p");
             empty.style.color = "var(--text-muted)";
             empty.style.fontSize = "0.9rem";
@@ -1739,6 +1965,7 @@
 
     async function syncEventsFromFirebase() {
         clubId = getActiveClubId();
+        activeDepartmentId = getActiveDepartmentId();
         clubName = getActiveClubName();
         currentRole = getCurrentRole();
         profileData = getProfileData();
@@ -1749,6 +1976,7 @@
             || "blue";
         applyClubTheme(cachedTheme, clubId);
         syncCreateButtonsVisibility();
+        syncCaptainSperrtermineVisibility();
         renderTeamSelect();
         renderUpcomingEvents();
         render();
@@ -1765,10 +1993,24 @@
                 if (clubSnap.info?.name || clubSnap.name) clubName = String(clubSnap.info?.name || clubSnap.name).trim();
                 const remoteTheme = clubSnap.theme || clubSnap.settings?.theme;
                 if (remoteTheme && VALID_THEMES.has(remoteTheme)) applyClubTheme(remoteTheme, clubId);
-                if (clubSnap.teams) {
-                    const arr = Array.isArray(clubSnap.teams) ? clubSnap.teams : Object.values(clubSnap.teams);
-                    const names = arr.map(t => typeof t === "string" ? t.trim() : String(t?.name || "").trim()).filter(Boolean);
-                    if (names.length) teams = names;
+
+                const deptObj = clubSnap.departments?.[activeDepartmentId]
+                    || clubSnap.departments?.[DEFAULT_DEPARTMENT_ID]
+                    || null;
+                const deptTeams = normalizeTeamNames(deptObj?.teams);
+                const clubTeams = normalizeTeamNames(clubSnap.teams);
+                if (deptTeams.length) teams = deptTeams;
+                else if (clubTeams.length) teams = clubTeams;
+
+                const rawSperr = deptObj?.sperrtermine
+                    || deptObj?.blockedDates
+                    || clubSnap.sperrtermine
+                    || clubSnap.blockedDates
+                    || null;
+                teamSperrtermine = normalizeSperrtermine(rawSperr, activeDepartmentId);
+
+                if (profileData.uid && clubSnap.users?.[profileData.uid]?.departmentRoles?.[activeDepartmentId]) {
+                    hostEffectiveRole = String(clubSnap.users[profileData.uid].departmentRoles[activeDepartmentId]).trim();
                 }
             }
 
@@ -1780,6 +2022,7 @@
 
             saveLocalEvents();
             syncCreateButtonsVisibility();
+            syncCaptainSperrtermineVisibility();
             renderTeamSelect();
             renderUpcomingEvents();
             render();
