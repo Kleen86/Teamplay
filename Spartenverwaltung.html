@@ -1110,7 +1110,7 @@
         const canBlock = canBlockMembers();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
         document.getElementById("pendingScopeNote").innerHTML =
-            `Zeigt alle offenen Beitrittsanfragen aus <code>departments/${escapeHtml(activeDepartmentId)}/joinRequests</code> für <strong>${escapeHtml(deptLabel)}</strong>. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er gesperrt.`;
+            `Zeigt alle offenen Beitrittsanfragen aus der Sparte <strong>${escapeHtml(deptLabel)}</strong>. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er gesperrt.`;
 
         const entries = getPendingEntriesForDepartment();
         if (!entries.length) {
