@@ -401,11 +401,6 @@
         .modal.modal-preview { max-width: 920px; height: 88vh; display: flex; flex-direction: column; }
         .preview-frame-wrap.pdf-mode { flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 0.75rem; }
 
-        .modal-overlay.open {
-            align-items: flex-start;
-            padding-top: var(--modal-top-offset, 3.5rem);
-        }
-
         .pdf-export-wrapper {
             display: none;
             position: fixed;
@@ -530,6 +525,25 @@
             .month-grid { grid-template-rows: 32px repeat(6, 98px); }
             .day-cell { padding: 0.24rem; }
             .modal.modal-preview { height: 92vh; padding: 1rem; }
+        }
+
+        /* Modal-Scrolling & Viewport-Fix (überschreibt styles.css) */
+        .modal-overlay.open {
+            position: fixed !important;
+            inset: 0 !important;
+            display: flex !important;
+            align-items: flex-start !important;
+            justify-content: center !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
+            padding: clamp(1rem, 4vh, 2.5rem) 0.75rem 2rem !important;
+            z-index: 999 !important;
+        }
+        .modal-overlay.open .modal {
+            margin: 0 auto !important;
+            max-height: calc(100dvh - 3rem) !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
         }
     </style>
 </head>
@@ -723,12 +737,8 @@
     let membersLookup = {};
 
     function computeModalTopOffset() {
-        const rect = document.documentElement.getBoundingClientRect();
-        const frameTop = hostFrameTop || rect.top || 0;
         const viewportH = hostViewportHeight || window.innerHeight || 800;
-        const visibleTopInFrame = Math.max(0, -frameTop + hostScrollTop);
-        const target = Math.max(24, Math.min(visibleTopInFrame + Math.min(96, viewportH * 0.12), Math.max(24, (document.body?.scrollHeight || 600) - 240)));
-        return `${Math.round(target)}px`;
+        return `${Math.round(Math.max(16, Math.min(48, viewportH * 0.05)))}px`;
     }
 
     function applyModalOffsetToOpenModals() {
@@ -751,6 +761,8 @@
         if (!modalEl) return;
         modalEl.style.setProperty("--modal-top-offset", computeModalTopOffset());
         modalEl.classList.add("open");
+        const innerModal = modalEl.querySelector(".modal");
+        if (innerModal) innerModal.scrollTop = 0;
         notifyHostModalState(true);
     }
 
