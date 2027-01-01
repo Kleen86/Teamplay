@@ -358,6 +358,7 @@
     let hostViewportHeight = 0;
     let hostFrameTop = 0;
     let isReadOnlyEmbed = new URLSearchParams(window.location.search).get("readonly") === "1";
+    let hostPermissionMatrix = null;
 
     function computeModalTopOffset() {
         const rect = document.documentElement.getBoundingClientRect();
@@ -403,6 +404,11 @@
         if (!data || typeof data !== "object") return;
         if (data.type === "teamplay:refresh" && typeof data.readOnly === "boolean") {
             isReadOnlyEmbed = data.readOnly;
+        }
+        if (data.type === "teamplay:permissions" || data.type === "teamplay:permissionMatrix") {
+            hostPermissionMatrix = data.permissions || data.matrix || data.data || null;
+            renderPendingRequests();
+            renderMembers();
         }
         if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
             if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
@@ -625,6 +631,59 @@
         return ["admin", "vorstand", "spartenleiter"].includes(currentRole);
     }
 
+    function hasMatrixPermission(matrixObj, keyList) {
+        if (!matrixObj || typeof matrixObj !== "object") return null;
+        for (const k of keyList) {
+            if (Object.prototype.hasOwnProperty.call(matrixObj, k)) {
+                const val = matrixObj[k];
+                if (typeof val === "boolean") return val;
+                if (val && typeof val === "object" && typeof val.allowed === "boolean") return val.allowed;
+            }
+        }
+        return null;
+    }
+
+    function canApproveJoinRequests() {
+        if (isReadOnlyEmbed) return false;
+
+        const approvalKeys = [
+            "joinRequests",
+            "approveJoinRequests",
+            "membershipApproval",
+            "beitrittsfreigaben",
+            "beitrittsfreigabe",
+            "memberApprovals",
+            "approvals"
+        ];
+
+        const hostMatrix = hostPermissionMatrix || window.parent?.__permissionMatrix || window.parent?.permissionMatrix || null;
+        if (hostMatrix && typeof hostMatrix === "object") {
+            const deptMatrix = hostMatrix.departments?.[activeDepartmentId] || hostMatrix[activeDepartmentId] || null;
+            const fromDept = hasMatrixPermission(deptMatrix?.permissions || deptMatrix?.rights || deptMatrix, approvalKeys);
+            if (fromDept !== null) return fromDept;
+            const fromRoot = hasMatrixPermission(hostMatrix.permissions || hostMatrix.rights || hostMatrix, approvalKeys);
+            if (fromRoot !== null) return fromRoot;
+        }
+
+        const userPerm = permissionsMap?.[currentUserUid];
+        if (userPerm && typeof userPerm === "object") {
+            const deptPerm = userPerm.departments?.[activeDepartmentId] || userPerm.scopes?.[activeDepartmentId] || null;
+            const fromDeptPerm = hasMatrixPermission(
+                deptPerm?.permissions || deptPerm?.rights || deptPerm?.matrix || deptPerm,
+                approvalKeys
+            );
+            if (fromDeptPerm !== null) return fromDeptPerm;
+
+            const fromUserPerm = hasMatrixPermission(
+                userPerm.permissions || userPerm.rights || userPerm.matrix || userPerm,
+                approvalKeys
+            );
+            if (fromUserPerm !== null) return fromUserPerm;
+        }
+
+        return canManageDepartmentPermissions();
+    }
+
     function getActiveDepartmentObj() {
         return departments.find(d => d.id === activeDepartmentId) || {
             id: DEFAULT_DEPARTMENT_ID,
@@ -676,11 +735,76 @@
         return ordered;
     }
 
+    function isUserPendingForDepartment(uid, deptId = activeDepartmentId) {
+        if (pendingRequestsMap?.[uid] && pendingRequestsMap[uid].status === "pending") {
+            if (normalizeRequestScope(pendingRequestsMap[uid]) === deptId) return true;
+        }
+        const u = usersMap?.[uid] || {};
+        const permDept = permissionsMap?.[uid]?.departments?.[deptId] || {};
+        const deptMember = deptMembersMap?.[deptId]?.[uid] || {};
+        const userStatus = String(u.status || "").toLowerCase();
+        const deptStatus = String(u.departmentStatus?.[deptId] || "").toLowerCase();
+        const deptRoleStatus = String(u.departmentRoles?.[deptId] || "").toLowerCase();
+        const permStatus = String(permDept.status || "").toLowerCase();
+        const memberStatus = String(deptMember.status || "").toLowerCase();
+
+        if (
+            userStatus === "pending" ||
+            u.approved === false ||
+            deptStatus === "pending" ||
+            deptRoleStatus === "pending" ||
+            permStatus === "pending" ||
+            memberStatus === "pending"
+        ) {
+            return true;
+        }
+        return false;
+    }
+
+    function isApprovedDepartmentMember(uid, deptId = activeDepartmentId) {
+        if (isUserPendingForDepartment(uid, deptId)) return false;
+        const deptMembers = deptMembersMap?.[deptId] || {};
+        const deptEntry = deptMembers[uid];
+        const permDept = permissionsMap?.[uid]?.departments?.[deptId];
+        const u = usersMap?.[uid] || {};
+
+        if (deptEntry && typeof deptEntry === "object") {
+            const st = String(deptEntry.status || "approved").toLowerCase();
+            if (st !== "pending" && st !== "rejected") return true;
+        }
+        if (permDept && typeof permDept === "object") {
+            const st = String(permDept.status || "").toLowerCase();
+            if (st === "approved") return true;
+        }
+        if (String(u.departmentStatus?.[deptId] || "").toLowerCase() === "approved") return true;
+        return false;
+    }
+
     function getActiveDepartmentMembers() {
         const merged = new Map();
         const deptMembers = deptMembersMap?.[activeDepartmentId] || {};
+
+        Object.entries(deptMembers).forEach(([uid, deptEntry]) => {
+            if (!deptEntry || typeof deptEntry !== "object") return;
+            if (!isApprovedDepartmentMember(uid, activeDepartmentId)) return;
+            const userEntry = usersMap?.[uid] || {};
+            const clubMember = membersMap?.[uid] || {};
+            const deptRole = resolveDepartmentRole(uid, activeDepartmentId);
+            const resolvedTeam = deptEntry.team ?? userEntry.team ?? userEntry.teams?.[activeDepartmentId] ?? clubMember.team ?? "";
+            merged.set(uid, {
+                ...clubMember,
+                ...userEntry,
+                ...deptEntry,
+                uid,
+                email: deptEntry.email || userEntry.email || clubMember.email || uid,
+                role: deptRole,
+                team: resolvedTeam
+            });
+        });
+
         Object.entries(usersMap || {}).forEach(([uid, userEntry]) => {
-            if (!userEntry || typeof userEntry !== "object") return;
+            if (!userEntry || typeof userEntry !== "object" || merged.has(uid)) return;
+            if (!isApprovedDepartmentMember(uid, activeDepartmentId)) return;
             const deptEntry = deptMembers[uid] || {};
             const clubMember = membersMap?.[uid] || {};
             const deptRole = resolveDepartmentRole(uid, activeDepartmentId);
@@ -695,6 +819,7 @@
                 team: resolvedTeam
             });
         });
+
         return merged;
     }
 
@@ -730,11 +855,11 @@
         const deptObj = getActiveDepartmentObj();
         const deptLabel = `${deptObj.icon || DEFAULT_DEPARTMENT_ICON} ${deptObj.name}`;
         document.getElementById("membersHeading").textContent = `Mitglieder, Rollen und Mannschaftszugehörigkeit (${deptLabel})`;
-        document.getElementById("membersScopeNote").innerHTML = `Zeigt alle Mitglieder der Sparte mit ihrer Rolle und der Mannschaftszugehörigkeit. Die Rolle gilt nur für diese Sparte und ist hier schreibgeschützt.`;
+        document.getElementById("membersScopeNote").innerHTML = `Zeigt alle freigegebenen Mitglieder der Sparte mit ihrer Rolle und der Mannschaftszugehörigkeit. Neu registrierte Nutzer erscheinen zuerst unter <strong>Offene Beitrittsanfragen</strong>.`;
 
         const entries = Array.from(getActiveDepartmentMembers().entries());
         if (!entries.length) {
-            tbody.innerHTML = `<tr><td colspan="4">Keine Nutzer in clubs/${escapeHtml(clubId || "{clubId}")}/users gefunden.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="4">Noch keine freigegebenen Mitglieder in dieser Sparte.</td></tr>`;
             return;
         }
 
@@ -856,6 +981,18 @@
             }
         });
 
+        Object.entries(deptMembersMap?.[activeDepartmentId] || {}).forEach(([uid, dm]) => {
+            if (!dm || typeof dm !== "object") return;
+            if (String(dm.status || "").toLowerCase() === "pending" && !merged.has(uid)) {
+                merged.set(uid, {
+                    uid,
+                    email: dm.email || usersMap?.[uid]?.email || uid,
+                    status: "pending",
+                    source: "departmentMembers"
+                });
+            }
+        });
+
         return Array.from(merged.entries());
     }
 
@@ -864,8 +1001,11 @@
         if (!tbody) return;
         tbody.innerHTML = "";
         const deptLabel = getDepartmentLabel(activeDepartmentId);
+        const canApprove = canApproveJoinRequests();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
-        document.getElementById("pendingScopeNote").innerHTML = `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Freigegebene Nutzer erhalten zunächst die Rolle <strong>Leser</strong>.`;
+        document.getElementById("pendingScopeNote").innerHTML = canApprove
+            ? `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Freigegebene Nutzer erhalten zunächst die Rolle <strong>Leser</strong> und werden danach in die Mitgliederliste aufgenommen.`
+            : `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Für die Freigabe wird das Recht <strong>Beitrittsfreigaben</strong> aus der Berechtigungsmatrix benötigt.`;
 
         const entries = getPendingEntriesForDepartment();
         if (!entries.length) {
@@ -883,15 +1023,20 @@
             appBtn.type = "button";
             appBtn.className = "btn btn-success member-delete-btn";
             appBtn.textContent = "Freigeben";
+            appBtn.disabled = !canApprove;
             appBtn.onclick = async () => {
-                if (!canManageDepartmentPermissions() || !clubId) return;
+                if (!canApproveJoinRequests() || !clubId) {
+                    setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
+                    return;
+                }
                 const approvedAt = Date.now();
                 const nowIso = new Date(approvedAt).toISOString();
                 await dbPatch("", {
                     [`/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`]: {
-                        uid, email: reqData.email || "", role: "reader", departmentId: activeDepartmentId, approvedBy: currentUserUid, joinedAt: approvedAt
+                        uid, email: reqData.email || "", role: "reader", status: "approved", departmentId: activeDepartmentId, approvedBy: currentUserUid, joinedAt: approvedAt
                     },
                     [`/clubs/${clubId}/users/${uid}/departmentRoles/${activeDepartmentId}`]: "reader",
+                    [`/clubs/${clubId}/users/${uid}/departmentStatus/${activeDepartmentId}`]: "approved",
                     [`/clubs/${clubId}/users/${uid}/status`]: "approved",
                     [`/clubs/${clubId}/users/${uid}/approved`]: true,
                     [`/clubs/${clubId}/permissions/${uid}/email`]: reqData.email || "",
@@ -910,12 +1055,20 @@
                         ...usersMap[uid],
                         status: "approved",
                         approved: true,
+                        departmentStatus: { ...(usersMap[uid].departmentStatus || {}), [activeDepartmentId]: "approved" },
                         departmentRoles: { ...(usersMap[uid].departmentRoles || {}), [activeDepartmentId]: "reader" }
                     };
                 }
+                permissionsMap[uid] = {
+                    ...(permissionsMap[uid] || {}),
+                    departments: {
+                        ...((permissionsMap[uid] || {}).departments || {}),
+                        [activeDepartmentId]: { role: "reader", status: "approved", updatedAt: nowIso }
+                    }
+                };
                 deptMembersMap[activeDepartmentId] = {
                     ...(deptMembersMap[activeDepartmentId] || {}),
-                    [uid]: { uid, email: reqData.email || "", role: "reader", departmentId: activeDepartmentId, joinedAt: approvedAt }
+                    [uid]: { uid, email: reqData.email || "", role: "reader", status: "approved", departmentId: activeDepartmentId, joinedAt: approvedAt }
                 };
                 renderPendingRequests();
                 renderMembers();
@@ -926,17 +1079,26 @@
             rejBtn.type = "button";
             rejBtn.className = "btn btn-danger member-delete-btn";
             rejBtn.textContent = "Ablehnen";
+            rejBtn.disabled = !canApprove;
             rejBtn.onclick = async () => {
-                if (!canManageDepartmentPermissions() || !clubId) return;
+                if (!canApproveJoinRequests() || !clubId) {
+                    setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
+                    return;
+                }
                 await dbDelete(`/clubs/${clubId}/joinRequests/${uid}`).catch(() => {});
                 await dbPatch(`/clubs/${clubId}/users/${uid}/departmentRoles`, { [activeDepartmentId]: null }).catch(() => {});
+                await dbPatch(`/clubs/${clubId}/users/${uid}/departmentStatus`, { [activeDepartmentId]: "rejected" }).catch(() => {});
+                await dbPatch(`/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`, null).catch(() => {});
                 await dbPatch(`/clubs/${clubId}/users/${uid}`, { status: "rejected" }).catch(() => {});
                 delete pendingRequestsMap[uid];
+                if (deptMembersMap?.[activeDepartmentId]) delete deptMembersMap[activeDepartmentId][uid];
                 if (usersMap?.[uid]) {
                     usersMap[uid].status = "rejected";
                     if (usersMap[uid].departmentRoles) delete usersMap[uid].departmentRoles[activeDepartmentId];
+                    if (usersMap[uid].departmentStatus) usersMap[uid].departmentStatus[activeDepartmentId] = "rejected";
                 }
                 renderPendingRequests();
+                renderMembers();
                 setFeedback("pendingFeedback", "Anfrage abgelehnt.");
             };
 
