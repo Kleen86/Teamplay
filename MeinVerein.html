@@ -257,39 +257,30 @@
             padding: 0.18rem 0.34rem !important;
             min-width: 22px;
         }
-        .training-attendees-preview {
-            margin-top: 0.45rem;
-            padding-top: 0.4rem;
-            border-top: 1px dashed var(--crest-border, #c6d8ec);
-            font-size: 0.76rem;
-            line-height: 1.35;
+        .attendees-modal-meta {
+            font-size: 0.84rem;
             color: var(--text-muted, #475569);
+            margin-bottom: 0.65rem;
+        }
+        .attendees-modal-list {
             display: flex;
             flex-wrap: wrap;
-            align-items: center;
-            gap: 0.25rem 0.35rem;
+            gap: 0.4rem;
+            margin-bottom: 0.75rem;
         }
-        .training-attendees-label {
-            font-weight: 700;
-            color: var(--crest-dark, #08437d);
-        }
-        .training-attendee-pill {
+        .attendee-chip {
             display: inline-flex;
             align-items: center;
-            padding: 0.08rem 0.42rem;
+            padding: 0.25rem 0.6rem;
             border-radius: 999px;
             background: var(--crest-soft, #eef4fa);
             border: 1px solid var(--crest-border, #c6d8ec);
             color: var(--text-main, #0f172a);
-            font-size: 0.73rem;
-        }
-        .training-attendee-pill.is-self {
-            font-weight: 700;
-            border-color: var(--crest-dark, #08437d);
+            font-size: 0.84rem;
+            font-weight: 600;
         }
         .birthday-next-banner {
-            padding: 0.65rem 0.8rem;
-            margin-bottom: 0.75rem;
+            padding: 0.75rem 0.9rem;
             border-radius: 10px;
             background: var(--crest-soft, #eef4fa);
             border: 1px solid var(--crest-border, #c6d8ec);
@@ -297,7 +288,7 @@
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 0.4rem 0.75rem;
+            gap: 0.45rem 0.85rem;
         }
         .birthday-next-label {
             font-size: 0.74rem;
@@ -307,12 +298,9 @@
             color: var(--crest-dark, #08437d);
         }
         .birthday-next-name {
-            font-size: 0.96rem;
+            font-size: 1.02rem;
             font-weight: 700;
             color: var(--text-main, #0f172a);
-        }
-        .birthday-row.is-next {
-            font-weight: 700;
         }
         .hall-day-row {
             display: flex !important;
@@ -404,7 +392,7 @@
     <section id="clubBirthdaysPanel" class="hidden">
         <div class="club-page-header">
             <div>
-                <h2>Nächste Geburtstage</h2>
+                <h2>Nächster Geburtstag</h2>
             </div>
         </div>
         <div class="birthday-card" id="birthdayCardContainer"></div>
@@ -1150,8 +1138,14 @@
 
     function renderAttendeesModal() {
         if (!activeAttendeesModalKey || !attendeesModal.classList.contains("open")) return;
-        const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey);
-        if (!s) return;
+        const s = buildSessionsForRange(getNext7Days()).find(item => item.key === activeAttendeesModalKey)
+            || trainingSessions.find(item => item?.key === activeAttendeesModalKey || item?.id === activeAttendeesModalKey);
+        if (!s) {
+            attendeesModalTitle.textContent = "Teilnehmer (0)";
+            attendeesModalMeta.textContent = "";
+            attendeesModalList.innerHTML = '<span style="color:var(--text-muted); font-size:0.84rem;">Noch niemand angemeldet.</span>';
+            return;
+        }
         const entries = getAttendeeEntries(s.attendees || {});
         attendeesModalTitle.textContent = `Teilnehmer (${entries.length})`;
         attendeesModalMeta.textContent = `${formatDateDE(s.date)} · ${s.startTime}–${s.endTime} Uhr · ${s.hall}`;
@@ -1320,24 +1314,6 @@
                     actions.append(joinBtn, listBtn, delBtn);
                     top.append(left, actions);
                     card.appendChild(top);
-
-                    if (attendeeEntries.length) {
-                        const preview = document.createElement("div");
-                        preview.className = "training-attendees-preview";
-                        const label = document.createElement("span");
-                        label.className = "training-attendees-label";
-                        label.textContent = "Teilnehmer:";
-                        preview.appendChild(label);
-
-                        attendeeEntries.forEach(entry => {
-                            const pill = document.createElement("span");
-                            pill.className = "training-attendee-pill" + (entry.isSelf ? " is-self" : "");
-                            pill.textContent = entry.name;
-                            preview.appendChild(pill);
-                        });
-                        card.appendChild(preview);
-                    }
-
                     cell.appendChild(card);
                 });
 
@@ -1549,19 +1525,14 @@
         }
 
         const nextEntry = entries[0];
+        const daysText = nextEntry.diffDays === 0
+            ? "Heute!"
+            : `${nextEntry.displayDate} · noch ${nextEntry.diffDays} ${nextEntry.diffDays === 1 ? "Tag" : "Tage"}`;
+
         const banner = document.createElement("div");
         banner.className = "birthday-next-banner";
-        banner.innerHTML = `<div><div class="birthday-next-label">Als nächstes Geburtstag</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${nextEntry.diffDays === 0 ? "Heute!" : `${nextEntry.displayDate} (in ${nextEntry.diffDays} ${nextEntry.diffDays === 1 ? "Tag" : "Tagen"})`}</div>`;
+        banner.innerHTML = `<div><div class="birthday-next-label">Nächster Geburtstag</div><div class="birthday-next-name">${escapeHtml(nextEntry.name)}${nextEntry.diffDays === 0 ? " 🎉" : ""}</div></div><div class="birthday-date">${escapeHtml(daysText)}</div>`;
         container.appendChild(banner);
-
-        const ul = document.createElement("ul"); ul.className = "birthday-list";
-        entries.slice(0, 15).forEach((item, idx) => {
-            const li = document.createElement("li");
-            li.className = "birthday-row" + (idx === 0 ? " is-next" : "");
-            li.innerHTML = `<span class="birthday-name">${escapeHtml(item.name)}${item.diffDays === 0 ? " 🎉" : ""}</span><span class="birthday-date">${item.diffDays === 0 ? "Heute!" : `${item.displayDate} (in ${item.diffDays} Tagen)`}</span>`;
-            ul.appendChild(li);
-        });
-        container.appendChild(ul);
     }
 
     /* --- Downloads & Vorschau --- */
@@ -1896,6 +1867,9 @@
                 }));
                 const deptData = club.departments[activeDepartmentId];
                 if (deptData && typeof deptData === "object") {
+                    if (!Object.keys(membersMap).length && deptData.members && typeof deptData.members === "object") {
+                        membersMap = deptData.members;
+                    }
                     if (deptData.trainingSessions) trainingSessions = Object.values(deptData.trainingSessions);
                     if (deptData.polls) pollsList = Object.values(deptData.polls);
                     if (deptData.downloads) downloadsList = Object.values(deptData.downloads);
