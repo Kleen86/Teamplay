@@ -370,34 +370,124 @@
         } catch (_) {}
     }
 
-    function loadDynamicDepartments() {
+    function normalizeRoleList(rawRoles) {
+        const out = [];
+        const seen = new Set();
+        const addRole = (val) => {
+            const label = typeof val === "string"
+                ? val.trim()
+                : String(val?.name || val?.label || val?.title || val?.role || "").trim();
+            if (!label) return;
+            const key = label.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            out.push(label);
+        };
+
+        if (Array.isArray(rawRoles)) {
+            rawRoles.forEach(addRole);
+        } else if (rawRoles && typeof rawRoles === "object") {
+            Object.entries(rawRoles).forEach(([k, v]) => {
+                if (v === false || v === null) return;
+                if (typeof v === "string") addRole(v);
+                else if (typeof v === "object") addRole(v.name || v.label || v.title || k);
+                else if (v === true) addRole(k);
+            });
+        }
+        return out;
+    }
+
+    function normalizeDepartmentsList(rawDepts) {
+        const list = [];
+        const seen = new Set();
+
+        const pushDept = (id, obj, fallbackIdx = 0) => {
+            const cleanId = String(id || obj?.id || "").trim();
+            if (!cleanId || cleanId === VIRTUAL_ADMIN_DEPT_ID) return;
+            const key = cleanId.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            const name = String(obj?.name || obj?.title || obj?.label || cleanId).trim();
+            const icon = String(obj?.icon || "🏅").trim() || "🏅";
+            const order = Number.isFinite(Number(obj?.order)) ? Number(obj.order) : fallbackIdx;
+            const isDefault = cleanId === "allgemein" || Boolean(obj?.isDefault);
+            list.push({ id: cleanId, name, icon, order, isDefault });
+        };
+
+        if (Array.isArray(rawDepts)) {
+            rawDepts.forEach((d, idx) => {
+                if (!d) return;
+                if (typeof d === "string") pushDept(d, { name: d }, idx);
+                else pushDept(d.id || d.key || d.slug || `dept_${idx}`, d, idx);
+            });
+        } else if (rawDepts && typeof rawDepts === "object") {
+            Object.entries(rawDepts).forEach(([k, v], idx) => {
+                if (!v || v === false) return;
+                if (typeof v === "string") pushDept(k, { name: v }, idx);
+                else pushDept(k, v, idx);
+            });
+        }
+
+        return list.sort((a, b) =>
+            (a.isDefault && !b.isDefault) ? -1 :
+            (!a.isDefault && b.isDefault) ? 1 :
+            a.order - b.order || a.name.localeCompare(b.name, "de")
+        );
+    }
+
+    function loadLocalDepartments() {
         try {
             const raw = localStorage.getItem(VEREIN_STORAGE_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.departments) && parsed.departments.length) {
-                    return parsed.departments.filter(d => d && d.id)
-                        .map((d, idx) => ({ id: String(d.id).trim(), name: String(d.name || d.id).trim(), icon: String(d.icon || "🏅").trim() || "🏅", order: Number.isFinite(Number(d.order)) ? Number(d.order) : idx, isDefault: d.id === "allgemein" || Boolean(d.isDefault) }))
-                        .sort((a, b) => (a.isDefault && !b.isDefault) ? -1 : (!a.isDefault && b.isDefault) ? 1 : a.order - b.order);
-                }
+                const normalized = normalizeDepartmentsList(parsed?.departments);
+                if (normalized.length) return normalized;
             }
         } catch {}
         return [{ id: "allgemein", name: "Allgemein", icon: "🏅", order: 0, isDefault: true }];
     }
 
-    function loadDynamicRoles() {
+    function loadLocalRoles() {
         try {
             const raw = localStorage.getItem(PERM_STORAGE_KEY);
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.roles) && parsed.roles.length) return parsed.roles.map(r => String(r || "").trim()).filter(Boolean);
+                const candidates = [
+                    parsed?.roles,
+                    parsed?.customRoles,
+                    parsed?.roleList,
+                    parsed?.matrix?.roles
+                ];
+                for (const c of candidates) {
+                    const norm = normalizeRoleList(c);
+                    if (norm.length) return norm;
+                }
             }
         } catch {}
-        return DEFAULT_ROLES.slice();
+        return [];
+    }
+
+    function getAvailableRoles() {
+        const merged = [];
+        const seen = new Set();
+        const addAll = (arr) => {
+            (arr || []).forEach(r => {
+                const label = String(r || "").trim();
+                if (!label) return;
+                const key = label.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                merged.push(label);
+            });
+        };
+        addAll(remoteRolesList);
+        addAll(loadLocalRoles());
+        if (!merged.length) addAll(DEFAULT_ROLES);
+        return merged;
     }
 
     function getRoleLabel(roleVal) {
-        const roles = loadDynamicRoles();
+        const roles = getAvailableRoles();
         const raw = String(roleVal || "").trim();
         if (!raw) return roles[0] || "Mitglied";
         return roles.find(r => r.toLowerCase() === raw.toLowerCase()) || raw;
@@ -430,13 +520,13 @@
     async function dbPatch(path, payload) { const res = await fetch(`${DB_URL}${path}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!res.ok) throw new Error(`PATCH ${path} -> ${res.status}`); return res.json(); }
     async function dbDelete(path) { const res = await fetch(`${DB_URL}${path}.json`, { method: "DELETE" }); if (!res.ok) throw new Error(`DELETE ${path} -> ${res.status}`); }
 
-    function createInitialState() { return { departments: loadDynamicDepartments(), members: {}, pendingRequests: {}, bannedUsers: {}, feeModels: [] }; }
+    function createInitialState() { return { departments: loadLocalDepartments(), members: {}, pendingRequests: {}, bannedUsers: {}, feeModels: [] }; }
     function loadState() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) return createInitialState();
             const parsed = JSON.parse(raw);
-            return { departments: loadDynamicDepartments(), members: parsed.members || {}, pendingRequests: parsed.pendingRequests || {}, bannedUsers: parsed.bannedUsers || {}, feeModels: [] };
+            return { departments: loadLocalDepartments(), members: parsed.members || {}, pendingRequests: parsed.pendingRequests || {}, bannedUsers: parsed.bannedUsers || {}, feeModels: [] };
         } catch { return createInitialState(); }
     }
     function saveState() {
@@ -447,6 +537,7 @@
     }
 
     let appState = loadState();
+    let remoteRolesList = [];
     let activeTab = "berechtigungen";
     let editingMemberUid = null;
     let isCreatingNewMember = false;
@@ -525,6 +616,53 @@
         return "";
     }
 
+    async function syncRolesAndDepartmentsFromFirebase(clubId) {
+        if (!clubId) return;
+        try {
+            const [deptsRaw, rolesRaw, permRolesRaw, matrixRaw, clubRolesRaw] = await Promise.all([
+                dbGet(`/clubs/${clubId}/departments`).catch(() => null),
+                dbGet(`/clubs/${clubId}/roles`).catch(() => null),
+                dbGet(`/clubs/${clubId}/permissions/roles`).catch(() => null),
+                dbGet(`/clubs/${clubId}/permissionMatrix/roles`).catch(() => null),
+                dbGet(`/clubs/${clubId}/settings/roles`).catch(() => null)
+            ]);
+
+            const normalizedDepts = normalizeDepartmentsList(deptsRaw);
+            if (normalizedDepts.length) {
+                appState.departments = normalizedDepts;
+                try {
+                    const prev = JSON.parse(localStorage.getItem(VEREIN_STORAGE_KEY) || "{}");
+                    localStorage.setItem(VEREIN_STORAGE_KEY, JSON.stringify({ ...prev, departments: normalizedDepts }));
+                } catch {}
+            } else {
+                appState.departments = loadLocalDepartments();
+            }
+
+            const collectedRoles = [];
+            const seen = new Set();
+            const addRoles = (source) => {
+                normalizeRoleList(source).forEach(r => {
+                    const k = r.toLowerCase();
+                    if (!seen.has(k)) { seen.add(k); collectedRoles.push(r); }
+                });
+            };
+            addRoles(rolesRaw);
+            addRoles(permRolesRaw);
+            addRoles(matrixRaw);
+            addRoles(clubRolesRaw);
+
+            if (collectedRoles.length) {
+                remoteRolesList = collectedRoles;
+                try {
+                    const prevPerm = JSON.parse(localStorage.getItem(PERM_STORAGE_KEY) || "{}");
+                    localStorage.setItem(PERM_STORAGE_KEY, JSON.stringify({ ...prevPerm, roles: collectedRoles }));
+                } catch {}
+            }
+        } catch (err) {
+            console.warn("Rollen-/Sparten-Sync fehlgeschlagen:", err);
+        }
+    }
+
     async function syncFeeModelsFromFirebase(clubId = resolvedClubId) {
         const id = clubId || await resolveClubId();
         if (!id) return;
@@ -550,7 +688,10 @@
     async function syncClubUsersFromFirebase() {
         const clubId = await resolveClubId();
         if (!clubId) return;
-        await syncFeeModelsFromFirebase(clubId);
+        await Promise.all([
+            syncFeeModelsFromFirebase(clubId),
+            syncRolesAndDepartmentsFromFirebase(clubId)
+        ]);
         try {
             const clubUsers = await dbGet(`/clubs/${clubId}/users`);
             const entries = Object.entries((clubUsers && typeof clubUsers === "object") ? clubUsers : {});
@@ -577,7 +718,6 @@
                 else if (hasApproved || u.isFirstUser !== true) nextPending[uid] = rec;
             });
 
-            // Hauptzahler-Namen für sekundäre Partnermitglieder konsistent abgleichen
             Object.entries(nextMembers).forEach(([uid, rec]) => {
                 const primaryUid = getPartnerPrimaryUid(uid, rec, nextMembers);
                 if (primaryUid) {
@@ -951,10 +1091,14 @@
     const rolesDeptsModalTableBody = document.getElementById("rolesDeptsModalTableBody");
     const rolesDeptsModalMemberInfo = document.getElementById("rolesDeptsModalMemberInfo");
 
-    function openRolesDeptsModal(uid) {
+    async function openRolesDeptsModal(uid) {
         const m = appState.members[uid]; if (!m) return;
         activeRolesDeptsUid = uid; rolesDeptsModalMemberInfo.textContent = getMemberDisplayLabel(uid, m);
-        setFeedback("rolesDeptsModalFeedback", ""); renderRolesDeptsModalContent(uid); openBackdrop(rolesDeptsModalBackdrop);
+        setFeedback("rolesDeptsModalFeedback", "");
+        const clubId = await resolveClubId();
+        if (clubId) await syncRolesAndDepartmentsFromFirebase(clubId);
+        renderRolesDeptsModalContent(uid);
+        openBackdrop(rolesDeptsModalBackdrop);
     }
     function closeRolesDeptsModal() { activeRolesDeptsUid = null; closeBackdrop(rolesDeptsModalBackdrop); rolesDeptsModalTableBody.innerHTML = ""; renderMembers(); }
     document.getElementById("closeRolesDeptsModalBtn").addEventListener("click", closeRolesDeptsModal);
@@ -975,16 +1119,30 @@
     }
 
     function appendRoleDeptRow(uid, deptId, roleName) {
-        const depts = loadDynamicDepartments(), roles = loadDynamicRoles();
+        const depts = Array.isArray(appState.departments) && appState.departments.length
+            ? appState.departments
+            : loadLocalDepartments();
+        const roles = getAvailableRoles();
         const tr = document.createElement("tr");
+
         const deptSel = document.createElement("select"); deptSel.className = "dept-role-select js-dept-select";
-        deptSel.innerHTML = `<option value="${VIRTUAL_ADMIN_DEPT_ID}" ${deptId === VIRTUAL_ADMIN_DEPT_ID ? "selected" : ""}>🏛️ Verwaltung</option>` +
-            depts.map(d => `<option value="${d.id}" ${deptId === d.id ? "selected" : ""}>${d.icon} ${d.name}</option>`).join("");
+        const optionsHtml = [
+            `<option value="${VIRTUAL_ADMIN_DEPT_ID}" ${deptId === VIRTUAL_ADMIN_DEPT_ID ? "selected" : ""}>🏛️ Verwaltung</option>`,
+            ...depts.map(d => `<option value="${escapeHtml(d.id)}" ${deptId === d.id ? "selected" : ""}>${escapeHtml(d.icon)} ${escapeHtml(d.name)}</option>`)
+        ];
+        if (deptId && deptId !== VIRTUAL_ADMIN_DEPT_ID && !depts.some(d => d.id === deptId)) {
+            optionsHtml.push(`<option value="${escapeHtml(deptId)}" selected>${escapeHtml(deptId)}</option>`);
+        }
+        deptSel.innerHTML = optionsHtml.join("");
         deptSel.addEventListener("change", () => persistRolesDeptsFromModal(uid));
 
         const roleSel = document.createElement("select"); roleSel.className = "dept-role-select js-role-select";
         const norm = getRoleLabel(roleName);
-        roleSel.innerHTML = roles.map(r => `<option value="${r}" ${r.toLowerCase() === norm.toLowerCase() ? "selected" : ""}>${r}</option>`).join("");
+        const roleOptions = roles.map(r => `<option value="${escapeHtml(r)}" ${r.toLowerCase() === norm.toLowerCase() ? "selected" : ""}>${escapeHtml(r)}</option>`);
+        if (norm && !roles.some(r => r.toLowerCase() === norm.toLowerCase())) {
+            roleOptions.push(`<option value="${escapeHtml(norm)}" selected>${escapeHtml(norm)}</option>`);
+        }
+        roleSel.innerHTML = roleOptions.join("");
         roleSel.addEventListener("change", () => persistRolesDeptsFromModal(uid));
 
         const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn"; delBtn.style.padding = "0.25rem 0.45rem"; delBtn.textContent = "✕";
@@ -1005,8 +1163,11 @@
 
     document.getElementById("addRoleDeptRowBtn").addEventListener("click", () => {
         if (!activeRolesDeptsUid) return;
-        const depts = loadDynamicDepartments();
-        appendRoleDeptRow(activeRolesDeptsUid, depts[0]?.id || VIRTUAL_ADMIN_DEPT_ID, "Mitglied");
+        const depts = Array.isArray(appState.departments) && appState.departments.length
+            ? appState.departments
+            : loadLocalDepartments();
+        const fallbackDept = depts[0]?.id || "allgemein";
+        appendRoleDeptRow(activeRolesDeptsUid, fallbackDept, getAvailableRoles().includes("Mitglied") ? "Mitglied" : (getAvailableRoles()[0] || "Mitglied"));
         persistRolesDeptsFromModal(activeRolesDeptsUid);
     });
 
