@@ -77,26 +77,20 @@
         #pendingRequestsCard .members-table {
             table-layout: fixed;
             width: 100%;
-            min-width: 680px;
+        }
+        #pendingRequestsCard .members-table th:nth-child(1),
+        #pendingRequestsCard .members-table td:nth-child(1) {
+            width: 36%;
+            overflow-wrap: anywhere;
         }
         #pendingRequestsCard .members-table th:nth-child(2),
         #pendingRequestsCard .members-table td:nth-child(2) {
-            width: 36%;
-            min-width: 240px;
+            width: 42%;
             white-space: nowrap;
         }
         #pendingRequestsCard .members-table th:nth-child(3),
         #pendingRequestsCard .members-table td:nth-child(3) {
-            width: 195px;
-            white-space: nowrap;
-        }
-        #pendingRequestsCard .members-table td:nth-child(1) {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        #pendingRequestsCard .status-pending {
-            display: inline-block;
+            width: 22%;
             white-space: nowrap;
         }
     </style>
