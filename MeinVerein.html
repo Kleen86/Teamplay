@@ -659,7 +659,7 @@
 
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const USER_SESSION_KEY = "teamplay_user_session";
-    const STORAGE_KEY = "mein_verein_local_v2";
+    const STORAGE_KEY = "mein_verein_local_v3";
     const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024;
     const POLL_MIN_OPTIONS = 1;
     const POLL_MAX_OPTIONS = 20;
@@ -968,22 +968,34 @@
         return [];
     }
 
-    /* Ausschließliche Suche unter /clubs/{clubId}/users/{userId}/departments/{departmentId} */
+    /* Suche nach Sparten-ID in user.departmentIds (Array/Objekt) sowie sekundär in user.departments */
     function hasDepartmentIdInUser(userObj, targetDeptId) {
         if (!userObj || typeof userObj !== "object" || !targetDeptId) return false;
-        const depts = userObj.departments;
-        if (!depts) return false;
-        if (Array.isArray(depts)) {
-            return depts.some(entry => {
-                if (!entry) return false;
-                if (typeof entry === "string") return entry === targetDeptId;
-                return (entry.id || entry.departmentId) === targetDeptId;
-            });
-        }
-        if (typeof depts === "object") {
-            return Object.prototype.hasOwnProperty.call(depts, targetDeptId) && depts[targetDeptId] !== false && depts[targetDeptId] !== null;
-        }
-        return false;
+        const target = String(targetDeptId).trim().toLowerCase();
+
+        const matchesEntry = (entry) => {
+            if (!entry) return false;
+            if (typeof entry === "string") return entry.trim().toLowerCase() === target;
+            if (typeof entry === "object") {
+                return String(entry.id || entry.departmentId || "").trim().toLowerCase() === target;
+            }
+            return false;
+        };
+
+        const checkField = (field) => {
+            if (!field) return false;
+            if (Array.isArray(field)) return field.some(matchesEntry);
+            if (typeof field === "object") {
+                const hasKey = Object.entries(field).some(
+                    ([k, v]) => String(k).trim().toLowerCase() === target && v !== false && v !== null
+                );
+                if (hasKey) return true;
+                return Object.values(field).some(matchesEntry);
+            }
+            return false;
+        };
+
+        return checkField(userObj.departmentIds) || checkField(userObj.departments);
     }
 
     function parseBirthDateParts(rawBirthDate) {
@@ -1521,7 +1533,7 @@
         });
     }
 
-    /* --- Geburtstage: ausschließlich /clubs/{clubId}/users/{userId}/departments/{departmentId} -> birthDate --- */
+    /* --- Geburtstage: streng nur Mitglieder mit departmentId in user.departmentIds (kein Fallback) --- */
     function buildBirthdayEntriesForDepartment(deptId) {
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
