@@ -786,6 +786,17 @@
             .replace(/\./g, "_");
     }
 
+    function voterKeyToEmailFallback(rawKey) {
+        const s = String(rawKey || "").trim().toLowerCase();
+        if (!s) return "";
+        if (s.includes("@") && !s.includes(".")) {
+            const parts = s.split("@");
+            const domain = parts[1].replace(/_+/g, ".");
+            return `${parts[0]}@${domain}`;
+        }
+        return s.includes("@") ? s : "";
+    }
+
     function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
     function formatDateDE(iso) { if (!iso) return ""; const [y, m, d] = String(iso).split("-"); return `${d}.${m}.${y}`; }
 
@@ -873,6 +884,8 @@
                 name: data.user.name || data.user.displayName || currentUser.name
             };
             renderAttendeesModal();
+            renderPollVotersModal();
+            if (activeClubSubTab === "polls") renderPollsTab();
         }
     });
 
@@ -935,30 +948,36 @@
         const uid = String(currentUser?.uid || "").trim().toLowerCase();
         const email = String(currentUser?.email || "").trim().toLowerCase();
         const emailKey = email ? emailToKey(email) : "";
+        const emailAtUnderscore = email ? email.replace(/\./g, "_") : "";
         const normClean = normalizeAttendeeKey(clean);
         const normEmailKey = emailKey ? normalizeAttendeeKey(emailKey) : "";
         return clean === uid
-            || (email && clean === email)
+            || (email && (clean === email || clean === emailAtUnderscore))
             || (emailKey && (clean === emailKey || clean.startsWith(emailKey)))
             || (normEmailKey && normClean.startsWith(normEmailKey));
     }
 
     function getMemberDisplayName(uid, fallbackEmail = "", fallbackName = "") {
         const cleanUid = String(uid || "").trim().toLowerCase();
-        const cleanEmail = String(fallbackEmail || "").trim().toLowerCase();
-        const cleanEmailKey = cleanEmail ? emailToKey(cleanEmail) : "";
+        const resolvedFallbackEmail = String(fallbackEmail || voterKeyToEmailFallback(uid) || "").trim().toLowerCase();
+        const cleanEmailKey = resolvedFallbackEmail ? emailToKey(resolvedFallbackEmail) : "";
         const normUid = normalizeAttendeeKey(cleanUid);
 
         const userEntry = Object.entries(clubUsersMap || {}).find(([k, item]) => {
             if (!item || typeof item !== "object") return false;
+            const kLower = k.toLowerCase();
             const kNorm = normalizeAttendeeKey(k);
             const itemEmail = String(item.email || "").trim().toLowerCase();
             const itemEmailKey = itemEmail ? emailToKey(itemEmail) : "";
+            const itemEmailAtUnderscore = itemEmail ? itemEmail.replace(/\./g, "_") : "";
             return (
-                k.toLowerCase() === cleanUid ||
+                kLower === cleanUid ||
+                kLower === cleanEmailKey ||
+                kLower === resolvedFallbackEmail.replace(/\./g, "_") ||
                 (normUid && kNorm === normUid) ||
-                (cleanEmail && itemEmail === cleanEmail) ||
+                (resolvedFallbackEmail && itemEmail === resolvedFallbackEmail) ||
                 (cleanEmailKey && itemEmailKey === cleanEmailKey) ||
+                (cleanUid && itemEmailAtUnderscore === cleanUid) ||
                 (itemEmailKey && cleanUid.startsWith(itemEmailKey))
             );
         })?.[1];
@@ -973,10 +992,10 @@
         if (fallbackName && String(fallbackName).trim()) {
             return String(fallbackName).trim();
         }
-        if (isCurrentUserKey(uid) || isCurrentUserKey(fallbackEmail)) {
+        if (isCurrentUserKey(uid) || isCurrentUserKey(resolvedFallbackEmail)) {
             return getCurrentUserDisplayName();
         }
-        return fallbackEmail || uid;
+        return resolvedFallbackEmail || uid;
     }
 
     function getAttendeeEntries(attendeesObj, sessionObj = null) {
@@ -1575,24 +1594,74 @@
         }
     }
 
+    function extractVoteOptionIndices(voteVal) {
+        if (voteVal === null || voteVal === undefined || voteVal === false) return [];
+        if (typeof voteVal === "number") return Number.isFinite(voteVal) ? [voteVal] : [];
+        if (typeof voteVal === "string") {
+            const n = Number(voteVal);
+            return Number.isFinite(n) && voteVal.trim() !== "" ? [n] : [];
+        }
+        if (Array.isArray(voteVal)) {
+            return voteVal
+                .map(v => typeof v === "number" ? v : Number(v))
+                .filter(n => Number.isFinite(n));
+        }
+        if (typeof voteVal === "object") {
+            const indices = [];
+            Object.entries(voteVal).forEach(([k, v]) => {
+                if (v === false || v === null || v === undefined) return;
+                const keyNum = Number(k);
+                if (Number.isFinite(keyNum) && (v === true || v === 0 || Number(v) === keyNum || typeof v === "number")) {
+                    indices.push(Number.isFinite(Number(v)) && typeof v === "number" && v !== 0 ? v : keyNum);
+                } else {
+                    const valNum = Number(v);
+                    if (Number.isFinite(valNum)) indices.push(valNum);
+                }
+            });
+            return indices;
+        }
+        return [];
+    }
+
+    function voteHasOption(voteVal, optionIdx) {
+        return extractVoteOptionIndices(voteVal).includes(Number(optionIdx));
+    }
+
+    function findCurrentUserVoteKeys(votesObj) {
+        if (!votesObj || typeof votesObj !== "object") return [];
+        return Object.keys(votesObj).filter(k => isCurrentUserKey(k));
+    }
+
     function openPollVotersModal(pollId, optionIdx) {
         activeAttendeesModalKey = null;
         activeAttendeesSessionSnapshot = null;
         activePollVotersModal = { pollId, optionIdx };
         renderPollVotersModal();
         openModalOverlay(attendeesModal);
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "teamplay:requestUserSession" }, "*");
+            }
+        } catch (_) {}
     }
+
     function renderPollVotersModal() {
         if (!activePollVotersModal || !attendeesModal.classList.contains("open")) return;
         const poll = pollsList.find(p => p.id === activePollVotersModal.pollId);
         if (!poll) return;
+        const optIdx = Number(activePollVotersModal.optionIdx);
         const voters = Object.entries(poll.votes || {})
-            .filter(([, c]) => Array.isArray(c) ? c.includes(activePollVotersModal.optionIdx) : c === activePollVotersModal.optionIdx)
-            .map(([uid]) => getMemberDisplayName(uid));
+            .filter(([, voteVal]) => voteHasOption(voteVal, optIdx))
+            .map(([voterKey]) => getMemberDisplayName(voterKey, voterKeyToEmailFallback(voterKey)));
         attendeesModalTitle.textContent = `Stimmen (${voters.length})`;
-        attendeesModalMeta.textContent = `${poll.question} · ${(poll.options || [])[activePollVotersModal.optionIdx] || ""}`;
+        attendeesModalMeta.textContent = `${poll.question} · ${(poll.options || [])[optIdx] || ""}`;
         attendeesModalList.innerHTML = voters.length ? "" : '<span style="color:var(--text-muted); font-size:0.84rem;">Noch keine Stimmen.</span>';
-        voters.forEach(name => { const chip = document.createElement("span"); chip.className = "attendee-chip"; chip.textContent = name; attendeesModalList.appendChild(chip); });
+        voters.forEach(name => {
+            const chip = document.createElement("span");
+            chip.className = "attendee-chip";
+            chip.textContent = name;
+            attendeesModalList.appendChild(chip);
+        });
     }
 
     function renderPollsTab() {
@@ -1606,11 +1675,11 @@
             const endStr = poll.endsAt ? new Date(poll.endsAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "";
             card.innerHTML = `<div class="poll-card-header"><div><div class="poll-question">${escapeHtml(poll.question)}</div><div class="poll-meta">Von ${escapeHtml(poll.createdByName || "Mitglied")}${endStr ? ` · Ende: ${endStr}` : ""}</div></div><span class="poll-status-pill${isClosed ? " closed" : ""}">${isClosed ? "Beendet" : "Aktiv"}</span></div>`;
             const votes = poll.votes || {};
-            const myVote = votes[currentUser.uid];
-            const myChoices = Array.isArray(myVote) ? myVote : (typeof myVote === "number" ? [myVote] : []);
+            const myVoteKeys = findCurrentUserVoteKeys(votes);
+            const myChoices = Array.from(new Set(myVoteKeys.flatMap(k => extractVoteOptionIndices(votes[k]))));
             const choicesWrap = document.createElement("div"); choicesWrap.className = "poll-choices";
             (poll.options || []).forEach((optLabel, idx) => {
-                const count = Object.values(votes).reduce((acc, v) => acc + (Array.isArray(v) ? (v.includes(idx) ? 1 : 0) : (v === idx ? 1 : 0)), 0);
+                const count = Object.values(votes).reduce((acc, v) => acc + (voteHasOption(v, idx) ? 1 : 0), 0);
                 const btn = document.createElement("button"); btn.type = "button"; btn.className = "poll-choice-btn" + (myChoices.includes(idx) ? " voted" : ""); btn.disabled = isClosed;
                 const vBtn = document.createElement("button"); vBtn.type = "button"; vBtn.className = "poll-voters-btn"; vBtn.textContent = `${count} Stimmen`;
                 vBtn.onclick = e => { e.stopPropagation(); openPollVotersModal(poll.id, idx); };
@@ -1618,17 +1687,20 @@
                 btn.onclick = async () => {
                     if (isClosed) return;
                     const nextVotes = { ...(poll.votes || {}) };
+                    const writeKey = myVoteKeys[0] || (currentUser.email ? currentUser.email.toLowerCase().replace(/\./g, "_") : currentUser.uid);
+                    myVoteKeys.forEach(k => { if (k !== writeKey) delete nextVotes[k]; });
                     if (poll.allowMultiple) {
-                        const next = myChoices.includes(idx) ? myChoices.filter(i => i !== idx) : [...myChoices, idx];
-                        if (next.length) nextVotes[currentUser.uid] = next; else delete nextVotes[currentUser.uid];
+                        const next = myChoices.includes(idx) ? myChoices.filter(i => i !== idx) : [...myChoices, idx].sort((a, b) => a - b);
+                        if (next.length) nextVotes[writeKey] = next; else delete nextVotes[writeKey];
                     } else {
-                        if (myChoices.includes(idx)) delete nextVotes[currentUser.uid]; else nextVotes[currentUser.uid] = idx;
+                        if (myChoices.includes(idx)) delete nextVotes[writeKey]; else nextVotes[writeKey] = idx;
                     }
                     poll.votes = nextVotes;
                     saveLocalState();
                     const clubId = getActiveClubId();
                     if (clubId) { try { await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/polls/${poll.id}/votes`, nextVotes); } catch (_) {} }
                     renderPollsTab();
+                    renderPollVotersModal();
                 };
                 choicesWrap.appendChild(btn);
             });
@@ -2032,7 +2104,9 @@
                             ? rawSessions.filter(Boolean)
                             : Object.entries(rawSessions).map(([id, s]) => ({ id, ...(s || {}) }));
                     }
-                    if (deptData.polls) pollsList = Object.values(deptData.polls);
+                    if (deptData.polls) {
+                        pollsList = Object.entries(deptData.polls).map(([id, p]) => ({ id, ...(p || {}) }));
+                    }
                     if (deptData.downloads) downloadsList = Object.values(deptData.downloads);
                     if (deptData.links) linksList = Object.entries(deptData.links).map(([id, v]) => ({ id, ...(v || {}) }));
                     if (deptData.socialMedia) socialMediaList = Object.entries(deptData.socialMedia).map(([id, v]) => ({ id, ...(v || {}) }));
@@ -2042,6 +2116,7 @@
             renderHallsSelect();
             switchClubSubTab(activeClubSubTab);
             renderAttendeesModal();
+            renderPollVotersModal();
             setTimeout(notifyHostHeight, 100);
         } catch (err) { console.warn("Firebase-Sync Mein Verein fehlgeschlagen:", err); }
     }
