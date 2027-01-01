@@ -656,6 +656,7 @@
     let trainingSchedules = [];
     let usersMap = {};
     let deptMembersMap = {};
+    let departmentJoinRequestsMap = {};
     let pendingRequestsSources = [];
     let permissionsMap = {};
     let clubPermissionsMatrix = null;
@@ -858,14 +859,48 @@
         return Boolean(u && !isUserBanned(u) && u.approved !== true && u.isFirstUser !== true);
     }
 
+    function resolveUserUidForJoinRequest(reqKey, rawVal) {
+        if (rawVal && typeof rawVal === "object" && rawVal.uid) {
+            return String(rawVal.uid).trim();
+        }
+        const decodedEmail = decodeFirebaseEmailKey(rawVal?.email || reqKey).toLowerCase();
+        const matched = Object.entries(usersMap || {}).find(([, u]) =>
+            String(u?.email || "").trim().toLowerCase() === decodedEmail
+        );
+        if (matched) return matched[0];
+        return String(reqKey || "").trim();
+    }
+
     function getPendingEntriesForDepartment() {
         const merged = new Map();
 
+        // 1. Alle Einträge aus /clubs/{clubId}/departments/{activeDepartmentId}/joinRequests
+        Object.entries(departmentJoinRequestsMap || {}).forEach(([reqKey, rawVal]) => {
+            if (!reqKey || rawVal === false || rawVal === null) return;
+            const obj = (rawVal && typeof rawVal === "object") ? rawVal : {};
+            const uid = resolveUserUidForJoinRequest(reqKey, obj);
+            const userRec = usersMap?.[uid] || {};
+            const email = obj.email || userRec.email || decodeFirebaseEmailKey(reqKey);
+            merged.set(reqKey, {
+                reqKey,
+                uid,
+                email,
+                name: obj.name || userRec.name || "",
+                firstName: obj.firstName || userRec.firstName || "",
+                lastName: obj.lastName || userRec.lastName || "",
+                fromDeptJoinRequests: true,
+                ...obj
+            });
+        });
+
+        // 2. Ergänzend offene Registrierungen aus usersMap / club-level joinRequests für diese Sparte
         Object.entries(usersMap || {}).forEach(([uid, u]) => {
             if (!u || typeof u !== "object") return;
             if (!isUserPending(u)) return;
             if (!requestMatchesDepartment(u, activeDepartmentId)) return;
-            merged.set(uid, { uid, ...u });
+            const key = emailToKey(u.email || uid) || uid;
+            if (Array.from(merged.values()).some(item => item.uid === uid || (u.email && String(item.email || "").toLowerCase() === String(u.email).toLowerCase()))) return;
+            merged.set(key, { reqKey: key, uid, ...u });
         });
 
         pendingRequestsSources.forEach((src) => {
@@ -875,8 +910,8 @@
                 const userRec = usersMap?.[uid];
                 if (userRec && (userRec.approved === true || isUserBanned(userRec))) return;
                 if (!requestMatchesDepartment(rawVal, activeDepartmentId)) return;
-                const prev = merged.get(uid) || {};
-                merged.set(uid, { uid, ...userRec, ...prev, ...rawVal });
+                if (Array.from(merged.values()).some(item => item.uid === uid || (rawVal.email && String(item.email || "").toLowerCase() === String(rawVal.email).toLowerCase()))) return;
+                merged.set(reqKey, { reqKey, uid, ...userRec, ...rawVal });
             });
         });
 
@@ -919,7 +954,7 @@
     }
 
     function formatPendingUserLabel(uid, reqData) {
-        const email = reqData?.email || decodeFirebaseEmailKey(uid);
+        const email = reqData?.email || decodeFirebaseEmailKey(reqData?.reqKey || uid);
         const fullName = `${reqData?.firstName || ""} ${reqData?.lastName || ""}`.trim() || reqData?.name || "";
         if (fullName && email && fullName !== email) return `${fullName} (${email})`;
         return fullName || email || uid;
@@ -954,6 +989,22 @@
         );
         await dbPatch(`/clubs/${clubId}/users/${uid}`, cleanPayload);
         try { await dbPatch(`/users/${uid}`, cleanPayload); } catch (_) {}
+    }
+
+    async function removeJoinRequestEverywhere(reqKey, uid) {
+        const keysToRemove = Array.from(new Set([reqKey, uid, emailToKey(decodeFirebaseEmailKey(reqKey))].filter(Boolean)));
+        for (const k of keysToRemove) {
+            if (departmentJoinRequestsMap && Object.prototype.hasOwnProperty.call(departmentJoinRequestsMap, k)) {
+                await dbDelete(`/clubs/${clubId}/departments/${activeDepartmentId}/joinRequests/${k}`).catch(() => {});
+                delete departmentJoinRequestsMap[k];
+            }
+            for (const src of pendingRequestsSources) {
+                if (src.map && Object.prototype.hasOwnProperty.call(src.map, k)) {
+                    await dbDelete(`${src.path}/${k}`).catch(() => {});
+                    delete src.map[k];
+                }
+            }
+        }
     }
 
     function renderMembers() {
@@ -1088,7 +1139,7 @@
         const canBlock = canBlockMembers();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
         document.getElementById("pendingScopeNote").innerHTML =
-            `Zeigt alle offenen Registrierungen für <strong>${escapeHtml(deptLabel)}</strong>. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.`;
+            `Zeigt alle offenen Beitrittsanfragen aus <code>departments/${escapeHtml(activeDepartmentId)}/joinRequests</code> für <strong>${escapeHtml(deptLabel)}</strong>. Nach <strong>Freigeben</strong> erhält der Nutzer das Recht <strong>Mitglied</strong>. Mit <strong>Sperren</strong> wird er auf die Sperrliste verschoben.`;
 
         const entries = getPendingEntriesForDepartment();
         if (!entries.length) {
@@ -1096,7 +1147,8 @@
             return;
         }
 
-        entries.forEach(([uid, reqData]) => {
+        entries.forEach(([reqKey, reqData]) => {
+            const uid = reqData?.uid || reqKey;
             const tr = document.createElement("tr");
             tr.innerHTML = `<td>${escapeHtml(formatPendingUserLabel(uid, reqData))}</td><td><span class="status-pending">Ausstehend · Mitglied</span></td>`;
             const tdAct = document.createElement("td");
@@ -1117,7 +1169,7 @@
                 setFeedback("pendingFeedback", "Wird freigegeben…");
                 try {
                     const existingUser = usersMap?.[uid] || reqData || {};
-                    const emailVal = existingUser.email || reqData.email || decodeFirebaseEmailKey(uid);
+                    const emailVal = existingUser.email || reqData.email || decodeFirebaseEmailKey(reqKey);
                     const prevDeptIds = Array.isArray(existingUser.departmentIds) ? existingUser.departmentIds : [];
                     const nextDeptIds = Array.from(new Set([...prevDeptIds, DEFAULT_DEPARTMENT_ID, activeDepartmentId]));
                     const nextDeptRoles = {
@@ -1151,12 +1203,7 @@
                         joinedAt: Date.now()
                     }).catch(() => {});
 
-                    for (const src of pendingRequestsSources) {
-                        if (src.map && Object.prototype.hasOwnProperty.call(src.map, uid)) {
-                            await dbDelete(`${src.path}/${uid}`).catch(() => {});
-                            delete src.map[uid];
-                        }
-                    }
+                    await removeJoinRequestEverywhere(reqKey, uid);
 
                     usersMap[uid] = rec;
                     deptMembersMap[activeDepartmentId] = {
@@ -1190,6 +1237,7 @@
                 try {
                     const bannedAt = new Date().toISOString();
                     const patch = {
+                        email: reqData.email || decodeFirebaseEmailKey(reqKey),
                         role: "none",
                         approved: false,
                         banned: true,
@@ -1198,12 +1246,7 @@
                         bannedAt
                     };
                     await persistUserToFirebase(uid, patch);
-                    for (const src of pendingRequestsSources) {
-                        if (src.map && Object.prototype.hasOwnProperty.call(src.map, uid)) {
-                            await dbDelete(`${src.path}/${uid}`).catch(() => {});
-                            delete src.map[uid];
-                        }
-                    }
+                    await removeJoinRequestEverywhere(reqKey, uid);
                     usersMap[uid] = { ...(usersMap[uid] || reqData || {}), ...patch };
                     updateLocalMembersCache(uid, { ...usersMap[uid], uid });
                     renderPendingRequests();
@@ -1683,7 +1726,13 @@
                 }
             });
 
+            const activeDept = deptsRaw[activeDepartmentId] || {};
+            departmentJoinRequestsMap = (activeDept.joinRequests && typeof activeDept.joinRequests === "object")
+                ? { ...activeDept.joinRequests }
+                : {};
+
             pendingRequestsSources = [
+                { path: `/clubs/${clubId}/departments/${activeDepartmentId}/joinRequests`, map: departmentJoinRequestsMap },
                 { path: `/clubs/${clubId}/joinRequests`, map: club.joinRequests || {} },
                 { path: `/clubs/${clubId}/pendingApprovals`, map: club.pendingApprovals || {} },
                 { path: `/clubs/${clubId}/registrations`, map: club.registrations || {} },
@@ -1693,7 +1742,6 @@
             if (Array.isArray(club.trainingSchedules)) trainingSchedules = club.trainingSchedules;
             else if (club.trainingSchedules && typeof club.trainingSchedules === "object") trainingSchedules = Object.values(club.trainingSchedules);
 
-            const activeDept = deptsRaw[activeDepartmentId] || {};
             teams = normalizeTeamsData(activeDept.teams);
             teamCategoriesOrder = Array.isArray(activeDept.teamCategoriesOrder)
                 ? activeDept.teamCategoriesOrder.filter(Boolean)
