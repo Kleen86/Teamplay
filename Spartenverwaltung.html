@@ -46,6 +46,15 @@
             border: 1px solid var(--crest-border, #c6d8ec);
         }
 
+        .btn:disabled,
+        .btn.btn-matrix-disabled {
+            opacity: 0.45 !important;
+            filter: grayscale(0.75) !important;
+            cursor: not-allowed !important;
+            pointer-events: none;
+            box-shadow: none !important;
+        }
+
         .team-categories-list {
             display: flex;
             flex-direction: column;
@@ -408,15 +417,16 @@
             if (typeof data.readOnly === "boolean") isReadOnlyEmbed = data.readOnly;
             if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
             if (Array.isArray(data.roles)) hostPermissionRoles = data.roles;
-            if (data.permissions || data.matrix) {
-                hostPermissionMatrix = data.permissions || data.matrix;
+            if (data.permissions || data.matrix || data.roleMatrix || data.permissionMatrix) {
+                hostPermissionMatrix = data.permissions || data.matrix || data.roleMatrix || data.permissionMatrix;
             }
             renderPendingRequests();
             renderMembers();
         }
         if (data.type === "teamplay:permissions" || data.type === "teamplay:permissionMatrix") {
-            hostPermissionMatrix = data.permissions || data.matrix || data.data || null;
+            hostPermissionMatrix = data.permissions || data.matrix || data.roleMatrix || data.data || null;
             if (Array.isArray(data.roles)) hostPermissionRoles = data.roles;
+            if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
             renderPendingRequests();
             renderMembers();
         }
@@ -515,6 +525,18 @@
             return s.replace(/_([^_]+)$/, ".$1");
         }
         return s;
+    }
+
+    function normalizeMatrixKey(k) {
+        return String(k || "")
+            .trim()
+            .toLowerCase()
+            .replace(/ä/g, "ae")
+            .replace(/ö/g, "oe")
+            .replace(/ü/g, "ue")
+            .replace(/ß/g, "ss")
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_+|_+$/g, "");
     }
 
     function setFeedback(elId, msg, isError = false) {
@@ -635,6 +657,14 @@
     const matchCategorySelect = document.getElementById("matchCategorySelect");
     const matchTimeInput = document.getElementById("matchTimeInput");
 
+    function applyButtonDisabledState(btn, disabled, titleIfDisabled = "") {
+        if (!btn) return;
+        btn.disabled = Boolean(disabled);
+        btn.classList.toggle("btn-matrix-disabled", Boolean(disabled));
+        if (disabled && titleIfDisabled) btn.title = titleIfDisabled;
+        else if (!disabled) btn.removeAttribute("title");
+    }
+
     function notifyHostHeight() {
         try {
             if (window.parent && window.parent !== window) {
@@ -651,11 +681,26 @@
         return ["admin", "vorstand", "spartenleiter"].includes(currentRole);
     }
 
+    function getCandidateRolesForMatrix() {
+        const rawCandidates = [
+            hostEffectiveRole,
+            window.parent?.__activeDepartmentContext?.deptRole,
+            deptMembersMap?.[activeDepartmentId]?.[currentUserUid]?.role,
+            usersMap?.[currentUserUid]?.departmentRoles?.[activeDepartmentId],
+            usersMap?.[currentUserUid]?.role,
+            permissionsMap?.[currentUserUid]?.departments?.[activeDepartmentId]?.role,
+            permissionsMap?.[currentUserUid]?.role,
+            currentRole,
+            formatRoleLabel(currentRole)
+        ];
+        return Array.from(new Set(rawCandidates.map(r => String(r || "").trim()).filter(Boolean)));
+    }
+
     function hasMatrixPermission(matrixObj, keyList) {
         if (!matrixObj || typeof matrixObj !== "object") return null;
-        for (const k of keyList) {
-            if (Object.prototype.hasOwnProperty.call(matrixObj, k)) {
-                const val = matrixObj[k];
+        const normalizedTargets = new Set(keyList.map(normalizeMatrixKey));
+        for (const [k, val] of Object.entries(matrixObj)) {
+            if (normalizedTargets.has(normalizeMatrixKey(k))) {
                 if (typeof val === "boolean") return val;
                 if (val && typeof val === "object" && typeof val.allowed === "boolean") return val.allowed;
             }
@@ -668,24 +713,20 @@
         for (const r of candidateRoles) {
             if (!r) continue;
             if (Object.prototype.hasOwnProperty.call(rowObj, r)) return Boolean(rowObj[r]);
-            const foundKey = Object.keys(rowObj).find(k => k.toLowerCase() === String(r).toLowerCase());
+            const targetNorm = normalizeMatrixKey(r);
+            const foundKey = Object.keys(rowObj).find(k => normalizeMatrixKey(k) === targetNorm);
             if (foundKey) return Boolean(rowObj[foundKey]);
         }
         return null;
     }
 
-    function canApproveJoinRequests() {
+    function evaluateMatrixPermission(permissionKeys) {
         if (isReadOnlyEmbed) return false;
 
-        const approvalKeys = [
-            "joinRequests",
-            "approveJoinRequests",
-            "membershipApproval",
-            "beitrittsfreigaben",
-            "beitrittsfreigabe",
-            "memberApprovals",
-            "approvals"
-        ];
+        const candidateRoles = getCandidateRolesForMatrix();
+        if (candidateRoles.some(r => normalizeRole(r) === "admin" && String(r).toLowerCase() === "admin")) {
+            // Falls die Matrix explizit einen Wert für Admin enthält, respektieren wir ihn; sonst true.
+        }
 
         const activeMatrix = hostPermissionMatrix
             || clubPermissionsMatrix
@@ -694,29 +735,30 @@
             || null;
 
         if (activeMatrix && typeof activeMatrix === "object") {
-            const candidateRoles = [
-                hostEffectiveRole,
-                window.parent?.__activeDepartmentContext?.deptRole,
-                usersMap?.[currentUserUid]?.role,
-                deptMembersMap?.[activeDepartmentId]?.[currentUserUid]?.role,
-                currentRole,
-                formatRoleLabel(currentRole)
-            ].map(r => String(r || "").trim()).filter(Boolean);
+            const sections = [
+                activeMatrix.admin,
+                activeMatrix.verwaltung,
+                activeMatrix.departments?.[activeDepartmentId]?.admin,
+                activeMatrix.departments?.[activeDepartmentId],
+                activeMatrix[activeDepartmentId]
+            ];
 
-            if (candidateRoles.some(r => r.toLowerCase() === "admin")) return true;
-
-            if (activeMatrix.admin && typeof activeMatrix.admin === "object") {
-                for (const key of approvalKeys) {
-                    const row = activeMatrix.admin[key];
-                    const res = resolveRoleKeyInMatrixRow(row, candidateRoles);
-                    if (res !== null) return res;
+            for (const sec of sections) {
+                if (!sec || typeof sec !== "object") continue;
+                for (const [rowKey, rowVal] of Object.entries(sec)) {
+                    const normRowKey = normalizeMatrixKey(rowKey);
+                    if (permissionKeys.some(pk => normalizeMatrixKey(pk) === normRowKey)) {
+                        if (typeof rowVal === "boolean") return rowVal;
+                        const res = resolveRoleKeyInMatrixRow(rowVal, candidateRoles);
+                        if (res !== null) return res;
+                    }
                 }
             }
 
             const deptMatrix = activeMatrix.departments?.[activeDepartmentId] || activeMatrix[activeDepartmentId] || null;
-            const fromDept = hasMatrixPermission(deptMatrix?.permissions || deptMatrix?.rights || deptMatrix, approvalKeys);
+            const fromDept = hasMatrixPermission(deptMatrix?.permissions || deptMatrix?.rights || deptMatrix, permissionKeys);
             if (fromDept !== null) return fromDept;
-            const fromRoot = hasMatrixPermission(activeMatrix.permissions || activeMatrix.rights || activeMatrix, approvalKeys);
+            const fromRoot = hasMatrixPermission(activeMatrix.permissions || activeMatrix.rights || activeMatrix, permissionKeys);
             if (fromRoot !== null) return fromRoot;
         }
 
@@ -725,17 +767,46 @@
             const deptPerm = userPerm.departments?.[activeDepartmentId] || userPerm.scopes?.[activeDepartmentId] || null;
             const fromDeptPerm = hasMatrixPermission(
                 deptPerm?.permissions || deptPerm?.rights || deptPerm?.matrix || deptPerm,
-                approvalKeys
+                permissionKeys
             );
             if (fromDeptPerm !== null) return fromDeptPerm;
 
             const fromUserPerm = hasMatrixPermission(
                 userPerm.permissions || userPerm.rights || userPerm.matrix || userPerm,
-                approvalKeys
+                permissionKeys
             );
             if (fromUserPerm !== null) return fromUserPerm;
         }
 
+        return null;
+    }
+
+    function canApproveJoinRequests() {
+        if (isReadOnlyEmbed) return false;
+        const fromMatrix = evaluateMatrixPermission([
+            "beitrittsfreigaben",
+            "beitrittsfreigabe",
+            "joinRequests",
+            "approveJoinRequests",
+            "membershipApproval",
+            "memberApprovals",
+            "approvals"
+        ]);
+        if (fromMatrix !== null) return fromMatrix;
+        return canManageDepartmentPermissions();
+    }
+
+    function canBlockMembers() {
+        if (isReadOnlyEmbed) return false;
+        const fromMatrix = evaluateMatrixPermission([
+            "mitglieder_sperren",
+            "mitgliederSperren",
+            "blockMembers",
+            "banMembers",
+            "lockMembers",
+            "memberBlock"
+        ]);
+        if (fromMatrix !== null) return fromMatrix;
         return canManageDepartmentPermissions();
     }
 
@@ -954,6 +1025,7 @@
         tbody.innerHTML = "";
         const deptObj = getActiveDepartmentObj();
         const deptLabel = `${deptObj.icon || DEFAULT_DEPARTMENT_ICON} ${deptObj.name}`;
+        const canBlock = canBlockMembers();
         document.getElementById("membersHeading").textContent = `Mitglieder, Rollen und Mannschaftszugehörigkeit (${deptLabel})`;
         document.getElementById("membersScopeNote").innerHTML = `Zeigt alle freigegebenen Mitglieder der Sparte mit ihrer Rolle und der Mannschaftszugehörigkeit. Neu registrierte Nutzer erscheinen zuerst unter <strong>Offene Beitrittsanfragen</strong>.`;
 
@@ -1027,20 +1099,31 @@
             tr.appendChild(tdRole);
 
             const tdAct = document.createElement("td");
-            if (uid !== currentUserUid && canManageDepartmentPermissions() && clubId) {
+            if (uid !== currentUserUid && clubId) {
                 const removeBtn = document.createElement("button");
                 removeBtn.type = "button";
                 removeBtn.className = "btn btn-danger member-delete-btn";
-                removeBtn.textContent = "Entfernen";
+                removeBtn.textContent = "Sperren";
+                applyButtonDisabledState(
+                    removeBtn,
+                    !canBlock,
+                    "Kein Recht „Mitglieder sperren“ in der Berechtigungsmatrix."
+                );
                 removeBtn.onclick = async () => {
-                    if (!confirm("Mitglied wirklich aus dieser Sparte entfernen?")) return;
+                    if (!canBlockMembers() || !clubId) {
+                        setFeedback("membersFeedback", "Kein Recht „Mitglieder sperren“ vorhanden.", true);
+                        return;
+                    }
+                    if (!confirm("Mitglied wirklich sperren und aus dieser Sparte entfernen?")) return;
                     await dbPatch("", {
                         [`/clubs/${clubId}/departments/${activeDepartmentId}/members/${uid}`]: null,
-                        [`/clubs/${clubId}/permissions/${uid}/departments/${activeDepartmentId}`]: null
+                        [`/clubs/${clubId}/permissions/${uid}/departments/${activeDepartmentId}`]: null,
+                        [`/clubs/${clubId}/users/${uid}/departmentStatus/${activeDepartmentId}`]: "blocked",
+                        [`/clubs/${clubId}/users/${uid}/blocked`]: true
                     });
                     delete (deptMembersMap[activeDepartmentId] || {})[uid];
                     renderMembers();
-                    setFeedback("membersFeedback", "Mitglied aus dieser Sparte entfernt.");
+                    setFeedback("membersFeedback", "Mitglied gesperrt und aus dieser Sparte entfernt.");
                 };
                 tdAct.appendChild(removeBtn);
             }
@@ -1122,10 +1205,11 @@
         tbody.innerHTML = "";
         const deptLabel = getDepartmentLabel(activeDepartmentId);
         const canApprove = canApproveJoinRequests();
+        const canBlock = canBlockMembers();
         document.getElementById("pendingHeading").textContent = `Offene Beitrittsanfragen (${deptLabel})`;
-        document.getElementById("pendingScopeNote").innerHTML = canApprove
+        document.getElementById("pendingScopeNote").innerHTML = (canApprove && canBlock)
             ? `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Freigegebene Nutzer erhalten zunächst die Rolle <strong>Leser</strong> und werden danach in die Mitgliederliste aufgenommen.`
-            : `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Für die Freigabe wird das Recht <strong>Beitrittsfreigaben</strong> aus der Berechtigungsmatrix benötigt.`;
+            : `Zeigt alle Nutzer, die auf Freigabe in der Sparte <strong>${escapeHtml(deptLabel)}</strong> warten. Buttons ohne Matrix-Recht (<strong>Beitrittsfreigaben</strong> / <strong>Mitglieder sperren</strong>) sind ausgegraut.`;
 
         const entries = getPendingEntriesForDepartment();
         if (!entries.length) {
@@ -1144,7 +1228,11 @@
             appBtn.type = "button";
             appBtn.className = "btn btn-success member-delete-btn";
             appBtn.textContent = "Freigeben";
-            appBtn.disabled = !canApprove;
+            applyButtonDisabledState(
+                appBtn,
+                !canApprove,
+                "Kein Recht „Beitrittsfreigaben“ in der Berechtigungsmatrix."
+            );
             appBtn.onclick = async () => {
                 if (!canApproveJoinRequests() || !clubId) {
                     setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
@@ -1214,10 +1302,14 @@
             rejBtn.type = "button";
             rejBtn.className = "btn btn-danger member-delete-btn";
             rejBtn.textContent = "Ablehnen";
-            rejBtn.disabled = !canApprove;
+            applyButtonDisabledState(
+                rejBtn,
+                !canBlock && !canApprove,
+                "Kein Recht „Mitglieder sperren“ / „Beitrittsfreigaben“ in der Berechtigungsmatrix."
+            );
             rejBtn.onclick = async () => {
-                if (!canApproveJoinRequests() || !clubId) {
-                    setFeedback("pendingFeedback", "Kein Recht für Beitrittsfreigaben vorhanden.", true);
+                if ((!canBlockMembers() && !canApproveJoinRequests()) || !clubId) {
+                    setFeedback("pendingFeedback", "Kein Recht zum Ablehnen/Sperren vorhanden.", true);
                     return;
                 }
                 const patchPayload = {
@@ -1651,9 +1743,12 @@
             usersMap = club.users || {};
             membersMap = club.members || {};
             permissionsMap = club.permissions || {};
-            clubPermissionsMatrix = (club.permissions && typeof club.permissions.matrix === "object")
-                ? club.permissions.matrix
-                : null;
+            clubPermissionsMatrix =
+                (club.permissions && typeof club.permissions.matrix === "object" && club.permissions.matrix) ||
+                (club.roleMatrix && typeof club.roleMatrix === "object" && club.roleMatrix) ||
+                (club.permissionMatrix && typeof club.permissionMatrix === "object" && club.permissionMatrix) ||
+                (club.permissions && typeof club.permissions.roleMatrix === "object" && club.permissions.roleMatrix) ||
+                null;
             if (Array.isArray(club.permissions?.roles)) {
                 hostPermissionRoles = club.permissions.roles;
             }
