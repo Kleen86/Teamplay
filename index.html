@@ -270,6 +270,20 @@
       cursor: pointer;
     }
 
+    .logo-trigger-btn {
+      border: 1.5px solid var(--blue-700);
+      background: var(--blue-100);
+      color: var(--blue-900);
+      border-radius: 11px;
+      padding: 7px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .logo-trigger-btn:hover { background: #dbe9f8; }
+
     .approve-btn {
       border: none;
       background: var(--success);
@@ -359,7 +373,7 @@
       max-width: 820px;
       background: var(--white);
       border-radius: 26px;
-      padding: 28px;
+      padding: 24px;
       box-shadow: var(--shadow);
       display: none;
     }
@@ -371,32 +385,44 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding-bottom: 18px;
+      gap: 10px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--slate-100);
-      margin-bottom: 18px;
+      margin-bottom: 14px;
+    }
+
+    .dash-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .admin-nav {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 5px;
-      border-radius: 16px;
+      flex-wrap: nowrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 13px;
       background: var(--blue-100);
-      margin-bottom: 22px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
 
     .admin-nav-btn {
-      flex: 1 1 180px;
+      flex: 1 1 0;
+      min-width: 0;
       border: none;
       background: transparent;
       color: var(--blue-700);
-      font-size: 0.98rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      padding: 12px 14px;
-      border-radius: 12px;
+      padding: 8px 6px;
+      border-radius: 10px;
       cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.2;
     }
 
     .admin-nav-btn.active {
@@ -404,29 +430,20 @@
       color: var(--white);
     }
 
-    .logo-box {
-      border: 1.5px solid var(--slate-300);
+    .logo-modal-preview {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
       background: var(--slate-100);
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 22px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .logo-preview-wrap {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
+      border: 1px solid var(--slate-300);
+      margin-bottom: 14px;
     }
 
     .logo-preview-thumb {
-      width: 64px;
-      height: 64px;
+      width: 58px;
+      height: 58px;
       border-radius: 50%;
       border: 2px solid var(--blue-700);
       background: var(--white);
@@ -444,11 +461,16 @@
       object-fit: cover;
     }
 
-    .logo-actions {
+    .modal-actions-row {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .modal-actions-row .primary-btn {
+      flex: 1 1 auto;
+      padding: 12px 16px;
+      font-size: 1rem;
     }
 
     .grid-2 {
@@ -562,11 +584,14 @@
 
   <section class="dashboard" id="adminDashboard" aria-label="Boardadmin Bereich">
     <div class="dash-head">
-      <div>
-        <h2 style="margin:0;">Boardadmin</h2>
-        <div class="club-meta" id="adminSessionInfo">Angemeldet</div>
+      <div class="dash-title-group">
+        <div>
+          <h2 style="margin:0;">Boardadmin</h2>
+          <div class="club-meta" id="adminSessionInfo">Angemeldet</div>
+        </div>
+        <button type="button" class="logo-trigger-btn" id="openLogoModalBtn">+ Logo</button>
       </div>
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="secondary-btn" id="backToLoginBtn">Zur Login-Seite</button>
         <button type="button" class="danger-btn" id="adminLogoutBtn">Abmelden</button>
       </div>
@@ -574,10 +599,10 @@
 
     <div class="admin-nav" role="tablist" aria-label="Adminbereich Seiten">
       <button type="button" class="admin-nav-btn active" id="adminNavClubs" role="tab" aria-selected="true">
-        1. Vereine anlegen
+        1. Vereine
       </button>
       <button type="button" class="admin-nav-btn" id="adminNavApprovals" role="tab" aria-selected="false">
-        2. Nutzer freigeben
+        2. Freigaben
       </button>
       <button type="button" class="admin-nav-btn" id="adminNavBoardAdmins" role="tab" aria-selected="false">
         3. Boardadmins
@@ -585,22 +610,6 @@
     </div>
 
     <div id="adminPageClubs">
-      <div class="logo-box" aria-label="Startseiten-Logo verwalten">
-        <div class="logo-preview-wrap">
-          <div class="logo-preview-thumb" id="adminLogoPreview">TP</div>
-          <div>
-            <strong>Logo für Hauptseite (index)</strong>
-            <div class="club-meta" id="adminLogoMeta">Standard (TP) aktiv – Bild bis 1 MB hochladen.</div>
-          </div>
-        </div>
-        <div class="logo-actions">
-          <input type="file" id="platformLogoInput" accept="image/*" style="max-width:240px;" />
-          <button type="button" class="secondary-btn" id="uploadLogoBtn">Logo speichern</button>
-          <button type="button" class="danger-btn" id="removeLogoBtn">Logo entfernen</button>
-        </div>
-        <div class="status" id="logoStatus" role="status" style="width:100%;margin-top:6px;"></div>
-      </div>
-
       <form id="createClubForm">
         <div class="grid-2">
           <div class="field">
@@ -669,6 +678,34 @@
     </div>
   </section>
 
+  <div class="modal-backdrop" id="logoModal" role="dialog" aria-modal="true" aria-labelledby="logoModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="logoModalTitle">Logo verwalten</h2>
+        <button type="button" class="close-btn" id="closeLogoModal" aria-label="Schließen">&times;</button>
+      </div>
+
+      <div class="logo-modal-preview">
+        <div class="logo-preview-thumb" id="adminLogoPreview">TP</div>
+        <div>
+          <strong>Logo für Hauptseite (index)</strong>
+          <div class="club-meta" id="adminLogoMeta">Standard (TP) aktiv – Bild bis 1 MB hochladen.</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="platformLogoInput">Bilddatei auswählen (max. 1 MB)</label>
+        <input type="file" id="platformLogoInput" accept="image/*" />
+      </div>
+
+      <div class="modal-actions-row">
+        <button type="button" class="primary-btn" id="uploadLogoBtn">Logo speichern</button>
+        <button type="button" class="danger-btn" id="removeLogoBtn">Logo entfernen</button>
+      </div>
+      <div class="status" id="logoStatus" role="status"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
     <div class="modal">
       <div class="modal-header">
@@ -701,7 +738,6 @@
 
     const SESSION_KEY = "teamplay_boardadmin_session";
     const USER_SESSION_KEY = "teamplay_user_session";
-    const LOGO_CACHE_KEY = "teamplay_platform_logo_v1";
     const MAX_LOGO_BYTES = 1024 * 1024;
 
     let authMode = "login";
@@ -718,6 +754,9 @@
     const openAdminBtn = document.getElementById("openAdminBtn");
     const closeAdminModal = document.getElementById("closeAdminModal");
 
+    const logoModal = document.getElementById("logoModal");
+    const openLogoModalBtn = document.getElementById("openLogoModalBtn");
+    const closeLogoModal = document.getElementById("closeLogoModal");
     const indexBrandBadge = document.getElementById("indexBrandBadge");
     const adminLogoPreview = document.getElementById("adminLogoPreview");
     const adminLogoMeta = document.getElementById("adminLogoMeta");
@@ -822,15 +861,13 @@
 
     function renderPlatformLogo(dataUrl, fileName = "") {
       platformLogoDataUrl = typeof dataUrl === "string" ? dataUrl : "";
-      try {
-        if (platformLogoDataUrl) localStorage.setItem(LOGO_CACHE_KEY, platformLogoDataUrl);
-        else localStorage.removeItem(LOGO_CACHE_KEY);
-      } catch (_) {}
 
       if (platformLogoDataUrl) {
         indexBrandBadge.innerHTML = `<img src="${platformLogoDataUrl}" alt="Vereins-Logo" />`;
         adminLogoPreview.innerHTML = `<img src="${platformLogoDataUrl}" alt="Logo-Vorschau" />`;
-        adminLogoMeta.textContent = fileName ? `Aktives Logo: ${fileName}` : "Eigenes Logo aktiv (auf index sichtbar).";
+        adminLogoMeta.textContent = fileName
+          ? `Aktives Logo (Firebase): ${fileName}`
+          : "Eigenes Logo aktiv (Firebase).";
       } else {
         indexBrandBadge.textContent = "TP";
         adminLogoPreview.textContent = "TP";
@@ -840,19 +877,28 @@
 
     async function loadPlatformLogo() {
       try {
-        const cached = localStorage.getItem(LOGO_CACHE_KEY);
-        if (cached) renderPlatformLogo(cached);
-      } catch (_) {}
-
-      try {
         const logoObj = await dbGet("/platformSettings/logo");
         if (logoObj && typeof logoObj.dataUrl === "string" && logoObj.dataUrl) {
           renderPlatformLogo(logoObj.dataUrl, logoObj.fileName || "");
         } else {
           renderPlatformLogo("");
         }
-      } catch (_) {}
+      } catch (_) {
+        renderPlatformLogo("");
+      }
     }
+
+    openLogoModalBtn.addEventListener("click", () => {
+      clearStatus(logoStatus);
+      platformLogoInput.value = "";
+      loadPlatformLogo().catch(() => {});
+      logoModal.classList.add("open");
+    });
+
+    closeLogoModal.addEventListener("click", () => logoModal.classList.remove("open"));
+    logoModal.addEventListener("click", (e) => {
+      if (e.target === logoModal) logoModal.classList.remove("open");
+    });
 
     uploadLogoBtn.addEventListener("click", async () => {
       clearStatus(logoStatus);
@@ -882,9 +928,9 @@
           });
           renderPlatformLogo(dataUrl, file.name);
           platformLogoInput.value = "";
-          setStatus(logoStatus, "Logo gespeichert und auf der Hauptseite angezeigt.", "success");
+          setStatus(logoStatus, "Logo in Firebase gespeichert und auf der Hauptseite angezeigt.", "success");
         } catch (err) {
-          setStatus(logoStatus, `Logo-Upload fehlgeschlagen: ${err.message}`, "error");
+          setStatus(logoStatus, `Logo-Upload in Firebase fehlgeschlagen: ${err.message}`, "error");
         }
       };
       reader.readAsDataURL(file);
@@ -892,14 +938,14 @@
 
     removeLogoBtn.addEventListener("click", async () => {
       clearStatus(logoStatus);
-      if (!confirm("Aktuelles Logo wirklich entfernen?")) return;
+      if (!confirm("Aktuelles Logo wirklich aus Firebase entfernen?")) return;
       try {
         await dbDelete("/platformSettings/logo");
         renderPlatformLogo("");
         platformLogoInput.value = "";
-        setStatus(logoStatus, "Logo entfernt. Standard-Badge (TP) ist wieder aktiv.", "success");
+        setStatus(logoStatus, "Logo aus Firebase entfernt. Standard-Badge (TP) ist wieder aktiv.", "success");
       } catch (err) {
-        setStatus(logoStatus, `Entfernen fehlgeschlagen: ${err.message}`, "error");
+        setStatus(logoStatus, `Löschen in Firebase fehlgeschlagen: ${err.message}`, "error");
       }
     });
 
