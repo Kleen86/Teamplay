@@ -1531,8 +1531,15 @@
                                 z-index: 30 !important;
                             }
                             ${readOnly ? `
-                                button[type="submit"], .btn-primary, .btn-danger, #openSpecialTrainingBtn,
-                                #openCreatePollBtn, #openUploadDownloadBtn { pointer-events: none !important; opacity: 0.55 !important; }
+                                button[type="submit"],
+                                .btn-primary,
+                                .btn-danger:not([data-allow-readonly="true"]):not(.training-leave-btn),
+                                #openSpecialTrainingBtn,
+                                #openCreatePollBtn,
+                                #openUploadDownloadBtn {
+                                    pointer-events: none !important;
+                                    opacity: 0.55 !important;
+                                }
                             ` : ""}
                         `;
                         fDoc.head?.appendChild(hideStyle);
