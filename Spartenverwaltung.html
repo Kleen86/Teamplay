@@ -101,37 +101,70 @@
             gap: 0.25rem;
             flex-shrink: 0;
         }
-        .team-list--grouped {
-            margin: 0;
-            padding: 0;
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 0.4rem;
+
+        .team-table-scroll-wrap {
+            width: 100%;
+            max-height: 340px;
+            overflow: auto;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            border-radius: 8px;
+            background: #fff;
+            -webkit-overflow-scrolling: touch;
         }
-        .team-item-meta {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.45rem;
-            min-width: 0;
-            flex: 1 1 auto;
+        .team-category-table {
+            width: 100%;
+            min-width: 520px;
+            border-collapse: collapse;
+            font-size: 0.88rem;
         }
-        .team-leader-wrap {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            font-size: 0.82rem;
-            color: var(--text-muted, #475569);
+        .team-category-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--crest-soft, #eef4fa);
+            color: var(--crest-dark, #08437d);
+            font-weight: 700;
+            text-align: left;
+            padding: 0.5rem 0.65rem;
+            border-bottom: 1px solid var(--crest-border, #c6d8ec);
+            white-space: nowrap;
+        }
+        .team-category-table thead th.col-actions {
+            text-align: right;
+            width: 1%;
+        }
+        .team-category-table tbody td {
+            padding: 0.48rem 0.65rem;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            vertical-align: middle;
+        }
+        .team-category-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .team-table-name {
+            font-weight: 600;
+            color: var(--text-main, #0f172a);
+            white-space: nowrap;
+        }
+        .team-table-leader-cell {
+            width: 240px;
+            min-width: 190px;
         }
         .team-leader-select {
-            padding: 0.26rem 0.45rem;
+            width: 100%;
+            padding: 0.32rem 0.5rem;
             border-radius: 7px;
             border: 1px solid var(--crest-border, #c6d8ec);
             background: #fff;
             color: var(--text-main, #0f172a);
-            font-size: 0.82rem;
-            max-width: 220px;
+            font-size: 0.84rem;
+        }
+        .team-table-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.25rem;
+            white-space: nowrap;
         }
 
         .modal-overlay {
@@ -1297,7 +1330,7 @@
                 delCat.onclick = () => removeCategory(cat);
                 catActions.append(upCat, dnCat, delCat);
 
-                card.addEventListener("dragstart", (e) => { if (!e.target.closest(".team-item")) { draggedCategoryName = cat; card.classList.add("dragging"); } });
+                card.addEventListener("dragstart", (e) => { if (!e.target.closest(".team-category-table")) { draggedCategoryName = cat; card.classList.add("dragging"); } });
                 card.addEventListener("dragend", () => { draggedCategoryName = null; card.classList.remove("dragging"); });
                 card.addEventListener("dragover", (e) => { if (draggedCategoryName) e.preventDefault(); });
                 card.addEventListener("drop", (e) => {
@@ -1311,17 +1344,34 @@
             header.append(title, catActions);
             card.appendChild(header);
 
-            const ul = document.createElement("ul");
-            ul.className = "team-list--grouped";
-            catTeams.forEach((teamObj, idxInCat) => {
-                const li = document.createElement("li"); li.className = "team-item";
-                const meta = document.createElement("div"); meta.className = "team-item-meta";
-                const nameSpan = document.createElement("span"); nameSpan.className = "team-name"; nameSpan.textContent = `${idxInCat + 1}. ${teamObj.name}`;
+            const scrollWrap = document.createElement("div");
+            scrollWrap.className = "team-table-scroll-wrap";
 
-                const leaderWrap = document.createElement("label"); leaderWrap.className = "team-leader-wrap";
-                leaderWrap.textContent = "Verantwortlich:";
+            const table = document.createElement("table");
+            table.className = "team-category-table";
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>Mannschaft</th>
+                        <th>Verantwortliche/r</th>
+                        <th class="col-actions">Sortierung</th>
+                    </tr>
+                </thead>
+            `;
+
+            const tbody = document.createElement("tbody");
+            catTeams.forEach((teamObj, idxInCat) => {
+                const tr = document.createElement("tr");
+
+                const tdName = document.createElement("td");
+                tdName.className = "team-table-name";
+                tdName.textContent = `${idxInCat + 1}. ${teamObj.name}`;
+
+                const tdLeader = document.createElement("td");
+                tdLeader.className = "team-table-leader-cell";
                 const leaderSel = document.createElement("select");
                 leaderSel.className = "team-leader-select";
+                leaderSel.setAttribute("aria-label", `Verantwortliche/r für ${teamObj.name}`);
                 leaderSel.disabled = !canManage;
                 const currentLeaderUid = teamObj.leaderUid || "";
                 const currentLeaderName = teamObj.leaderName || (currentLeaderUid && membersMap.get(currentLeaderUid) ? getMemberNameOrEmail(currentLeaderUid, membersMap.get(currentLeaderUid)) : "");
@@ -1352,10 +1402,11 @@
                         leaderSel.disabled = !canManage;
                     }
                 };
-                leaderWrap.appendChild(leaderSel);
-                meta.append(nameSpan, leaderWrap);
+                tdLeader.appendChild(leaderSel);
 
-                const actions = document.createElement("div"); actions.className = "team-actions";
+                const tdActions = document.createElement("td");
+                const actions = document.createElement("div");
+                actions.className = "team-table-actions";
                 if (canManage) {
                     const up = document.createElement("button"); up.type = "button"; up.className = "btn team-move-btn"; up.textContent = "▲"; up.disabled = idxInCat === 0;
                     up.onclick = () => swapTeams(teamObj.globalIdx, catTeams[idxInCat - 1].globalIdx);
@@ -1365,9 +1416,15 @@
                     del.onclick = () => removeTeam(teamObj.globalIdx);
                     actions.append(up, dn, del);
                 }
-                li.append(meta, actions); ul.appendChild(li);
+                tdActions.appendChild(actions);
+
+                tr.append(tdName, tdLeader, tdActions);
+                tbody.appendChild(tr);
             });
-            card.appendChild(ul);
+
+            table.appendChild(tbody);
+            scrollWrap.appendChild(table);
+            card.appendChild(scrollWrap);
             container.appendChild(card);
         });
     }
