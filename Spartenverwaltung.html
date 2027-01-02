@@ -55,6 +55,19 @@
             box-shadow: none !important;
         }
 
+        .members-table th.col-team,
+        .members-table td.col-team {
+            width: 1%;
+            min-width: 110px;
+            max-width: 155px;
+            white-space: nowrap;
+        }
+        .members-table td.col-team select {
+            width: 100%;
+            min-width: 104px;
+            max-width: 150px;
+        }
+
         .team-categories-list {
             display: flex;
             flex-direction: column;
@@ -96,60 +109,31 @@
             flex-direction: column;
             gap: 0.4rem;
         }
-
-        .match-times-list {
-            list-style: none;
-            padding: 0;
-            margin: 0.85rem 0 0;
+        .team-item-meta {
             display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-        .match-time-row {
-            display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-            padding: 0.65rem 0.75rem;
-            border-radius: 10px;
-            border: 1px solid var(--crest-border, #c6d8ec);
-            background: var(--crest-soft, #eef4fa);
-        }
-        .match-time-main {
-            display: flex;
-            flex-direction: column;
-            gap: 0.15rem;
+            gap: 0.45rem;
             min-width: 0;
             flex: 1 1 auto;
         }
-        .match-time-day {
-            font-weight: 700;
-            color: var(--text-main, #0f172a);
-            overflow-wrap: anywhere;
-        }
-        .match-time-meta {
-            font-size: 0.84rem;
-            color: var(--text-muted, #64748b);
-            overflow-wrap: anywhere;
-        }
-        .match-time-actions {
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
-            flex-shrink: 0;
-        }
-        .match-time-icon-btn {
-            width: 32px;
-            height: 32px;
-            padding: 0 !important;
+        .team-leader-wrap {
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            font-size: 0.95rem;
-            line-height: 1;
-            border-radius: 7px !important;
-            flex-shrink: 0;
+            gap: 0.35rem;
+            font-size: 0.82rem;
+            color: var(--text-muted, #475569);
         }
+        .team-leader-select {
+            padding: 0.26rem 0.45rem;
+            border-radius: 7px;
+            border: 1px solid var(--crest-border, #c6d8ec);
+            background: #fff;
+            color: var(--text-main, #0f172a);
+            font-size: 0.82rem;
+            max-width: 220px;
+        }
+
         .modal-overlay {
             display: none;
         }
@@ -171,7 +155,6 @@
         <div class="mgmt-tabs-scroll">
             <button type="button" class="mgmt-tab-btn active" data-admin-tab="permissions" id="adminTabPermissions">Mitglieder Sparte</button>
             <button type="button" class="mgmt-tab-btn" data-admin-tab="club" id="adminTabClub">Mannschaften</button>
-            <button type="button" class="mgmt-tab-btn" data-admin-tab="matchtimes" id="adminTabMatchTimes">Spielzeiten</button>
         </div>
     </nav>
 
@@ -190,7 +173,7 @@
                                 <thead>
                                     <tr>
                                         <th>Mitglied</th>
-                                        <th>Mannschaft</th>
+                                        <th class="col-team">Mannschaft</th>
                                         <th>Rolle (Sparte)</th>
                                         <th>Aktion</th>
                                     </tr>
@@ -228,7 +211,7 @@
                         <div class="club-page-header" style="margin-bottom:0.4rem;">
                             <div>
                                 <h2 id="teamsHeading">Mannschaften</h2>
-                                <p class="club-page-sub">Mannschaften sind nach Kategorien sortiert. Kategorien lassen sich per Drag-and-Drop, Pfeilen sortieren oder löschen.</p>
+                                <p class="club-page-sub">Mannschaften sind nach Kategorien sortiert. Kategorien lassen sich per Drag-and-Drop, Pfeilen sortieren oder löschen; pro Mannschaft kann ein Verantwortlicher aus der Sparte gewählt werden.</p>
                             </div>
                             <button type="button" class="btn btn-primary" id="openTeamModalBtn">+ Mannschaft anlegen</button>
                         </div>
@@ -237,27 +220,11 @@
                     </div>
                 </div>
             </section>
-
-            <section id="adminMatchTimesPanel" class="hidden">
-                <div class="page-stack">
-                    <div class="panel-card">
-                        <div class="club-page-header" style="margin-bottom:0.4rem;">
-                            <div>
-                                <h2>Spielzeiten</h2>
-                                <p class="club-page-sub">Heimspiel-Startzeiten pro Wochentag und Kategorie (Montag bis Sonntag, 1 bis 24 Uhr).</p>
-                            </div>
-                            <button type="button" class="btn btn-primary" id="openMatchTimeModalBtn">+ Spielzeit festlegen</button>
-                        </div>
-                        <div class="profile-feedback" id="matchTimesFeedback"></div>
-                        <ul class="match-times-list" id="matchTimesList"></ul>
-                    </div>
-                </div>
-            </section>
         </div>
     </main>
 </div>
 
-<!-- Modals -->
+<!-- Modal: Mannschaft anlegen -->
 <div class="modal-overlay" id="teamModal">
     <div class="modal">
         <h2>Mannschaft anlegen</h2>
@@ -274,37 +241,14 @@
                 <label for="teamCategoryNewInput" id="teamCategoryNewLabel">Neue Kategorie anlegen</label>
                 <input type="text" id="teamCategoryNewInput" placeholder="z. B. Erwachsene, Jugend, Senioren">
             </div>
+            <div class="form-group">
+                <label for="teamLeaderSelect">Mannschaftsverantwortliche/r (optional)</label>
+                <select id="teamLeaderSelect"></select>
+            </div>
             <div class="profile-feedback" id="teamModalFeedback"></div>
             <div class="modal-actions">
                 <button type="button" class="btn" id="closeTeamModal">Abbrechen</button>
                 <button type="submit" class="btn btn-primary" id="saveTeamBtn">Speichern</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="modal-overlay" id="matchTimeModal">
-    <div class="modal">
-        <h2>Spielzeit festlegen</h2>
-        <form id="matchTimeForm">
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="matchTrainingSelect">Trainingszeit der Sparte</label>
-                    <select id="matchTrainingSelect" required></select>
-                </div>
-                <div class="form-group">
-                    <label for="matchCategorySelect">Kategorie</label>
-                    <select id="matchCategorySelect" required></select>
-                </div>
-            </div>
-            <div class="form-group">
-                <label for="matchTimeInput">Heimspiel-Start</label>
-                <input type="time" id="matchTimeInput" value="19:30" required>
-            </div>
-            <div class="profile-feedback" id="matchTimeModalFeedback"></div>
-            <div class="modal-actions">
-                <button type="button" class="btn" id="closeMatchTimeModal">Abbrechen</button>
-                <button type="submit" class="btn btn-primary" id="saveMatchTimeBtn">Speichern</button>
             </div>
         </form>
     </div>
@@ -353,7 +297,6 @@
 
     const DB_URL = "https://teamplay-cff92-default-rtdb.europe-west1.firebasedatabase.app";
     const USER_SESSION_KEY = "teamplay_user_session";
-    const STORAGE_KEY = "verein_local_v1";
     const MEMBERS_LOCAL_STORAGE_KEY = "mitglieder_verwaltung_local_v1";
     const DEPTS_CACHE_STORAGE_KEY = "gesamtverein_departments_cache_v1";
     const DEFAULT_DEPARTMENT_ID = "allgemein";
@@ -361,7 +304,6 @@
     const DEFAULT_DEPARTMENT_ICON = "🏅";
     const VIRTUAL_ADMIN_DEPT_ID = "__verwaltung__";
     const DEFAULT_CATEGORY_NAME = "Allgemein";
-    const DEFAULT_EVENT_START_TIME = "19:30";
 
     let hostScrollTop = 0;
     let hostViewportHeight = 0;
@@ -430,6 +372,7 @@
             }
             renderPendingRequests();
             renderMembers();
+            if (activeAdminSubTab === "club") renderTeams();
         }
         if (data.type === "teamplay:permissions" || data.type === "teamplay:permissionMatrix") {
             hostPermissionMatrix = data.permissions || data.matrix || data.roleMatrix || data.data || null;
@@ -437,6 +380,7 @@
             if (typeof data.role === "string" && data.role.trim()) hostEffectiveRole = data.role.trim();
             renderPendingRequests();
             renderMembers();
+            if (activeAdminSubTab === "club") renderTeams();
         }
         if (data.type === "teamplay:hostViewport" || data.type === "teamplay:modalPosition") {
             if (typeof data.scrollTop === "number") hostScrollTop = data.scrollTop;
@@ -456,7 +400,6 @@
         { key: "magenta", label: "Magenta" }
     ];
     const VALID_THEMES = new Set(CLUB_THEMES.map(t => t.key));
-    const weekdayNames = { 0: "Sonntag", 1: "Montag", 2: "Dienstag", 3: "Mittwoch", 4: "Donnerstag", 5: "Freitag", 6: "Samstag" };
 
     function getThemeCacheKey(clubId) { return `clubTheme_${clubId || "default"}`; }
 
@@ -558,13 +501,6 @@
         el.textContent = msg;
     }
 
-    function slugCategoryKey(cat) {
-        const s = String(cat || DEFAULT_CATEGORY_NAME).trim().toLowerCase()
-            .replace(/[^a-z0-9äöüß]+/gi, "_")
-            .replace(/^_+|_+$/g, "");
-        return s || "allgemein";
-    }
-
     function normalizeTeamsData(raw) {
         if (!raw) return [];
         const arr = Array.isArray(raw) ? raw : Object.values(raw);
@@ -572,13 +508,15 @@
             .map((item) => {
                 if (typeof item === "string") {
                     const name = item.trim();
-                    return name ? { name, category: DEFAULT_CATEGORY_NAME } : null;
+                    return name ? { name, category: DEFAULT_CATEGORY_NAME, leaderUid: "", leaderName: "" } : null;
                 }
                 if (item && typeof item === "object") {
                     const name = String(item.name || item.team || "").trim();
                     if (!name) return null;
                     const category = String(item.category || DEFAULT_CATEGORY_NAME).trim() || DEFAULT_CATEGORY_NAME;
-                    return { name, category };
+                    const leaderUid = String(item.leaderUid || item.captainUid || "").trim();
+                    const leaderName = String(item.leaderName || item.captainName || "").trim();
+                    return { name, category, leaderUid, leaderName };
                 }
                 return null;
             })
@@ -631,7 +569,6 @@
     let currentRole = normalizeRole(session?.role || "Admin");
 
     let departments = sanitizeDepartmentList([]);
-    let trainingSchedules = [];
     let usersMap = {};
     let deptMembersMap = {};
     let departmentJoinRequestsMap = {};
@@ -640,12 +577,10 @@
     let clubPermissionsMatrix = null;
     let teams = [];
     let teamCategoriesOrder = [];
-    let matchTimesList = [];
     let draggedCategoryName = null;
 
     const adminPermissionsPanel = document.getElementById("adminPermissionsPanel");
     const adminClubPanel = document.getElementById("adminClubPanel");
-    const adminMatchTimesPanel = document.getElementById("adminMatchTimesPanel");
 
     const teamModal = document.getElementById("teamModal");
     const teamForm = document.getElementById("teamForm");
@@ -655,12 +590,7 @@
     const teamCategoryNewGroup = document.getElementById("teamCategoryNewGroup");
     const teamCategoryNewLabel = document.getElementById("teamCategoryNewLabel");
     const teamCategoryNewInput = document.getElementById("teamCategoryNewInput");
-
-    const matchTimeModal = document.getElementById("matchTimeModal");
-    const matchTimeForm = document.getElementById("matchTimeForm");
-    const matchTrainingSelect = document.getElementById("matchTrainingSelect");
-    const matchCategorySelect = document.getElementById("matchCategorySelect");
-    const matchTimeInput = document.getElementById("matchTimeInput");
+    const teamLeaderSelect = document.getElementById("teamLeaderSelect");
 
     function applyButtonDisabledState(btn, disabled, titleIfDisabled = "") {
         if (!btn) return;
@@ -1001,10 +931,11 @@
             tr.innerHTML = `<td>${escapeHtml(getMemberNameOrEmail(uid, m))}</td>`;
 
             const tdTeam = document.createElement("td");
+            tdTeam.className = "col-team";
             const teamSel = document.createElement("select");
             const emptyOpt = document.createElement("option");
             emptyOpt.value = "";
-            emptyOpt.textContent = "Keine Zuordnung";
+            emptyOpt.textContent = "Keine";
             teamSel.appendChild(emptyOpt);
 
             const currentTeam = m?.team || "";
@@ -1085,6 +1016,7 @@
                         delete (deptMembersMap[activeDepartmentId] || {})[uid];
                         updateLocalMembersCache(uid, { ...usersMap[uid], uid });
                         renderMembers();
+                        renderTeams();
                         notifyHostRolesUpdated();
                         setFeedback("membersFeedback", `${getMemberNameOrEmail(uid, m)} wurde gesperrt.`);
                     } catch (err) {
@@ -1184,6 +1116,7 @@
                     updateLocalMembersCache(uid, rec);
                     renderPendingRequests();
                     renderMembers();
+                    renderTeams();
                     notifyHostRolesUpdated();
                     setFeedback("pendingFeedback", `${emailVal || uid} wurde freigegeben.`);
                 } catch (err) {
@@ -1238,6 +1171,43 @@
         });
     }
 
+    function getDepartmentMemberOptions() {
+        const entries = Array.from(getActiveDepartmentMembers().entries());
+        return entries
+            .map(([uid, m]) => ({ uid, label: getMemberNameOrEmail(uid, m) }))
+            .sort((a, b) => a.label.localeCompare(b.label, "de"));
+    }
+
+    function populateLeaderSelect(selectEl, selectedUid = "", selectedName = "") {
+        if (!selectEl) return;
+        const members = getDepartmentMemberOptions();
+        selectEl.innerHTML = "";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = "";
+        noneOpt.textContent = "Kein Verantwortlicher";
+        selectEl.appendChild(noneOpt);
+
+        if (selectedUid && !members.some(m => m.uid === selectedUid)) {
+            const legacyOpt = document.createElement("option");
+            legacyOpt.value = selectedUid;
+            legacyOpt.textContent = selectedName || decodeFirebaseEmailKey(selectedUid);
+            selectEl.appendChild(legacyOpt);
+        }
+
+        members.forEach((m) => {
+            const opt = document.createElement("option");
+            opt.value = m.uid;
+            opt.textContent = m.label;
+            selectEl.appendChild(opt);
+        });
+        selectEl.value = selectedUid || "";
+    }
+
+    async function persistTeamsToFirebase() {
+        if (!clubId) return;
+        await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/teams`, teams).catch(() => {});
+    }
+
     async function moveCategory(fromIdx, toIdx) {
         if (!canManageDepartmentPermissions()) return;
         const ordered = getOrderedCategories();
@@ -1280,7 +1250,7 @@
         const updated = teams.slice();
         [updated[idxA], updated[idxB]] = [updated[idxB], updated[idxA]];
         teams = updated;
-        if (clubId) await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/teams`, updated).catch(() => {});
+        await persistTeamsToFirebase();
         renderTeams();
     }
 
@@ -1288,7 +1258,7 @@
         if (!canManageDepartmentPermissions()) return;
         const updated = teams.filter((_, i) => i !== idx);
         teams = updated;
-        if (clubId) await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/teams`, updated).catch(() => {});
+        await persistTeamsToFirebase();
         renderTeams();
     }
 
@@ -1301,11 +1271,14 @@
             container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Noch keine Kategorien oder Mannschaften angelegt. Nutze „+ Mannschaft anlegen“.</p>';
             return;
         }
+        const canManage = canManageDepartmentPermissions();
+        const membersMap = getActiveDepartmentMembers();
+
         categories.forEach((cat, catIdx) => {
             const catTeams = teams.map((t, globalIdx) => ({ ...t, globalIdx })).filter(t => (t.category || DEFAULT_CATEGORY_NAME) === cat);
             const card = document.createElement("div");
             card.className = "team-category-card";
-            card.draggable = canManageDepartmentPermissions();
+            card.draggable = canManage;
 
             const header = document.createElement("div");
             header.className = "team-category-header";
@@ -1315,7 +1288,7 @@
 
             const catActions = document.createElement("div");
             catActions.className = "team-category-actions";
-            if (canManageDepartmentPermissions()) {
+            if (canManage) {
                 const upCat = document.createElement("button"); upCat.type = "button"; upCat.className = "btn team-move-btn"; upCat.textContent = "▲"; upCat.disabled = catIdx === 0;
                 upCat.onclick = () => moveCategory(catIdx, catIdx - 1);
                 const dnCat = document.createElement("button"); dnCat.type = "button"; dnCat.className = "btn team-move-btn"; dnCat.textContent = "▼"; dnCat.disabled = catIdx === categories.length - 1;
@@ -1342,9 +1315,48 @@
             ul.className = "team-list--grouped";
             catTeams.forEach((teamObj, idxInCat) => {
                 const li = document.createElement("li"); li.className = "team-item";
+                const meta = document.createElement("div"); meta.className = "team-item-meta";
                 const nameSpan = document.createElement("span"); nameSpan.className = "team-name"; nameSpan.textContent = `${idxInCat + 1}. ${teamObj.name}`;
+
+                const leaderWrap = document.createElement("label"); leaderWrap.className = "team-leader-wrap";
+                leaderWrap.textContent = "Verantwortlich:";
+                const leaderSel = document.createElement("select");
+                leaderSel.className = "team-leader-select";
+                leaderSel.disabled = !canManage;
+                const currentLeaderUid = teamObj.leaderUid || "";
+                const currentLeaderName = teamObj.leaderName || (currentLeaderUid && membersMap.get(currentLeaderUid) ? getMemberNameOrEmail(currentLeaderUid, membersMap.get(currentLeaderUid)) : "");
+                populateLeaderSelect(leaderSel, currentLeaderUid, currentLeaderName);
+                leaderSel.onchange = async () => {
+                    const nextUid = leaderSel.value;
+                    const nextName = nextUid ? (leaderSel.selectedOptions?.[0]?.textContent || "") : "";
+                    const prevUid = teams[teamObj.globalIdx]?.leaderUid || "";
+                    const prevName = teams[teamObj.globalIdx]?.leaderName || "";
+                    leaderSel.disabled = true;
+                    setFeedback("teamsFeedback", "Mannschaftsverantwortliche/r wird gespeichert…");
+                    try {
+                        teams[teamObj.globalIdx] = {
+                            ...teams[teamObj.globalIdx],
+                            leaderUid: nextUid,
+                            leaderName: nextName
+                        };
+                        await persistTeamsToFirebase();
+                        setFeedback("teamsFeedback", nextUid
+                            ? `Verantwortliche/r für „${teamObj.name}“: ${nextName}.`
+                            : `Verantwortliche/r für „${teamObj.name}“ entfernt.`);
+                    } catch (err) {
+                        console.error(err);
+                        teams[teamObj.globalIdx] = { ...teams[teamObj.globalIdx], leaderUid: prevUid, leaderName: prevName };
+                        leaderSel.value = prevUid;
+                        setFeedback("teamsFeedback", "Verantwortliche/r konnte nicht gespeichert werden.", true);
+                    } finally {
+                        leaderSel.disabled = !canManage;
+                    }
+                };
+                leaderWrap.appendChild(leaderSel);
+                meta.append(nameSpan, leaderWrap);
+
                 const actions = document.createElement("div"); actions.className = "team-actions";
-                if (canManageDepartmentPermissions()) {
+                if (canManage) {
                     const up = document.createElement("button"); up.type = "button"; up.className = "btn team-move-btn"; up.textContent = "▲"; up.disabled = idxInCat === 0;
                     up.onclick = () => swapTeams(teamObj.globalIdx, catTeams[idxInCat - 1].globalIdx);
                     const dn = document.createElement("button"); dn.type = "button"; dn.className = "btn team-move-btn"; dn.textContent = "▼"; dn.disabled = idxInCat === catTeams.length - 1;
@@ -1353,7 +1365,7 @@
                     del.onclick = () => removeTeam(teamObj.globalIdx);
                     actions.append(up, dn, del);
                 }
-                li.append(nameSpan, actions); ul.appendChild(li);
+                li.append(meta, actions); ul.appendChild(li);
             });
             card.appendChild(ul);
             container.appendChild(card);
@@ -1368,6 +1380,7 @@
         setFeedback("teamModalFeedback", "");
         teamNameInput.value = "";
         teamCategoryNewInput.value = "";
+        populateLeaderSelect(teamLeaderSelect, "");
         const existingCategories = getOrderedCategories();
         teamCategorySelect.innerHTML = "";
         if (existingCategories.length > 0) {
@@ -1409,7 +1422,9 @@
             if (!category) { setFeedback("teamModalFeedback", "Bitte einen Namen für die neue Kategorie eingeben.", true); return; }
         } else category = teamCategorySelect.value || DEFAULT_CATEGORY_NAME;
         if (teams.some(t => t.name.toLowerCase() === name.toLowerCase())) { setFeedback("teamModalFeedback", "Diese Mannschaft existiert bereits.", true); return; }
-        const updatedTeams = [...teams, { name, category }];
+        const leaderUid = teamLeaderSelect?.value || "";
+        const leaderName = leaderUid ? (teamLeaderSelect.selectedOptions?.[0]?.textContent || "") : "";
+        const updatedTeams = [...teams, { name, category, leaderUid, leaderName }];
         const updatedOrder = getOrderedCategories();
         if (!updatedOrder.includes(category)) updatedOrder.push(category);
         teams = updatedTeams;
@@ -1424,174 +1439,23 @@
         closeModalEl(teamModal);
     });
 
-    function weekdayOrderIndex(weekday) { const wd = Number(weekday); return (!Number.isInteger(wd) || wd < 0 || wd > 6) ? 99 : (wd + 6) % 7; }
-    function timeSortValue(t) { if (!t || !t.includes(":")) return 0; const [h, m] = t.split(":").map(Number); const mins = h * 60 + m; return mins === 0 ? 1440 : mins; }
-
-    function parseMatchTimesSnapshot(raw) {
-        const list = [];
-        if (!raw || typeof raw !== "object") return list;
-        Object.entries(raw).forEach(([wdKey, val]) => {
-            if (!val || typeof val !== "object") return;
-            const wd = Number(val.weekday ?? wdKey);
-            if (!Number.isInteger(wd) || wd < 0 || wd > 6) return;
-            if (val.startTime) {
-                const cat = String(val.category || DEFAULT_CATEGORY_NAME).trim() || DEFAULT_CATEGORY_NAME;
-                list.push({ weekday: wd, category: cat, categoryKey: val.categoryKey || slugCategoryKey(cat), path: `/clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${wd}`, startTime: String(val.startTime), scheduleId: val.scheduleId || "", hall: val.hall || "", trainingStartTime: val.trainingStartTime || "", trainingEndTime: val.trainingEndTime || "" });
-            }
-            Object.entries(val).forEach(([subKey, subVal]) => {
-                if (!subVal || typeof subVal !== "object" || !subVal.startTime) return;
-                const cat = String(subVal.category || subKey || DEFAULT_CATEGORY_NAME).trim() || DEFAULT_CATEGORY_NAME;
-                list.push({ weekday: wd, category: cat, categoryKey: subVal.categoryKey || slugCategoryKey(cat), path: `/clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${wd}/${subKey}`, startTime: String(subVal.startTime), scheduleId: subVal.scheduleId || "", hall: subVal.hall || "", trainingStartTime: subVal.trainingStartTime || "", trainingEndTime: subVal.trainingEndTime || "" });
-            });
-        });
-        return list;
-    }
-
-    function findMatchTimeEntry(weekday, category = "") {
-        const wd = Number(weekday);
-        const targetCat = String(category || "").trim();
-        if (!Number.isInteger(wd) || !targetCat) return null;
-        const targetKey = slugCategoryKey(targetCat);
-        return matchTimesList.find(e => Number(e.weekday) === wd && (e.category === targetCat || e.categoryKey === targetKey)) || null;
-    }
-
-    function populateMatchCategorySelect(selectedCategory = null) {
-        const categories = getOrderedCategories();
-        const list = categories.length ? categories : [DEFAULT_CATEGORY_NAME];
-        matchCategorySelect.innerHTML = "";
-        list.forEach((cat) => { const opt = document.createElement("option"); opt.value = cat; opt.textContent = cat; matchCategorySelect.appendChild(opt); });
-        if (selectedCategory && list.includes(selectedCategory)) matchCategorySelect.value = selectedCategory;
-    }
-
-    function populateMatchTrainingSelect(selectedWeekday = null, selectedCategory = null) {
-        const deptSchedules = trainingSchedules.filter(sch => sch && (sch.departmentId || DEFAULT_DEPARTMENT_ID) === activeDepartmentId)
-            .slice().sort((a, b) => (weekdayOrderIndex(a.weekday) - weekdayOrderIndex(b.weekday)) || (timeSortValue(a.startTime) - timeSortValue(b.startTime)));
-        matchTrainingSelect.innerHTML = "";
-        if (!deptSchedules.length) {
-            [1, 2, 3, 4, 5, 6, 0].forEach((wd, idx) => {
-                const opt = document.createElement("option");
-                opt.value = String(idx);
-                opt.dataset.weekday = String(wd);
-                opt.textContent = `${weekdayNames[wd]} (Standard)`;
-                matchTrainingSelect.appendChild(opt);
-            });
-            matchTrainingSelect.disabled = false;
-        } else {
-            matchTrainingSelect.disabled = false;
-            deptSchedules.forEach((sch, idx) => {
-                const wd = Number(sch.weekday);
-                const opt = document.createElement("option");
-                opt.value = String(idx); opt.dataset.weekday = String(wd); opt.dataset.scheduleId = sch.id || ""; opt.dataset.hall = sch.hall || ""; opt.dataset.startTime = sch.startTime || ""; opt.dataset.endTime = sch.endTime || "";
-                opt.textContent = `${weekdayNames[wd] || `Tag ${wd}`} · ${sch.endTime ? `${sch.startTime}–${sch.endTime} Uhr` : `${sch.startTime} Uhr`}${sch.hall ? ` · ${sch.hall}` : ""}`;
-                matchTrainingSelect.appendChild(opt);
-            });
-            if (selectedWeekday !== null) {
-                const matchIdx = deptSchedules.findIndex(sch => Number(sch.weekday) === Number(selectedWeekday));
-                if (matchIdx >= 0) matchTrainingSelect.value = String(matchIdx);
-            }
-        }
-        populateMatchCategorySelect(selectedCategory);
-        const currentWd = Number(matchTrainingSelect.selectedOptions?.[0]?.dataset?.weekday);
-        const currentCat = matchCategorySelect.value || DEFAULT_CATEGORY_NAME;
-        const existing = Number.isInteger(currentWd) ? findMatchTimeEntry(currentWd, currentCat) : null;
-        matchTimeInput.value = existing?.startTime || DEFAULT_EVENT_START_TIME;
-    }
-
-    function renderMatchTimesList() {
-        const list = document.getElementById("matchTimesList");
-        if (!list) return;
-        list.innerHTML = "";
-        const entries = matchTimesList.slice().sort((a, b) => (weekdayOrderIndex(a.weekday) - weekdayOrderIndex(b.weekday)) || (timeSortValue(a.startTime) - timeSortValue(b.startTime)) || String(a.category || "").localeCompare(String(b.category || "")));
-        if (!entries.length) {
-            list.innerHTML = '<li style="color:var(--text-muted); font-size:0.9rem;">Noch keine Heimspiel-Startzeiten hinterlegt. Beim Anlegen neuer Termine wird standardmäßig 19:30 Uhr verwendet.</li>';
-            return;
-        }
-        entries.forEach((entry) => {
-            const wd = Number(entry.weekday);
-            const dayName = weekdayNames[wd] || `Tag ${wd}`;
-            const cat = entry.category || DEFAULT_CATEGORY_NAME;
-            const trainingInfo = entry.trainingStartTime ? `Basis: ${dayName} ${entry.trainingStartTime}${entry.trainingEndTime ? `–${entry.trainingEndTime}` : ""} Uhr${entry.hall ? ` · ${entry.hall}` : ""}` : (entry.hall ? `Halle: ${entry.hall}` : "Spartenbezogene Heimspielzeit");
-            const li = document.createElement("li"); li.className = "match-time-row";
-            li.innerHTML = `<div class="match-time-main"><span class="match-time-day">${escapeHtml(dayName)} · ${escapeHtml(cat)} · Heimspielstart ${escapeHtml(entry.startTime)} Uhr</span><span class="match-time-meta">${escapeHtml(trainingInfo)}</span></div>`;
-            if (canManageDepartmentPermissions()) {
-                const actions = document.createElement("div"); actions.className = "match-time-actions";
-                const editBtn = document.createElement("button"); editBtn.type = "button"; editBtn.className = "btn match-time-icon-btn"; editBtn.textContent = "✎";
-                editBtn.onclick = () => openMatchTimeModal(wd, cat);
-                const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn btn-danger match-time-icon-btn"; delBtn.textContent = "✕";
-                delBtn.onclick = async () => {
-                    if (!confirm(`Spielzeit für ${dayName} (${cat}) wirklich löschen?`)) return;
-                    if (clubId && entry.path) await dbDelete(entry.path).catch(() => {});
-                    matchTimesList = matchTimesList.filter(x => x !== entry);
-                    renderMatchTimesList();
-                    setFeedback("matchTimesFeedback", `Spielzeit für ${dayName} (${cat}) gelöscht.`);
-                };
-                actions.append(editBtn, delBtn); li.appendChild(actions);
-            }
-            list.appendChild(li);
-        });
-    }
-
-    function openMatchTimeModal(selectedWeekday = null, selectedCategory = null) {
-        if (!canManageDepartmentPermissions()) {
-            setFeedback("matchTimesFeedback", "Nur Schreibzugriff kann Spielzeiten festlegen.", true);
-            return;
-        }
-        setFeedback("matchTimeModalFeedback", "");
-        populateMatchTrainingSelect(selectedWeekday, selectedCategory);
-        openModalEl(matchTimeModal);
-    }
-    document.getElementById("openMatchTimeModalBtn").addEventListener("click", () => openMatchTimeModal(null, null));
-    document.getElementById("closeMatchTimeModal").addEventListener("click", () => closeModalEl(matchTimeModal));
-    matchTimeModal.addEventListener("click", e => { if (e.target === matchTimeModal) closeModalEl(matchTimeModal); });
-    const syncMatchTimeInputFromSelection = () => {
-        const wd = Number(matchTrainingSelect.selectedOptions?.[0]?.dataset?.weekday);
-        const cat = matchCategorySelect.value || DEFAULT_CATEGORY_NAME;
-        if (!Number.isInteger(wd)) return;
-        const existing = findMatchTimeEntry(wd, cat);
-        matchTimeInput.value = existing?.startTime || DEFAULT_EVENT_START_TIME;
-    };
-    matchTrainingSelect.addEventListener("change", syncMatchTimeInputFromSelection);
-    matchCategorySelect.addEventListener("change", syncMatchTimeInputFromSelection);
-    matchTimeForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!canManageDepartmentPermissions()) return;
-        const opt = matchTrainingSelect.selectedOptions?.[0];
-        const weekday = Number(opt?.dataset?.weekday);
-        const category = matchCategorySelect.value || DEFAULT_CATEGORY_NAME;
-        const categoryKey = slugCategoryKey(category);
-        const startTime = matchTimeInput.value;
-        if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || !startTime) {
-            setFeedback("matchTimeModalFeedback", "Bitte eine Trainingszeit, Kategorie und Uhrzeit auswählen.", true);
-            return;
-        }
-        const payload = { weekday, category, categoryKey, startTime, scheduleId: opt.dataset.scheduleId || "", hall: opt.dataset.hall || "", trainingStartTime: opt.dataset.startTime || "", trainingEndTime: opt.dataset.endTime || "", updatedAt: Date.now(), updatedBy: currentUserUid };
-        if (clubId) await dbPut(`/clubs/${clubId}/departments/${activeDepartmentId}/matchTimes/${weekday}/${categoryKey}`, payload).catch(() => {});
-        matchTimesList = parseMatchTimesSnapshot(await dbGet(`/clubs/${clubId}/departments/${activeDepartmentId}/matchTimes`).catch(() => ({})));
-        renderMatchTimesList();
-        setFeedback("matchTimesFeedback", `Heimspielstart für ${weekdayNames[weekday]} (${category}) auf ${startTime} Uhr gespeichert.`);
-        closeModalEl(matchTimeModal);
-    });
-
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
             closeModalEl(teamModal);
-            closeModalEl(matchTimeModal);
         }
     });
 
     function switchAdminSubTab(subTab) {
-        activeAdminSubTab = subTab === "club" ? "club" : (subTab === "matchtimes" ? "matchtimes" : "permissions");
+        activeAdminSubTab = subTab === "club" ? "club" : "permissions";
         document.querySelectorAll("[data-admin-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.adminTab === activeAdminSubTab));
         adminPermissionsPanel.classList.toggle("hidden", activeAdminSubTab !== "permissions");
         adminClubPanel.classList.toggle("hidden", activeAdminSubTab !== "club");
-        adminMatchTimesPanel.classList.toggle("hidden", activeAdminSubTab !== "matchtimes");
 
-        const labels = { permissions: "Mitglieder Sparte", club: "Mannschaften", matchtimes: "Spielzeiten" };
+        const labels = { permissions: "Mitglieder Sparte", club: "Mannschaften" };
         document.title = `Spartenverwaltung – ${labels[activeAdminSubTab]}`;
 
         if (activeAdminSubTab === "permissions") { renderMembers(); renderPendingRequests(); }
         else if (activeAdminSubTab === "club") renderTeams();
-        else if (activeAdminSubTab === "matchtimes") renderMatchTimesList();
         setTimeout(notifyHostHeight, 80);
     }
     document.querySelectorAll("[data-admin-tab]").forEach(btn => btn.addEventListener("click", () => switchAdminSubTab(btn.dataset.adminTab)));
@@ -1602,14 +1466,6 @@
         try {
             const cachedRaw = localStorage.getItem(DEPTS_CACHE_STORAGE_KEY);
             if (cachedRaw) departments = sanitizeDepartmentList(JSON.parse(cachedRaw));
-        } catch (_) {}
-
-        try {
-            const localRaw = localStorage.getItem(STORAGE_KEY);
-            if (localRaw) {
-                const parsed = JSON.parse(localRaw);
-                if (Array.isArray(parsed.trainingSchedules)) trainingSchedules = parsed.trainingSchedules;
-            }
         } catch (_) {}
 
         if (!clubId) {
@@ -1654,14 +1510,10 @@
                 { path: `/clubs/${clubId}/approvals`, map: club.approvals || {} }
             ].filter(s => s.map && typeof s.map === "object");
 
-            if (Array.isArray(club.trainingSchedules)) trainingSchedules = club.trainingSchedules;
-            else if (club.trainingSchedules && typeof club.trainingSchedules === "object") trainingSchedules = Object.values(club.trainingSchedules);
-
             teams = normalizeTeamsData(activeDept.teams);
             teamCategoriesOrder = Array.isArray(activeDept.teamCategoriesOrder)
                 ? activeDept.teamCategoriesOrder.filter(Boolean)
                 : (activeDept.teamCategoriesOrder ? Object.values(activeDept.teamCategoriesOrder).filter(Boolean) : []);
-            matchTimesList = parseMatchTimesSnapshot(activeDept.matchTimes || {});
 
             if (currentUserUid && usersMap?.[currentUserUid]?.role) {
                 currentRole = normalizeRole(usersMap[currentUserUid].role);
