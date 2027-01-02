@@ -534,6 +534,13 @@
         el.textContent = msg;
     }
 
+    function findLeaderEmail(leaderUid) {
+        const cleanUid = String(leaderUid || "").trim();
+        if (!cleanUid) return "";
+        const rec = usersMap?.[cleanUid] || deptMembersMap?.[activeDepartmentId]?.[cleanUid] || null;
+        return String(rec?.email || (cleanUid.includes("@") ? cleanUid : "")).trim();
+    }
+
     function normalizeTeamsData(raw) {
         if (!raw) return [];
         const arr = Array.isArray(raw) ? raw : Object.values(raw);
@@ -541,15 +548,16 @@
             .map((item) => {
                 if (typeof item === "string") {
                     const name = item.trim();
-                    return name ? { name, category: DEFAULT_CATEGORY_NAME, leaderUid: "", leaderName: "" } : null;
+                    return name ? { name, category: DEFAULT_CATEGORY_NAME, leaderUid: "", leaderName: "", leaderEmail: "" } : null;
                 }
                 if (item && typeof item === "object") {
                     const name = String(item.name || item.team || "").trim();
                     if (!name) return null;
                     const category = String(item.category || DEFAULT_CATEGORY_NAME).trim() || DEFAULT_CATEGORY_NAME;
-                    const leaderUid = String(item.leaderUid || item.captainUid || "").trim();
-                    const leaderName = String(item.leaderName || item.captainName || "").trim();
-                    return { name, category, leaderUid, leaderName };
+                    const leaderUid = String(item.leaderUid || item.captainUid || item.responsibleUid || "").trim();
+                    const leaderName = String(item.leaderName || item.captainName || item.responsibleName || "").trim();
+                    const leaderEmail = String(item.leaderEmail || item.captainEmail || item.responsibleEmail || findLeaderEmail(leaderUid)).trim();
+                    return { ...item, name, category, leaderUid, leaderName, leaderEmail };
                 }
                 return null;
             })
@@ -1207,7 +1215,7 @@
     function getDepartmentMemberOptions() {
         const entries = Array.from(getActiveDepartmentMembers().entries());
         return entries
-            .map(([uid, m]) => ({ uid, label: getMemberNameOrEmail(uid, m) }))
+            .map(([uid, m]) => ({ uid, label: getMemberNameOrEmail(uid, m), email: m?.email || "" }))
             .sort((a, b) => a.label.localeCompare(b.label, "de"));
     }
 
@@ -1379,15 +1387,19 @@
                 leaderSel.onchange = async () => {
                     const nextUid = leaderSel.value;
                     const nextName = nextUid ? (leaderSel.selectedOptions?.[0]?.textContent || "") : "";
-                    const prevUid = teams[teamObj.globalIdx]?.leaderUid || "";
-                    const prevName = teams[teamObj.globalIdx]?.leaderName || "";
+                    const nextEmail = nextUid ? findLeaderEmail(nextUid) : "";
+                    const prevTeam = { ...teams[teamObj.globalIdx] };
                     leaderSel.disabled = true;
                     setFeedback("teamsFeedback", "Mannschaftsverantwortliche/r wird gespeichert…");
                     try {
                         teams[teamObj.globalIdx] = {
                             ...teams[teamObj.globalIdx],
                             leaderUid: nextUid,
-                            leaderName: nextName
+                            leaderName: nextName,
+                            leaderEmail: nextEmail,
+                            captainUid: nextUid,
+                            captainName: nextName,
+                            captainEmail: nextEmail
                         };
                         await persistTeamsToFirebase();
                         setFeedback("teamsFeedback", nextUid
@@ -1395,8 +1407,8 @@
                             : `Verantwortliche/r für „${teamObj.name}“ entfernt.`);
                     } catch (err) {
                         console.error(err);
-                        teams[teamObj.globalIdx] = { ...teams[teamObj.globalIdx], leaderUid: prevUid, leaderName: prevName };
-                        leaderSel.value = prevUid;
+                        teams[teamObj.globalIdx] = prevTeam;
+                        leaderSel.value = prevTeam.leaderUid || "";
                         setFeedback("teamsFeedback", "Verantwortliche/r konnte nicht gespeichert werden.", true);
                     } finally {
                         leaderSel.disabled = !canManage;
@@ -1481,7 +1493,17 @@
         if (teams.some(t => t.name.toLowerCase() === name.toLowerCase())) { setFeedback("teamModalFeedback", "Diese Mannschaft existiert bereits.", true); return; }
         const leaderUid = teamLeaderSelect?.value || "";
         const leaderName = leaderUid ? (teamLeaderSelect.selectedOptions?.[0]?.textContent || "") : "";
-        const updatedTeams = [...teams, { name, category, leaderUid, leaderName }];
+        const leaderEmail = leaderUid ? findLeaderEmail(leaderUid) : "";
+        const updatedTeams = [...teams, {
+            name,
+            category,
+            leaderUid,
+            leaderName,
+            leaderEmail,
+            captainUid: leaderUid,
+            captainName: leaderName,
+            captainEmail: leaderEmail
+        }];
         const updatedOrder = getOrderedCategories();
         if (!updatedOrder.includes(category)) updatedOrder.push(category);
         teams = updatedTeams;
