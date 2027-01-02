@@ -112,7 +112,7 @@
                 </p>
                 <ul class="welcome-list">
                     <li><strong>Mitgliederverwaltung:</strong> Kontakte pflegen, Rollen und Rechte steuern sowie das Kassenbuch im Blick behalten.</li>
-                    <li><strong>Spartenorganisation:</strong> Sparten verwalten, Termine koordinieren und Kapitänsaufgaben gezielt zuordnen.</li>
+                    <li><strong>Spartenorganisation:</strong> Sparten verwalten, Termine koordinieren und Aufgaben der Teamverwaltung gezielt zuordnen.</li>
                     <li><strong>Vernetzung &amp; Kommunikation:</strong> Vereins- und Sparteninfos bündeln, damit alle schnell auf dem gleichen Stand sind.</li>
                 </ul>
                 <p class="welcome-hint">Über das Menü (☰) links wechseln Sie zwischen Verein und Sparten.</p>
@@ -171,14 +171,14 @@
         kassenbuch: { url: "Kassenbuch.html", title: "Kassenbuch" },
         mein_verein: { url: "MeinVerein.html", title: "Mein Verein" },
         termine: { url: "Termine.html", title: "Termine" },
-        kapitaen: { url: "Kapitaen.html", title: "Kapitän" },
+        kapitaen: { url: "Kapitaen.html", title: "Teamverwaltung" },
         spartenverwaltung: { url: "Spartenverwaltung.html", title: "Spartenverwaltung" }
     };
 
     const DEPARTMENT_SUBMENU_TEMPLATE = [
         { baseKey: "mein_verein", label: "Mein Verein" },
         { baseKey: "termine", label: "Termine" },
-        { baseKey: "kapitaen", label: "Kapitän" },
+        { baseKey: "kapitaen", label: "Teamverwaltung" },
         { baseKey: "spartenverwaltung", label: "Spartenverwaltung" }
     ];
 
@@ -188,7 +188,8 @@
         kassenbuch_verwaltung: "kassenbuch",
         sparten_mitglieder: "spartenverwaltung",
         sparten_termine: "termine",
-        kapitaen_bereich: "kapitaen"
+        kapitaen_bereich: "kapitaen",
+        teamverwaltung: "kapitaen"
     };
 
     window.__embeddedPageHooks = window.__embeddedPageHooks || {};
@@ -351,12 +352,8 @@
 
     function getRecordDeptRoles(src) {
         if (!src || typeof src !== "object") return {};
-        if (src.departmentRoles && typeof src.departmentRoles === "object") {
-            return normalizeDeptRolesMap(src.departmentRoles);
-        }
-        if (src.deptRoles && typeof src.deptRoles === "object") {
-            return normalizeDeptRolesMap(src.deptRoles);
-        }
+        if (src.departmentRoles && typeof src.departmentRoles === "object") return normalizeDeptRolesMap(src.departmentRoles);
+        if (src.deptRoles && typeof src.deptRoles === "object") return normalizeDeptRolesMap(src.deptRoles);
         return normalizeDeptRolesMap({
             ...(src.departments && typeof src.departments === "object" ? src.departments : {}),
             ...(src.assignedDepartments && typeof src.assignedDepartments === "object" ? src.assignedDepartments : {}),
@@ -373,10 +370,7 @@
             const cleaned = {};
             Object.entries(parsed).forEach(([key, entry]) => {
                 if (!entry || typeof entry !== "object") return;
-                cleaned[key] = {
-                    ...entry,
-                    deptRoles: getRecordDeptRoles(entry)
-                };
+                cleaned[key] = { ...entry, deptRoles: getRecordDeptRoles(entry) };
             });
             return cleaned;
         } catch { return {}; }
@@ -397,9 +391,7 @@
             return Object.entries(parsed.members || parsed).map(([k, v]) =>
                 v && typeof v === "object" ? { id: v.id || k, ...v } : null
             ).filter(Boolean);
-        } catch {
-            return [];
-        }
+        } catch { return []; }
     }
 
     function findLocalMemberEntryForCurrentUser() {
@@ -427,9 +419,7 @@
             const entryKeys = [mapKey, entry.id, entry.uid, entryEmail ? emailToKey(entryEmail) : ""]
                 .map(x => String(x || "").trim().toLowerCase())
                 .filter(Boolean);
-            if (entryKeys.some(k => keys.has(k)) || (sessionEmail && entryEmail === sessionEmail)) {
-                matches.push(entry);
-            }
+            if (entryKeys.some(k => keys.has(k)) || (sessionEmail && entryEmail === sessionEmail)) matches.push(entry);
         });
         return matches;
     }
@@ -467,10 +457,7 @@
     function buildDeptCandidateTokens(deptOrId) {
         const dept = findDepartmentMeta(deptOrId);
         const rawTokens = [
-            dept?.id,
-            dept?.slug,
-            dept?.name,
-            dept?.name ? slugKey(dept.name) : "",
+            dept?.id, dept?.slug, dept?.name, dept?.name ? slugKey(dept.name) : "",
             typeof deptOrId === "string" ? deptOrId : "",
             typeof deptOrId === "string" ? slugKey(deptOrId) : ""
         ].map(v => String(v || "").trim().toLowerCase()).filter(Boolean);
@@ -505,9 +492,7 @@
                 const keyLower = String(k || "").trim().toLowerCase();
                 const keySlug = slugKey(k);
                 if (tokens.has(keyLower) || (keySlug && tokens.has(keySlug))) {
-                    if (isNoneOrDisabledRoleValue(val)) {
-                        return { assigned: false, role: "" };
-                    }
+                    if (isNoneOrDisabledRoleValue(val)) return { assigned: false, role: "" };
                     return { assigned: true, role: typeof val === "string" ? val.trim() : "Mitglied" };
                 }
             }
@@ -521,7 +506,6 @@
                 if (hit) return { assigned: true, role: "Mitglied" };
             }
         }
-
         return { assigned: false, role: "" };
     }
 
@@ -531,26 +515,18 @@
     }
 
     function resolveClubRoleForUser(userKey = getCurrentUserKey()) {
-        if (currentFirebaseUserRecord && !isNoneOrDisabledRoleValue(currentFirebaseUserRecord.role)) {
-            return resolveMatrixRoleName(currentFirebaseUserRecord.role);
-        }
+        if (currentFirebaseUserRecord && !isNoneOrDisabledRoleValue(currentFirebaseUserRecord.role)) return resolveMatrixRoleName(currentFirebaseUserRecord.role);
         const records = getMatchingMemberRoleRecords();
         for (const rec of records) {
             const rawClub = rec?.clubRole ?? rec?.role;
-            if (!isNoneOrDisabledRoleValue(rawClub)) {
-                return resolveMatrixRoleName(rawClub);
-            }
+            if (!isNoneOrDisabledRoleValue(rawClub)) return resolveMatrixRoleName(rawClub);
         }
         const localMember = findLocalMemberEntryForCurrentUser();
         const rawLocal = localMember?.clubRole ?? localMember?.role;
-        if (!isNoneOrDisabledRoleValue(rawLocal)) {
-            return resolveMatrixRoleName(rawLocal);
-        }
+        if (!isNoneOrDisabledRoleValue(rawLocal)) return resolveMatrixRoleName(rawLocal);
         if (!hasExplicitAssignmentRecord()) {
             const session = loadUserSession() || {};
-            if (!isNoneOrDisabledRoleValue(session.role || session.clubRole)) {
-                return resolveMatrixRoleName(session.role || session.clubRole);
-            }
+            if (!isNoneOrDisabledRoleValue(session.role || session.clubRole)) return resolveMatrixRoleName(session.role || session.clubRole);
         }
         return "Mitglied";
     }
@@ -565,9 +541,7 @@
     function resolveRoleForActiveScope(activeBtn = document.querySelector(".submenu-btn.is-active")) {
         if (!activeBtn) return resolveClubRoleForUser();
         const deptId = activeBtn.dataset.deptId || "";
-        if (deptId) {
-            return resolveDepartmentRoleForUser(deptId) || "Kein Zugriff";
-        }
+        if (deptId) return resolveDepartmentRoleForUser(deptId) || "Kein Zugriff";
         return resolveClubRoleForUser();
     }
 
@@ -610,7 +584,6 @@
             try { applyThemeClassToDoc(frame.contentDocument, safe); } catch {}
         });
     }
-
     window.applyClubTheme = applyClubTheme;
 
     async function fetchFirebaseJson(path) {
@@ -635,9 +608,7 @@
         if (!resolvedClubId) return;
         try {
             const themeVal = await fetchFirebaseJson(`/clubs/${resolvedClubId}/theme`);
-            if (typeof themeVal === "string" && VALID_THEMES.has(themeVal)) {
-                applyClubTheme(themeVal, resolvedClubId, document);
-            }
+            if (typeof themeVal === "string" && VALID_THEMES.has(themeVal)) applyClubTheme(themeVal, resolvedClubId, document);
         } catch {}
     }
 
@@ -805,22 +776,14 @@
                 if (!deptRole) return null;
                 return {
                     id: `sparte-${dept.slug}-${dept.id}`,
-                    deptId: dept.id,
-                    deptSlug: dept.slug,
-                    label: dept.name,
-                    icon: dept.icon || "🏅",
-                    teams: dept.teams || [],
-                    deptRole,
+                    deptId: dept.id, deptSlug: dept.slug, label: dept.name,
+                    icon: dept.icon || "🏅", teams: dept.teams || [], deptRole,
                     children: DEPARTMENT_SUBMENU_TEMPLATE
                         .filter(item => hasPermissionForRole(deptRole, item.baseKey, "dept", item.baseKey))
                         .map(item => ({
                             key: `${deptPrefix}__${item.baseKey}`,
-                            baseKey: item.baseKey,
-                            label: item.label,
-                            deptId: dept.id,
-                            deptSlug: dept.slug,
-                            deptName: dept.name,
-                            deptRole
+                            baseKey: item.baseKey, label: item.label,
+                            deptId: dept.id, deptSlug: dept.slug, deptName: dept.name, deptRole
                         }))
                 };
             })
@@ -845,14 +808,12 @@
             Array.from(container.querySelectorAll(".menu-group:not(.is-collapsed)"))
                 .map(el => el.dataset.menuGroup)
         );
-
         if (!cfg.deptNav.length) {
             if (labelEl) labelEl.classList.add("hidden");
             container.innerHTML = "";
             return;
         }
         if (labelEl) labelEl.classList.remove("hidden");
-
         container.innerHTML = cfg.deptNav.map(group => {
             const groupKey = `sparte-${group.deptSlug || slugKey(group.label)}`;
             const isExpanded = expandedGroups.has(groupKey) || activeMenuSelection?.deptId === group.deptId;
@@ -985,16 +946,10 @@
         const effectiveRole = deptRole || clubRole;
         const payload = {
             type: "teamplay:permissions",
-            clubId,
-            deptId,
-            pageKey: currentFramePageKey || "",
-            role: effectiveRole,
-            deptRole,
-            clubRole,
+            clubId, deptId, pageKey: currentFramePageKey || "",
+            role: effectiveRole, deptRole, clubRole,
             canApproveJoinRequests: hasJoinApprovalRight(effectiveRole),
-            permissions: permState.matrix,
-            matrix: permState.matrix,
-            roles: permState.roles
+            permissions: permState.matrix, matrix: permState.matrix, roles: permState.roles
         };
         try { frame.contentWindow.postMessage(payload, "*"); } catch (_) {}
     }
@@ -1002,15 +957,7 @@
     async function savePermState(clubId = "") {
         const targetClubId = clubId || await resolveClubIdForDepartments();
         if (!targetClubId) return;
-        const payload = {
-            roles: permState.roles,
-            matrix: permState.matrix
-        };
-        try {
-            await putFirebaseJson(`/clubs/${targetClubId}/permissions`, payload);
-        } catch (err) {
-            console.warn("Berechtigungsmatrix konnte nicht in Firebase gespeichert werden:", err);
-        }
+        try { await putFirebaseJson(`/clubs/${targetClubId}/permissions`, { roles: permState.roles, matrix: permState.matrix }); } catch (err) { console.warn(err); }
         broadcastPermissionsToEmbedFrame();
     }
 
@@ -1021,31 +968,19 @@
             const remote = await fetchFirebaseJson(`/clubs/${targetClubId}/permissions`);
             if (remote && typeof remote === "object") {
                 const defaultRoles = ["Admin", "Mitglied"];
-                const roles = Array.isArray(remote.roles) && remote.roles.length
-                    ? remote.roles.map(r => String(r || "").trim()).filter(Boolean)
-                    : defaultRoles;
+                const roles = Array.isArray(remote.roles) && remote.roles.length ? remote.roles.map(r => String(r || "").trim()).filter(Boolean) : defaultRoles;
                 if (!roles.includes("Admin")) roles.unshift("Admin");
                 if (!roles.includes("Mitglied")) roles.push("Mitglied");
-                permState = {
-                    roles,
-                    activeRole: permState.activeRole || "Mitglied",
-                    matrix: (remote.matrix && typeof remote.matrix === "object") ? remote.matrix : buildDefaultMatrix(roles)
-                };
+                permState = { roles, activeRole: permState.activeRole || "Mitglied", matrix: (remote.matrix && typeof remote.matrix === "object") ? remote.matrix : buildDefaultMatrix(roles) };
                 syncMatrixWithMenu();
                 broadcastPermissionsToEmbedFrame();
             } else {
                 const defaultRoles = ["Admin", "Mitglied"];
-                permState = {
-                    roles: defaultRoles,
-                    activeRole: permState.activeRole || "Mitglied",
-                    matrix: buildDefaultMatrix(defaultRoles)
-                };
+                permState = { roles: defaultRoles, activeRole: permState.activeRole || "Mitglied", matrix: buildDefaultMatrix(defaultRoles) };
                 syncMatrixWithMenu();
                 await savePermState(targetClubId);
             }
-        } catch (err) {
-            console.warn("Berechtigungsmatrix konnte nicht aus Firebase geladen werden:", err);
-        }
+        } catch (err) { console.warn(err); }
     }
 
     function resolveMatrixRoleName(rawRole) {
@@ -1061,9 +996,7 @@
     }
 
     function normalizeMatrixPermKey(rawKey) {
-        const base = String(rawKey || "").includes("__")
-            ? String(rawKey).split("__").pop()
-            : String(rawKey || "");
+        const base = String(rawKey || "").includes("__") ? String(rawKey).split("__").pop() : String(rawKey || "");
         const slug = slugKey(base);
         return PERM_KEY_ALIASES[slug] || slug;
     }
@@ -1072,12 +1005,8 @@
         const session = loadUserSession();
         if (session?.clubName) setClubDisplayName(session.clubName);
         const emailEl = document.getElementById("sidebarUserEmail");
-        if (emailEl && session?.email) {
-            emailEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
-        }
-        const activeRole = overrideRole
-            ? resolveMatrixRoleName(overrideRole)
-            : resolveRoleForActiveScope();
+        if (emailEl && session?.email) emailEl.textContent = session.name ? `${session.name} (${session.email})` : session.email;
+        const activeRole = overrideRole ? resolveMatrixRoleName(overrideRole) : resolveRoleForActiveScope();
         clubRoleName = resolveClubRoleForUser();
         permState.activeRole = activeRole;
         cfg.activeRole = activeRole;
@@ -1089,11 +1018,7 @@
         const session = loadUserSession();
         if (!session) return;
         const clubId = getActiveClubId();
-        const candidateUids = Array.from(new Set([
-            session.uid,
-            session.userId,
-            session.email ? emailToKey(session.email) : ""
-        ].map(x => String(x || "").trim()).filter(Boolean)));
+        const candidateUids = Array.from(new Set([session.uid, session.userId, session.email ? emailToKey(session.email) : ""].map(x => String(x || "").trim()).filter(Boolean)));
         if (!candidateUids.length) return;
         const syncStartTs = Date.now();
         try {
@@ -1101,14 +1026,8 @@
             let matchedUid = candidateUids[0];
             for (const uid of candidateUids) {
                 try {
-                    const rec = clubId
-                        ? await fetchFirebaseJson(`/clubs/${clubId}/users/${uid}`)
-                        : await fetchFirebaseJson(`/users/${uid}`);
-                    if (rec && typeof rec === "object") {
-                        userRecord = rec;
-                        matchedUid = uid;
-                        break;
-                    }
+                    const rec = clubId ? await fetchFirebaseJson(`/clubs/${clubId}/users/${uid}`) : await fetchFirebaseJson(`/users/${uid}`);
+                    if (rec && typeof rec === "object") { userRecord = rec; matchedUid = uid; break; }
                 } catch {}
             }
             if (lastLocalRoleWriteTs > syncStartTs) return;
@@ -1138,9 +1057,7 @@
             items.forEach(item => {
                 permState.matrix[area][item.key] = permState.matrix[area][item.key] || {};
                 permState.roles.forEach(role => {
-                    if (typeof permState.matrix[area][item.key][role] !== "boolean") {
-                        permState.matrix[area][item.key][role] = role === "Admin";
-                    }
+                    if (typeof permState.matrix[area][item.key][role] !== "boolean") permState.matrix[area][item.key][role] = role === "Admin";
                 });
             });
         };
@@ -1218,26 +1135,14 @@
         try {
             const fDoc = frame.contentDocument;
             if (!fDoc) return;
-            const h = Math.max(
-                fDoc.body?.scrollHeight || 0,
-                fDoc.documentElement?.scrollHeight || 0,
-                fDoc.body?.offsetHeight || 0
-            );
-            if (h > 120) {
-                frame.style.height = `${h + 24}px`;
-            }
+            const h = Math.max(fDoc.body?.scrollHeight || 0, fDoc.documentElement?.scrollHeight || 0, fDoc.body?.offsetHeight || 0);
+            if (h > 120) frame.style.height = `${h + 24}px`;
         } catch (_) {}
     }
 
     function disconnectFrameObservers() {
-        if (embedResizeObserver) {
-            embedResizeObserver.disconnect();
-            embedResizeObserver = null;
-        }
-        if (embedMutationObserver) {
-            embedMutationObserver.disconnect();
-            embedMutationObserver = null;
-        }
+        if (embedResizeObserver) { embedResizeObserver.disconnect(); embedResizeObserver = null; }
+        if (embedMutationObserver) { embedMutationObserver.disconnect(); embedMutationObserver = null; }
     }
 
     function attachFrameResizeObserver(frame) {
@@ -1259,62 +1164,27 @@
 
     function findFrameForMessageSource(sourceWin) {
         const frames = Array.from(document.querySelectorAll("iframe"));
-        const match = frames.find(f => f.contentWindow && f.contentWindow === sourceWin);
-        return match || document.getElementById("pageEmbedFrame");
+        return frames.find(f => f.contentWindow && f.contentWindow === sourceWin) || document.getElementById("pageEmbedFrame");
     }
 
     function applyFrameMinimalPatches(frame, topPx = 72) {
         try {
             const fDoc = frame?.contentDocument;
             if (!fDoc?.head || !fDoc?.body) return;
-
             if (!fDoc.querySelector('style[data-host-minimal-patches="1"]')) {
                 const st = fDoc.createElement("style");
                 st.setAttribute("data-host-minimal-patches", "1");
                 st.textContent = `
-                    .doc-assignment-filename,
-                    .document-assignment-filename,
-                    [data-doc-filename],
-                    [data-assignment-filename] {
-                        display: none !important;
-                    }
-                    .modal-backdrop.is-open,
-                    .modal-overlay.is-open,
-                    [class*="modal"][class*="backdrop"].is-open,
-                    [class*="modal"][class*="overlay"].is-open {
-                        position: fixed !important;
-                        top: 0 !important;
-                        left: 0 !important;
-                        right: 0 !important;
-                        bottom: 0 !important;
-                        align-items: flex-start !important;
-                        padding-top: var(--host-fixed-modal-top, 72px) !important;
-                        overflow-y: auto !important;
+                    .doc-assignment-filename, .document-assignment-filename, [data-doc-filename], [data-assignment-filename] { display: none !important; }
+                    .modal-backdrop.is-open, .modal-overlay.is-open, [class*="modal"][class*="backdrop"].is-open, [class*="modal"][class*="overlay"].is-open {
+                        position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+                        align-items: flex-start !important; padding-top: var(--host-fixed-modal-top, 72px) !important; overflow-y: auto !important;
                     }
                 `;
                 fDoc.head.appendChild(st);
             }
-
             const clampedTop = Math.max(16, Math.min(180, Math.round(Number(topPx) || 72)));
             fDoc.documentElement.style.setProperty("--host-fixed-modal-top", `${clampedTop}px`);
-
-            fDoc.querySelectorAll("button, a").forEach(btn => {
-                const txt = (btn.textContent || "").trim();
-                if (txt === "Umbenennen") {
-                    btn.textContent = "✏️";
-                    btn.setAttribute("aria-label", "Umbenennen");
-                    btn.setAttribute("title", "Umbenennen");
-                }
-            });
-
-            fDoc.querySelectorAll("select option").forEach(opt => {
-                const val = (opt.value || "").trim();
-                const lbl = (opt.textContent || "").trim();
-                const meta = findDepartmentMeta(val || lbl);
-                if (meta && (lbl === val || lbl === meta.id)) {
-                    opt.textContent = meta.name;
-                }
-            });
         } catch (_) {}
     }
 
@@ -1329,43 +1199,24 @@
         const topPx = Math.max(safeTop, Math.min(180, safeTop));
         const visibleBottom = Math.min(viewportHeight - 16, rect.bottom);
         const availableHeight = Math.max(240, visibleBottom - Math.max(rect.top, safeTop) - 16);
-
         applyFrameMinimalPatches(frame, topPx);
-
         frame.contentWindow.postMessage({
             type: "teamplay:hostViewport",
-            scrollTop,
-            viewportHeight,
-            frameTop: rect.top,
-            headerBottom,
-            topPx: Math.round(topPx),
-            maxHeightPx: Math.round(availableHeight),
-            maxDepartmentsAllowed: null,
-            hideDocAssignmentFilename: true,
+            scrollTop, viewportHeight, frameTop: rect.top, headerBottom,
+            topPx: Math.round(topPx), maxHeightPx: Math.round(availableHeight),
+            maxDepartmentsAllowed: null, hideDocAssignmentFilename: true,
             departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name]))
-        }, "*");
-
-        frame.contentWindow.postMessage({
-            type: "teamplay:modalOffset",
-            topPx: Math.round(topPx),
-            maxHeightPx: Math.round(availableHeight),
-            maxDepartmentsAllowed: null
         }, "*");
     }
 
     window.addEventListener("scroll", () => {
-        if (activeChildModalOpen) {
-            const frame = document.getElementById("pageEmbedFrame");
-            sendHostViewportToFrame(frame);
-        }
+        if (activeChildModalOpen) sendHostViewportToFrame(document.getElementById("pageEmbedFrame"));
     }, { passive: true });
 
     window.addEventListener("resize", () => {
         const frame = document.getElementById("pageEmbedFrame");
         if (frame) resizeEmbedFrame(frame);
-        if (activeChildModalOpen && frame) {
-            sendHostViewportToFrame(frame);
-        }
+        if (activeChildModalOpen && frame) sendHostViewportToFrame(frame);
     }, { passive: true });
 
     function refreshRolesAndDepartmentsState(options = {}) {
@@ -1374,9 +1225,7 @@
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
         applyUserSessionFromLogin();
-        if (!skipMatrixRender && !document.getElementById("permissionsSection")?.classList.contains("hidden")) {
-            renderPermissionsMatrix();
-        }
+        if (!skipMatrixRender && !document.getElementById("permissionsSection")?.classList.contains("hidden")) renderPermissionsMatrix();
         enforcePermissions(forceFrameReload);
     }
 
@@ -1393,9 +1242,7 @@
     }
 
     window.addEventListener("storage", (e) => {
-        if (e.key === MEMBER_ROLES_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY) {
-            scheduleRolesRefresh({ forceFrameReload: false });
-        }
+        if (e.key === MEMBER_ROLES_STORAGE_KEY || e.key === MEMBERS_LOCAL_STORAGE_KEY) scheduleRolesRefresh({ forceFrameReload: false });
     });
 
     window.addEventListener("message", (event) => {
@@ -1405,26 +1252,19 @@
 
         if (data.type === "teamplay:frameHeight" && typeof data.height === "number") {
             if (frame && data.height > 120) frame.style.height = `${data.height + 24}px`;
+        } else if (data.type === "teamplay:subTabLabel" && typeof data.label === "string") {
+            const cleanLabel = data.label.trim();
+            if (cleanLabel) setHeaderTabSubtitle(cleanLabel);
         } else if (data.type === "teamplay:modalState") {
             activeChildModalOpen = Boolean(data.open);
-            if (activeChildModalOpen && frame) {
-                sendHostViewportToFrame(frame);
-            } else if (!activeChildModalOpen) {
-                scheduleRolesRefresh({ forceFrameReload: false });
-            }
+            if (activeChildModalOpen && frame) sendHostViewportToFrame(frame);
+            else if (!activeChildModalOpen) scheduleRolesRefresh({ forceFrameReload: false });
         } else if (data.type === "teamplay:requestModalPosition" || data.type === "teamplay:requestModalOffset") {
-            if (frame) {
-                sendHostViewportToFrame(frame);
-            }
+            if (frame) sendHostViewportToFrame(frame);
         } else if (data.type === "teamplay:requestPermissions" || data.type === "teamplay:requestMatrix") {
             broadcastPermissionsToEmbedFrame(frame);
         } else if (data.type === "teamplay:requestUserSession") {
-            if (frame?.contentWindow) {
-                frame.contentWindow.postMessage({
-                    type: "teamplay:userSession",
-                    user: loadUserSession()
-                }, "*");
-            }
+            if (frame?.contentWindow) frame.contentWindow.postMessage({ type: "teamplay:userSession", user: loadUserSession() }, "*");
         } else if (data.type === "teamplay:rolesUpdated") {
             lastLocalRoleWriteTs = Date.now();
             scheduleRolesRefresh({ forceFrameReload: false });
@@ -1439,9 +1279,7 @@
         currentFrameSignature = "";
         activeChildModalOpen = false;
         window.__activeDepartmentContext = null;
-        if (slot) {
-            slot.innerHTML = '<div class="panel-card"><p class="admin-note">Kein Zugriff auf diesen Bereich.</p></div>';
-        }
+        if (slot) slot.innerHTML = '<div class="panel-card"><p class="admin-note">Kein Zugriff auf diesen Bereich.</p></div>';
     }
 
     function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, readOnly = false, forceReload = true) {
@@ -1451,10 +1289,7 @@
         if (!slot || !pageCfg) return;
 
         const deptId = deptContext?.deptId || "";
-        if (deptId && !isUserAssignedToDepartment(deptId)) {
-            clearEmbeddedFrame();
-            return;
-        }
+        if (deptId && !isUserAssignedToDepartment(deptId)) { clearEmbeddedFrame(); return; }
 
         hideHostTabsBar();
         if (scrollBody) scrollBody.classList.add("is-embedded");
@@ -1471,25 +1306,6 @@
         if (isSamePage && existingFrame && currentFrameSignature === signature && !forceReload) {
             applyFrameMinimalPatches(existingFrame);
             resizeEmbedFrame(existingFrame);
-            existingFrame.contentWindow?.postMessage({
-                type: "teamplay:rolesSynced",
-                clubId,
-                deptId,
-                pageKey,
-                role: effectiveRole,
-                deptRole,
-                clubRole,
-                canApproveJoinRequests: allowJoinApproval,
-                defaultClubRole: "Mitglied",
-                maxDepartmentsAllowed: null,
-                hideDocAssignmentFilename: true,
-                departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
-                readOnly: effectiveReadOnly,
-                theme: currentClubTheme,
-                roles: permState.roles,
-                matrix: permState.matrix,
-                permissions: permState.matrix
-            }, "*");
             broadcastPermissionsToEmbedFrame(existingFrame);
             return;
         }
@@ -1499,10 +1315,7 @@
         currentFrameSignature = signature;
         activeChildModalOpen = false;
         try {
-            if (clubId) {
-                sessionStorage.setItem("activeClubId", clubId);
-                localStorage.setItem("activeClubId", clubId);
-            }
+            if (clubId) { sessionStorage.setItem("activeClubId", clubId); localStorage.setItem("activeClubId", clubId); }
             if (deptId) sessionStorage.setItem("activeDeptId", deptId);
         } catch (_) {}
 
@@ -1516,9 +1329,7 @@
         if (deptId) queryParts.push(`dept=${encodeURIComponent(deptId)}`);
         const requestUrl = `${pageCfg.url}?${queryParts.join("&")}`;
 
-        document.querySelectorAll("style[data-embed-style]").forEach(el => el.remove());
         window.__activeDepartmentContext = deptContext ? { ...deptContext, deptRole: effectiveRole } : null;
-
         disconnectFrameObservers();
 
         slot.innerHTML = `
@@ -1539,7 +1350,6 @@
                 const fDoc = frame.contentDocument;
                 if (fDoc) {
                     applyThemeClassToDoc(fDoc, currentClubTheme);
-
                     if (!fDoc.querySelector('link[href="styles.css"]')) {
                         const cssLink = fDoc.createElement("link");
                         cssLink.rel = "stylesheet";
@@ -1550,74 +1360,29 @@
                         const hideStyle = fDoc.createElement("style");
                         hideStyle.setAttribute("data-host-embed-hide", "1");
                         hideStyle.textContent = `
-                            header, .sidebar, .sidebar-overlay {
-                                display: none !important;
-                            }
-                            html, body {
-                                padding: 0 !important;
-                                margin: 0 !important;
-                                max-width: 100% !important;
-                                overflow-x: clip !important;
-                                background: transparent !important;
-                            }
-                            #clubViewWrapper {
-                                max-width: 100% !important;
-                                width: 100% !important;
-                                box-sizing: border-box !important;
-                            }
-                            .mgmt-tabs-bar, .cal-tabs-bar {
-                                position: sticky !important;
-                                top: 0 !important;
-                                margin: 0 !important;
-                                border-radius: 0 !important;
-                                width: 100% !important;
-                                z-index: 30 !important;
-                            }
-                            ${effectiveReadOnly ? `
-                                button[type="submit"]:not([data-allow-readonly="true"]),
-                                .btn-primary:not([data-allow-readonly="true"]),
-                                .btn-danger:not([data-allow-readonly="true"]):not(.training-leave-btn),
-                                #openSpecialTrainingBtn,
-                                #openCreatePollBtn,
-                                #openUploadDownloadBtn {
-                                    pointer-events: none !important;
-                                    opacity: 0.55 !important;
-                                }
-                            ` : ""}
+                            header, .sidebar, .sidebar-overlay { display: none !important; }
+                            html, body { padding: 0 !important; margin: 0 !important; max-width: 100% !important; overflow-x: clip !important; background: transparent !important; }
+                            .mgmt-tabs-bar, .cal-tabs-bar { position: sticky !important; top: 0 !important; margin: 0 !important; border-radius: 0 !important; width: 100% !important; z-index: 30 !important; }
                         `;
                         fDoc.head?.appendChild(hideStyle);
                     }
+                    const activeTabBtn = fDoc.querySelector(".mgmt-tab-btn.active, .cal-tab-btn.active");
+                    if (activeTabBtn && activeTabBtn.textContent?.trim()) {
+                        setHeaderTabSubtitle(activeTabBtn.textContent.trim());
+                    }
                     applyFrameMinimalPatches(frame);
-
                     attachFrameResizeObserver(frame);
                     resizeEmbedFrame(frame);
-                    setTimeout(() => { applyFrameMinimalPatches(frame); resizeEmbedFrame(frame); }, 200);
-                    setTimeout(() => { applyFrameMinimalPatches(frame); resizeEmbedFrame(frame); }, 700);
                 }
             } catch (_) {}
             sendHostViewportToFrame(frame);
-            frame.contentWindow?.postMessage({
-                type: "teamplay:userSession",
-                user: loadUserSession()
-            }, "*");
+            frame.contentWindow?.postMessage({ type: "teamplay:userSession", user: loadUserSession() }, "*");
             frame.contentWindow?.postMessage({
                 type: "teamplay:refresh",
-                clubId,
-                deptId,
-                pageKey,
-                role: effectiveRole,
-                deptRole,
-                clubRole,
+                clubId, deptId, pageKey, role: effectiveRole, deptRole, clubRole,
                 canApproveJoinRequests: allowJoinApproval,
-                defaultClubRole: "Mitglied",
-                maxDepartmentsAllowed: null,
-                hideDocAssignmentFilename: true,
-                departmentNameMap: Object.fromEntries(loadedDepartments.map(d => [d.id, d.name])),
-                readOnly: effectiveReadOnly,
-                theme: currentClubTheme,
-                roles: permState.roles,
-                matrix: permState.matrix,
-                permissions: permState.matrix
+                readOnly: effectiveReadOnly, theme: currentClubTheme,
+                roles: permState.roles, matrix: permState.matrix, permissions: permState.matrix
             }, "*");
             broadcastPermissionsToEmbedFrame(frame);
         });
@@ -1626,7 +1391,6 @@
 
     function enforcePermissions(forceFrameReload = true) {
         hideHostTabsBar();
-
         const activeBtn = document.querySelector(".submenu-btn.is-active");
         const permSec = document.getElementById("permissionsSection");
         const defSec = document.getElementById("defaultSection");
@@ -1639,13 +1403,7 @@
         };
 
         renderClubSidebarPermissions();
-
-        if (!activeBtn) {
-            setDeptMgmtHeaderMode(false);
-            updateHeaderRoleBadge(resolveClubRoleForUser());
-            syncHostHeaderNow();
-            return;
-        }
+        if (!activeBtn) { setDeptMgmtHeaderMode(false); updateHeaderRoleBadge(resolveClubRoleForUser()); syncHostHeaderNow(); return; }
 
         const activeKey = activeBtn.dataset.permKey;
         const activeBaseKey = activeBtn.dataset.baseKey || activeKey;
@@ -1660,9 +1418,6 @@
             defSec?.classList.remove("hidden");
             setDeptMgmtHeaderMode(false);
             updateHeaderRoleBadge("Kein Zugriff");
-            document.getElementById("activeSectionHeading").textContent = "Kein Zugriff";
-            document.getElementById("activeSectionNote").textContent =
-                "Sie sind dieser Sparte nicht zugeteilt. Eine Zuteilung erfolgt im Reiter Mitglieder unter Rollen & Sparten.";
             syncHostHeaderNow();
             return;
         }
@@ -1670,7 +1425,6 @@
         const effectiveRole = activeDeptId ? resolveDepartmentRoleForUser(activeDeptId) : resolveClubRoleForUser();
         permState.activeRole = effectiveRole || "Kein Zugriff";
         cfg.activeRole = permState.activeRole;
-
         updateHeaderRoleBadge(effectiveRole || "Kein Zugriff");
         applyHeaderLogo();
 
@@ -1679,9 +1433,6 @@
             clearEmbeddedFrame();
             hideAllSections();
             defSec?.classList.remove("hidden");
-            document.getElementById("activeSectionHeading").textContent = "Kein Zugriff";
-            document.getElementById("activeSectionNote").textContent =
-                `Ihre Rolle in diesem Bereich (${effectiveRole || "Kein Zugriff"}) hat keine Berechtigung in der Matrix.`;
             return;
         }
 
@@ -1708,25 +1459,9 @@
         const baseKey = btn.dataset.baseKey || key;
         const deptId = btn.dataset.deptId || "";
         const scope = deptId ? "dept" : "club";
-
         await syncPermissionsFromFirebase();
-
         const areaRole = deptId ? resolveDepartmentRoleForUser(deptId) : resolveClubRoleForUser();
         updateHeaderRoleBadge(areaRole || "Kein Zugriff");
-
-        if (deptId && !isUserAssignedToDepartment(deptId)) {
-            enforcePermissions(false);
-            toggleSidebar(false);
-            return;
-        }
-        if (!hasPermissionForRole(areaRole, baseKey, scope, baseKey)) {
-            document.querySelectorAll(".submenu-btn").forEach(b => b.classList.remove("is-active"));
-            btn.classList.add("is-active");
-            activeMenuSelection = { permKey: key, baseKey, deptId };
-            enforcePermissions(false);
-            toggleSidebar(false);
-            return;
-        }
 
         document.querySelectorAll(".submenu-btn").forEach(b => b.classList.remove("is-active"));
         btn.classList.add("is-active");
@@ -1748,11 +1483,8 @@
         renderDepartmentSidebarMenus();
         applyUserSessionFromLogin();
         syncMatrixWithMenu();
-        if (!activeChildModalOpen) {
-            enforcePermissions(false);
-        }
+        if (!activeChildModalOpen) enforcePermissions(false);
     }
-
     window.syncDepartmentsFromFirebase = syncDepartmentsFromFirebase;
 
     const sidebar = document.getElementById("sidebar");
@@ -1819,7 +1551,6 @@
             renderPermissionsMatrix();
             return;
         }
-
         const delBtn = e.target.closest(".role-del-btn");
         if (delBtn) {
             const roleToDelete = delBtn.dataset.delRole;
@@ -1827,12 +1558,8 @@
             if (!confirm(`Rolle „${roleToDelete}“ wirklich löschen?`)) return;
             permState.roles = permState.roles.filter(r => r !== roleToDelete);
             Object.values(permState.matrix || {}).forEach(areaObj => {
-                if (!areaObj || typeof areaObj !== "object") return;
-                Object.values(areaObj).forEach(rowObj => {
-                    if (rowObj && typeof rowObj === "object") delete rowObj[roleToDelete];
-                });
+                if (areaObj && typeof areaObj === "object") Object.values(areaObj).forEach(rowObj => { if (rowObj) delete rowObj[roleToDelete]; });
             });
-            if (permState.activeRole === roleToDelete) permState.activeRole = "Mitglied";
             await savePermState();
             renderPermissionsMatrix();
             cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
