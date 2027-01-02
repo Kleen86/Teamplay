@@ -939,6 +939,17 @@
         return Boolean(permState.matrix?.admin?.beitrittsfreigaben?.[role]);
     }
 
+    function canRoleViewCaptainBlockedDates(roleName) {
+        const role = resolveMatrixRoleName(roleName);
+        if (!role || role === "Kein Zugriff") return false;
+        if (role === "Admin") return true;
+        const m = permState.matrix || {};
+        const keys = ["teamverwaltung", "kapitaen"];
+        return ["sparte_edit", "sparte_read", "admin"].some(area =>
+            keys.some(k => Boolean(m?.[area]?.[k]?.[role]))
+        );
+    }
+
     function broadcastPermissionsToEmbedFrame(frame = document.getElementById("pageEmbedFrame")) {
         if (!frame?.contentWindow) return;
         const clubId = getActiveClubId();
@@ -946,11 +957,13 @@
         const clubRole = resolveClubRoleForUser();
         const deptRole = deptId ? resolveDepartmentRoleForUser(deptId) : clubRole;
         const effectiveRole = deptRole || clubRole;
+        const canViewBlocked = canRoleViewCaptainBlockedDates(effectiveRole) || canRoleViewCaptainBlockedDates(clubRole);
         const payload = {
             type: "teamplay:permissions",
             clubId, deptId, pageKey: currentFramePageKey || "",
-            role: effectiveRole, deptRole, clubRole,
+            role: effectiveRole, activeRole: effectiveRole, deptRole, clubRole,
             canApproveJoinRequests: hasJoinApprovalRight(effectiveRole),
+            canViewCaptainBlockedDates: canViewBlocked,
             permissions: permState.matrix, matrix: permState.matrix, roles: permState.roles
         };
         try { frame.contentWindow.postMessage(payload, "*"); } catch (_) {}
@@ -1022,6 +1035,7 @@
         cfg.activeRole = activeRole;
         updateHeaderRoleBadge(activeRole);
         renderClubSidebarPermissions();
+        broadcastPermissionsToEmbedFrame();
     }
 
     async function syncUserRoleFromFirebase() {
@@ -1316,8 +1330,9 @@
         const deptRole = deptId ? resolveDepartmentRoleForUser(deptId) : clubRole;
         const effectiveRole = deptRole || clubRole;
         const allowJoinApproval = hasJoinApprovalRight(effectiveRole);
+        const canViewBlocked = canRoleViewCaptainBlockedDates(effectiveRole) || canRoleViewCaptainBlockedDates(clubRole);
         const effectiveReadOnly = pageKey === "spartenverwaltung" && allowJoinApproval ? false : readOnly;
-        const signature = `${clubId}::${deptId}::${pageKey}::${effectiveRole}::${effectiveReadOnly ? "1" : "0"}`;
+        const signature = `${clubId}::${deptId}::${pageKey}::${effectiveRole}::${effectiveReadOnly ? "1" : "0"}::${canViewBlocked ? "1" : "0"}`;
         const isSamePage = currentFramePageKey === pageKey && currentFrameDeptId === deptId;
         const existingFrame = document.getElementById("pageEmbedFrame");
 
@@ -1397,8 +1412,9 @@
             frame.contentWindow?.postMessage({ type: "teamplay:userSession", user: loadUserSession() }, "*");
             frame.contentWindow?.postMessage({
                 type: "teamplay:refresh",
-                clubId, deptId, pageKey, role: effectiveRole, deptRole, clubRole,
+                clubId, deptId, pageKey, role: effectiveRole, activeRole: effectiveRole, deptRole, clubRole,
                 canApproveJoinRequests: allowJoinApproval,
+                canViewCaptainBlockedDates: canViewBlocked,
                 readOnly: effectiveReadOnly, theme: currentClubTheme,
                 roles: permState.roles, matrix: permState.matrix, permissions: permState.matrix
             }, "*");
@@ -1476,7 +1492,6 @@
         const key = btn.dataset.permKey;
         const baseKey = btn.dataset.baseKey || key;
         const deptId = btn.dataset.deptId || "";
-        const scope = deptId ? "dept" : "club";
         await syncPermissionsFromFirebase();
         const areaRole = deptId ? resolveDepartmentRoleForUser(deptId) : resolveClubRoleForUser();
         updateHeaderRoleBadge(areaRole || "Kein Zugriff");
