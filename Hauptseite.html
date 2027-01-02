@@ -172,6 +172,7 @@
         mein_verein: { url: "MeinVerein.html", title: "Mein Verein" },
         termine: { url: "Termine.html", title: "Termine" },
         kapitaen: { url: "Teamverwaltung.html", title: "Teamverwaltung" },
+        teamverwaltung: { url: "Teamverwaltung.html", title: "Teamverwaltung" },
         spartenverwaltung: { url: "Spartenverwaltung.html", title: "Spartenverwaltung" }
     };
 
@@ -913,7 +914,7 @@
             VEREIN_DISPLAY_ROW.key,
             ...cfg.clubNav.flatMap(g => g.children.map(c => c.key)),
             ...EXTRA_ADMIN_ROWS.map(r => r.key),
-            ...getSharedDepartmentMenuItems().map(c => c.key)
+            ...getSharedDepartmentMenuItems().map(c => normalizeMatrixPermKey(c.key))
         ];
         ["admin", "sparte_edit", "sparte_read"].forEach(area => {
             allKeys.forEach(key => {
@@ -1002,6 +1003,14 @@
         return PERM_KEY_ALIASES[slug] || slug;
     }
 
+    function getMatrixPermissionKeys(rawKey) {
+        const normalized = normalizeMatrixPermKey(rawKey);
+        const keys = new Set([normalized]);
+        if (normalized === "teamverwaltung") keys.add("kapitaen");
+        if (normalized === "kapitaen") keys.add("teamverwaltung");
+        return Array.from(keys);
+    }
+
     function applyUserSessionFromLogin(overrideRole = "") {
         const session = loadUserSession();
         if (session?.clubName) setClubDisplayName(session.clubName);
@@ -1056,9 +1065,14 @@
         const ensureEntries = (area, items) => {
             permState.matrix[area] = permState.matrix[area] || {};
             items.forEach(item => {
-                permState.matrix[area][item.key] = permState.matrix[area][item.key] || {};
+                const targetKey = normalizeMatrixPermKey(item.key);
+                const legacyKey = targetKey === "teamverwaltung" ? "kapitaen" : "";
+                permState.matrix[area][targetKey] = permState.matrix[area][targetKey] || {};
                 permState.roles.forEach(role => {
-                    if (typeof permState.matrix[area][item.key][role] !== "boolean") permState.matrix[area][item.key][role] = role === "Admin";
+                    if (typeof permState.matrix[area][targetKey][role] !== "boolean") {
+                        const legacyVal = legacyKey ? permState.matrix[area]?.[legacyKey]?.[role] : undefined;
+                        permState.matrix[area][targetKey][role] = typeof legacyVal === "boolean" ? legacyVal : role === "Admin";
+                    }
                 });
             });
         };
@@ -1074,10 +1088,11 @@
         const role = resolveMatrixRoleName(roleName);
         if (role === "Admin") return true;
         const m = permState.matrix || {};
-        const effectiveKey = normalizeMatrixPermKey(fallbackKey || permKey);
-        if (scope === "club") return !!m.admin?.[effectiveKey]?.[role];
-        if (scope === "dept") return !!m.sparte_edit?.[effectiveKey]?.[role] || !!m.sparte_read?.[effectiveKey]?.[role];
-        return !!m.admin?.[effectiveKey]?.[role] || !!m.sparte_edit?.[effectiveKey]?.[role] || !!m.sparte_read?.[effectiveKey]?.[role];
+        const candidateKeys = getMatrixPermissionKeys(fallbackKey || permKey);
+        const checkArea = (areaObj) => candidateKeys.some(k => Boolean(areaObj?.[k]?.[role]));
+        if (scope === "club") return checkArea(m.admin);
+        if (scope === "dept") return checkArea(m.sparte_edit) || checkArea(m.sparte_read);
+        return checkArea(m.admin) || checkArea(m.sparte_edit) || checkArea(m.sparte_read);
     }
 
     function canEditInScope(roleName, permKey, scope = "club") {
@@ -1085,9 +1100,9 @@
         const role = resolveMatrixRoleName(roleName);
         if (role === "Admin") return true;
         const m = permState.matrix || {};
-        const effectiveKey = normalizeMatrixPermKey(permKey);
-        if (scope === "dept") return !!m.sparte_edit?.[effectiveKey]?.[role];
-        return !!m.admin?.[effectiveKey]?.[role];
+        const candidateKeys = getMatrixPermissionKeys(permKey);
+        const areaObj = scope === "dept" ? m.sparte_edit : m.admin;
+        return candidateKeys.some(k => Boolean(areaObj?.[k]?.[role]));
     }
 
     function renderPermissionsMatrix() {
@@ -1119,11 +1134,12 @@
             secTr.innerHTML = `<td colspan="${permState.roles.length + 1}">${escapeHtml(sec.title)} <span class="perm-mode-pill">${escapeHtml(sec.modeText)}</span></td>`;
             tbody.appendChild(secTr);
             sec.rows.forEach(row => {
+                const rowKey = normalizeMatrixPermKey(row.key);
                 const tr = document.createElement("tr");
                 let cells = `<td>${escapeHtml(row.label)}</td>`;
                 permState.roles.forEach(role => {
-                    const checked = !!permState.matrix[sec.area]?.[row.key]?.[role];
-                    cells += `<td class="role-col"><input type="checkbox" class="perm-checkbox" data-area="${escapeAttr(sec.area)}" data-key="${escapeAttr(row.key)}" data-role="${escapeAttr(role)}" ${checked ? "checked" : ""}></td>`;
+                    const checked = hasPermissionForRole(role, rowKey, sec.area === "admin" ? "club" : "dept", rowKey);
+                    cells += `<td class="role-col"><input type="checkbox" class="perm-checkbox" data-area="${escapeAttr(sec.area)}" data-key="${escapeAttr(rowKey)}" data-role="${escapeAttr(role)}" ${checked ? "checked" : ""}></td>`;
                 });
                 tr.innerHTML = cells;
                 tbody.appendChild(tr);
@@ -1284,7 +1300,8 @@
     }
 
     function loadSubmenuPage(pageKey, fallbackTitle, deptContext = null, readOnly = false, forceReload = true) {
-        const pageCfg = SUBMENU_PAGES[pageKey];
+        const normalizedKey = normalizeMatrixPermKey(pageKey);
+        const pageCfg = SUBMENU_PAGES[pageKey] || SUBMENU_PAGES[normalizedKey];
         const slot = document.getElementById("embeddedPageSlot");
         const scrollBody = document.getElementById("mgmtScrollBody");
         if (!slot || !pageCfg) return;
@@ -1573,7 +1590,13 @@
         const cb = e.target;
         if (!cb.classList.contains("perm-checkbox")) return;
         const { area, key, role } = cb.dataset;
-        permState.matrix[area][key][role] = cb.checked;
+        const normalizedKey = normalizeMatrixPermKey(key);
+        permState.matrix[area] = permState.matrix[area] || {};
+        permState.matrix[area][normalizedKey] = permState.matrix[area][normalizedKey] || {};
+        permState.matrix[area][normalizedKey][role] = cb.checked;
+        if (normalizedKey === "teamverwaltung" && permState.matrix[area].kapitaen) {
+            permState.matrix[area].kapitaen[role] = cb.checked;
+        }
         await savePermState();
         cfg.deptNav = buildDeptNavFromDepartments(loadedDepartments);
         renderDepartmentSidebarMenus();
