@@ -442,7 +442,10 @@
         const params = new URLSearchParams(window.location.search);
         const qDept = params.get("dept");
         if (qDept) return String(qDept).trim();
-        const ctxDept = window.parent?.__activeDepartmentContext?.departmentId || window.__activeDepartmentContext?.departmentId;
+        const ctxDept = window.parent?.__activeDepartmentContext?.deptId
+            || window.parent?.__activeDepartmentContext?.departmentId
+            || window.__activeDepartmentContext?.deptId
+            || window.__activeDepartmentContext?.departmentId;
         if (ctxDept) return String(ctxDept).trim();
         return DEFAULT_DEPARTMENT_ID;
     }
@@ -530,14 +533,21 @@
     }
 
     function getCurrentUserIdentifiers() {
-        const vals = [
+        const rawVals = [
             getCurrentUserUid(),
             profileData?.email,
             currentUserSession?.email,
             currentUserSession?.displayName,
             `${profileData?.firstName || ""} ${profileData?.lastName || ""}`.trim()
         ];
-        return new Set(vals.map(v => String(v || "").trim().toLowerCase()).filter(Boolean));
+        const out = new Set();
+        rawVals.forEach((v) => {
+            const s = String(v || "").trim().toLowerCase();
+            if (!s) return;
+            out.add(s);
+            out.add(s.replace(/[.#$[\]/]/g, "_"));
+        });
+        return out;
     }
 
     function isUserResponsibleForTeam(teamObj) {
@@ -546,14 +556,20 @@
         if (!ids.size) return false;
 
         const candidates = [
+            teamObj.leaderUid,
+            teamObj.leaderEmail,
+            teamObj.leaderName,
+            teamObj.leader,
             teamObj.responsibleUid,
             teamObj.responsibleId,
             teamObj.responsibleEmail,
+            teamObj.responsibleName,
             teamObj.responsible,
             teamObj.verantwortlicher,
             teamObj.verantwortlich,
             teamObj.captainUid,
             teamObj.captainEmail,
+            teamObj.captainName,
             teamObj.captain
         ];
 
@@ -567,10 +583,16 @@
 
         for (const c of candidates) {
             if (!c) continue;
-            if (typeof c === "string" && ids.has(c.trim().toLowerCase())) return true;
-            if (typeof c === "object") {
+            if (typeof c === "string") {
+                const norm = c.trim().toLowerCase();
+                if (ids.has(norm) || ids.has(norm.replace(/[.#$[\]/]/g, "_"))) return true;
+            } else if (typeof c === "object") {
                 const sub = [c.uid, c.id, c.email, c.name, `${c.firstName || ""} ${c.lastName || ""}`.trim()];
-                if (sub.some(x => x && ids.has(String(x).trim().toLowerCase()))) return true;
+                if (sub.some(x => {
+                    if (!x) return false;
+                    const norm = String(x).trim().toLowerCase();
+                    return ids.has(norm) || ids.has(norm.replace(/[.#$[\]/]/g, "_"));
+                })) return true;
             }
         }
 
@@ -579,10 +601,16 @@
             const arr = Array.isArray(list) ? list : (typeof list === "object" ? Object.entries(list).flatMap(([k, v]) => (v ? [k, v] : [])) : []);
             for (const item of arr) {
                 if (!item) continue;
-                if (typeof item === "string" && ids.has(item.trim().toLowerCase())) return true;
-                if (typeof item === "object") {
+                if (typeof item === "string") {
+                    const norm = item.trim().toLowerCase();
+                    if (ids.has(norm) || ids.has(norm.replace(/[.#$[\]/]/g, "_"))) return true;
+                } else if (typeof item === "object") {
                     const sub = [item.uid, item.id, item.email, item.name, `${item.firstName || ""} ${item.lastName || ""}`.trim()];
-                    if (sub.some(x => x && ids.has(String(x).trim().toLowerCase()))) return true;
+                    if (sub.some(x => {
+                        if (!x) return false;
+                        const norm = String(x).trim().toLowerCase();
+                        return ids.has(norm) || ids.has(norm.replace(/[.#$[\]/]/g, "_"));
+                    })) return true;
                 }
             }
         }
@@ -636,19 +664,6 @@
             return playerPositionsMap[teamName];
         }
         return {};
-    }
-
-    function getCurrentUserAssignedTeam() {
-        const respNames = getResponsibleTeamNames();
-        if (respNames.length) return respNames[0];
-        const uid = getCurrentUserUid();
-        if (uid) {
-            const deptMemberTeam = deptMembersMap?.[departmentId]?.[uid]?.team;
-            if (deptMemberTeam) return String(deptMemberTeam).trim();
-            const clubMemberTeam = membersMap?.[uid]?.team;
-            if (clubMemberTeam) return String(clubMemberTeam).trim();
-        }
-        return String(profileData.team || userMemberships?.[clubId]?.team || currentUserSession?.team || "").trim();
     }
 
     function formatEmailFallbackName(emailOrKey) {
