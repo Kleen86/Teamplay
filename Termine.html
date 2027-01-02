@@ -91,10 +91,11 @@
         }
         .toolbar-group { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
         .nav-title { font-weight: 700; min-width: 175px; text-align: center; color: var(--crest-dark); font-size: 0.92rem; }
-        .sperre-toggle-btn.is-active {
-            background: #fef08a;
-            border-color: #ca8a04;
-            color: #713f12;
+        .sperre-toggle-btn.is-active,
+        .sperre-toggle-btn.is-active:hover {
+            background: #fef08a !important;
+            border-color: #ca8a04 !important;
+            color: #713f12 !important;
             font-weight: 800;
         }
         .view-btn.btn-active, .view-btn.btn-active:hover, #exportBtn {
@@ -212,7 +213,7 @@
         <div class="toolbar-group">
             <button type="button" class="btn btn-primary" id="newEventBtn">+ Neuer Termin</button>
             <button type="button" class="btn" id="exportBtn">Export</button>
-            <button type="button" class="btn sperre-toggle-btn hidden" id="captainBlockedToggleBtn" aria-pressed="false">Sperrtermine: Aus</button>
+            <button type="button" class="btn sperre-toggle-btn hidden" id="captainBlockedToggleBtn" aria-pressed="false">Sperrtermine</button>
         </div>
         <div class="toolbar-group">
             <button type="button" class="btn" id="prevBtn">◀</button>
@@ -432,6 +433,12 @@
         if (!source || typeof source !== "object") return null;
         if (source.dept_captain && typeof source.dept_captain === "object") return source.dept_captain;
         if (source.roleMatrix?.dept_captain && typeof source.roleMatrix.dept_captain === "object") return source.roleMatrix.dept_captain;
+        const matrix = source.permissions?.matrix || source.matrix || source.roleMatrix || source.permissionMatrix;
+        const sec = matrix?.admin || matrix?.verwaltung || matrix?.dept || matrix;
+        if (sec && typeof sec === "object") {
+            const row = sec.dept_captain || sec.teamverwaltung || sec.team_verwaltung;
+            if (row && typeof row === "object") return row;
+        }
         return null;
     }
 
@@ -590,12 +597,21 @@
         const cId = getActiveClubId();
         const uid = profileData?.uid || session?.uid || "";
         const perm = (hostPermissionsMap && uid) ? hostPermissionsMap[uid] : null;
-        const candidate = hostEffectiveRole || perm?.departments?.[deptId]?.role || window.parent?.__activeDepartmentContext?.deptRole || session?.memberships?.[cId]?.role || session?.role || currentRole;
+        const candidate = hostEffectiveRole
+            || perm?.departments?.[deptId]?.role
+            || window.parent?.__activeDepartmentContext?.deptRole
+            || session?.memberships?.[cId]?.departmentRoles?.[deptId]
+            || session?.memberships?.[cId]?.role
+            || session?.role
+            || currentRole;
         return normalizeRole(candidate);
     }
 
     function canEditCaptainColumns() {
         const role = resolveEffectiveRoleForCaptainMatrix();
+        if (Array.isArray(hostAllowedMenuItems) && hostAllowedMenuItems.some(x => String(x).toLowerCase().includes("team"))) {
+            return true;
+        }
         const matrix = hostCaptainMatrix || extractCaptainMatrix(window.parent?.__roleMatrix || window.parent?.roleMatrixState || null) || DEFAULT_ROLE_MATRIX.dept_captain;
         if (matrix && typeof matrix[role] === "boolean") return matrix[role];
         return Boolean(DEFAULT_ROLE_MATRIX.dept_captain[role]);
@@ -706,7 +722,11 @@
         if (!teamObj || typeof teamObj !== "object") return false;
         const ids = getCurrentUserIdentifiers();
         if (!ids.size) return false;
-        const candidates = [teamObj.responsibleUid, teamObj.responsibleId, teamObj.responsibleEmail, teamObj.responsible, teamObj.verantwortlicher, teamObj.verantwortlich, teamObj.captainUid, teamObj.captainEmail, teamObj.captain];
+        const candidates = [
+            teamObj.leaderUid, teamObj.leaderEmail, teamObj.leaderName, teamObj.leader,
+            teamObj.responsibleUid, teamObj.responsibleId, teamObj.responsibleEmail, teamObj.responsible,
+            teamObj.verantwortlicher, teamObj.verantwortlich, teamObj.captainUid, teamObj.captainEmail, teamObj.captain
+        ];
         for (const c of candidates) {
             if (!c) continue;
             if (typeof c === "string" && ids.has(c.trim().toLowerCase())) return true;
@@ -744,7 +764,7 @@
             }
             return "";
         }).filter(Boolean);
-        if (respSet.size) responsibleTeamNames = respSet;
+        responsibleTeamNames = respSet;
         return names;
     }
 
@@ -815,13 +835,16 @@
         if (!canSeeCaptainMenu() || !showResponsibleSperrtermine) return [];
         const normDate = normalizeDateToISO(isoDate);
         if (!normDate) return [];
+        const hasExplicitResponsibleTeams = responsibleTeamNames.size > 0;
         return teamSperrtermine.filter((sp) => {
             if (!sp || !sp.startDate) return false;
             const start = normalizeDateToISO(sp.startDate);
             const end = normalizeDateToISO(sp.endDate || sp.startDate);
             if (normDate < start || normDate > end) return false;
+            if (!hasExplicitResponsibleTeams) return true;
             const spTeam = String(sp.team || "").trim().toLowerCase();
-            return spTeam && responsibleTeamNames.has(spTeam);
+            if (!spTeam) return true;
+            return responsibleTeamNames.has(spTeam);
         });
     }
 
@@ -849,7 +872,7 @@
         if (!allowed) showResponsibleSperrtermine = false;
         btn.setAttribute("aria-pressed", String(showResponsibleSperrtermine));
         btn.classList.toggle("is-active", showResponsibleSperrtermine);
-        btn.textContent = showResponsibleSperrtermine ? "Sperrtermine: An" : "Sperrtermine: Aus";
+        btn.textContent = "Sperrtermine";
     }
 
     document.getElementById("captainBlockedToggleBtn").addEventListener("click", () => {
