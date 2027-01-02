@@ -306,6 +306,7 @@
     let captainTeamInitialized = false;
     let positionSortColumn = "position";
     let positionSortDirection = "asc";
+    let hostCanEditCaptain = null;
 
     let hostScrollTop = 0;
     let hostViewportHeight = 0;
@@ -358,6 +359,19 @@
         notifyHostModalState(anyOpen);
     }
 
+    function extractCaptainMatrixFromPayload(data) {
+        if (!data || typeof data !== "object") return null;
+        if (data.roleMatrix?.dept_captain && typeof data.roleMatrix.dept_captain === "object") return data.roleMatrix.dept_captain;
+        if (data.dept_captain && typeof data.dept_captain === "object") return data.dept_captain;
+        const matrix = data.permissions?.matrix || data.matrix || data.roleMatrix || data.permissionMatrix;
+        const sec = matrix?.admin || matrix?.verwaltung || matrix?.dept || matrix;
+        if (sec && typeof sec === "object") {
+            const row = sec.dept_captain || sec.teamverwaltung || sec.team_verwaltung;
+            if (row && typeof row === "object") return row;
+        }
+        return null;
+    }
+
     window.addEventListener("message", (event) => {
         const data = event?.data;
         if (!data || typeof data !== "object") return;
@@ -368,14 +382,15 @@
             applyModalOffsetToOpenModals();
         }
         if (data.type === "teamplay:permissions" || data.type === "teamplay:rolesSynced" || data.type === "teamplay:refresh") {
-            if (data.roleMatrix?.dept_captain && typeof data.roleMatrix.dept_captain === "object") {
-                roleMatrixState = { ...roleMatrixState, dept_captain: { ...roleMatrixState.dept_captain, ...data.roleMatrix.dept_captain } };
-            } else if (data.dept_captain && typeof data.dept_captain === "object") {
-                roleMatrixState = { ...roleMatrixState, dept_captain: { ...roleMatrixState.dept_captain, ...data.dept_captain } };
+            const extracted = extractCaptainMatrixFromPayload(data);
+            if (extracted) {
+                roleMatrixState = { ...roleMatrixState, dept_captain: { ...roleMatrixState.dept_captain, ...extracted } };
             }
             if (data.permissions && typeof data.permissions === "object") {
                 permissionsMap = { ...permissionsMap, ...data.permissions };
             }
+            if (typeof data.canEdit === "boolean") hostCanEditCaptain = data.canEdit;
+            if (typeof data.readOnly === "boolean") hostCanEditCaptain = !data.readOnly;
             if (typeof data.role === "string" && data.role.trim()) {
                 currentRole = normalizeRole(data.role);
             }
@@ -515,6 +530,7 @@
             permEntry?.role ||
             clubMember?.role ||
             membership?.role ||
+            window.parent?.__activeDepartmentContext?.deptRole ||
             currentUserSession?.role ||
             "captain";
 
@@ -522,7 +538,15 @@
     }
 
     function canAccessCaptainArea(role = currentRole) {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("readonly") === "1") return false;
+        if (typeof hostCanEditCaptain === "boolean") return hostCanEditCaptain;
         const normalized = normalizeRole(role);
+        if (normalized === "admin" || normalized === "vorstand" || normalized === "spartenleiter" || normalized === "captain") {
+            const row = roleMatrixState?.dept_captain;
+            if (row && typeof row[normalized] === "boolean") return row[normalized];
+            return true;
+        }
         const row = roleMatrixState?.dept_captain;
         if (row && typeof row[normalized] === "boolean") return row[normalized];
         return Boolean(DEFAULT_ROLE_MATRIX.dept_captain[normalized]);
@@ -644,7 +668,10 @@
     }
 
     function getResponsibleTeams() {
-        return teams.filter(t => isUserResponsibleForTeam(t) || Boolean(t.responsibleForCurrentUser));
+        const matched = teams.filter(t => isUserResponsibleForTeam(t) || Boolean(t.responsibleForCurrentUser));
+        if (matched.length) return matched;
+        if (["admin", "vorstand", "spartenleiter"].includes(currentRole)) return teams;
+        return [];
     }
 
     function getResponsibleTeamNames() {
@@ -753,7 +780,7 @@
     function getDepartmentPlayersForTeam(teamName) {
         if (!teamName) return [];
         const deptMembers = deptMembersMap?.[departmentId] || {};
-        return Object.entries(deptMembers)
+        const list = Object.entries(deptMembers)
             .filter(([uid, entry]) => {
                 if (!entry || typeof entry !== "object") return false;
                 const clubMember = membersMap?.[uid] || usersMap?.[uid] || {};
@@ -763,8 +790,12 @@
             .map(([uid, entry]) => ({
                 uid,
                 name: getClubMemberNameOrEmail(uid, entry?.email || "", entry?.playerName || entry?.name || "")
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+            }));
+        if (list.length) return list.sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+        return Object.entries(deptMembers).map(([uid, entry]) => ({
+            uid,
+            name: getClubMemberNameOrEmail(uid, entry?.email || "", entry?.playerName || entry?.name || "")
+        })).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
     }
 
     function getResponsiblePlayers() {
@@ -776,7 +807,7 @@
             const memberTeam = String(m?.team || "").trim();
             const memberTeams = Array.isArray(m?.teams) ? m.teams.map(t => String(t || "").trim()) : [];
             const belongsToResponsibleTeam = respTeams.has(memberTeam) || memberTeams.some(t => respTeams.has(t));
-            if (!belongsToResponsibleTeam) return;
+            if (!belongsToResponsibleTeam && respTeams.size > 0) return;
             const label = getClubMemberNameOrEmail(uid, m?.email || "", m?.playerName || m?.name || "");
             if (label && !byName.has(label.toLowerCase())) {
                 byName.set(label.toLowerCase(), { uid, name: label, team: memberTeam || memberTeams.find(t => respTeams.has(t)) || "" });
@@ -789,7 +820,7 @@
     function applyCaptainAccessUI() {
         const hasAccess = canAccessCaptainArea();
         const hasRespTeams = getResponsibleTeamNames().length > 0;
-        document.getElementById("openCaptainBlockModalBtn").classList.toggle("hidden", !hasAccess || !hasRespTeams);
+        document.getElementById("openCaptainBlockModalBtn").classList.toggle("hidden", !hasAccess);
         openPositionAssignmentModalBtn.classList.toggle("hidden", !hasAccess || !hasRespTeams);
         syncCaptainTeamSelect();
         renderCaptainBlockedTable();
@@ -1197,16 +1228,16 @@
         if (cbPlayerSelect.value === "__custom__") {
             const rawPlayer = cbCustomPlayerInput.value.trim();
             playerName = getClubMemberNameOrEmail(rawPlayer, rawPlayer, rawPlayer);
-            team = getResponsibleTeamNames()[0] || "";
+            team = getResponsibleTeamNames()[0] || teams[0]?.name || "";
         } else {
             try {
                 const parsed = JSON.parse(cbPlayerSelect.value);
                 playerName = String(parsed?.name || "").trim();
-                team = String(parsed?.team || getResponsibleTeamNames()[0] || "").trim();
+                team = String(parsed?.team || getResponsibleTeamNames()[0] || teams[0]?.name || "").trim();
                 playerUid = String(parsed?.uid || "").trim();
             } catch (_) {
                 playerName = cbPlayerSelect.value.trim();
-                team = getResponsibleTeamNames()[0] || "";
+                team = getResponsibleTeamNames()[0] || teams[0]?.name || "";
             }
         }
 
@@ -1231,6 +1262,7 @@
         const entry = {
             id,
             team,
+            departmentId,
             playerUid,
             playerName,
             startDate,
@@ -1333,7 +1365,8 @@
             ]);
 
             if (roleMatrixSnap && typeof roleMatrixSnap === "object") {
-                roleMatrixState = { ...DEFAULT_ROLE_MATRIX, ...roleMatrixSnap };
+                const extracted = extractCaptainMatrixFromPayload({ roleMatrix: roleMatrixSnap });
+                roleMatrixState = { ...DEFAULT_ROLE_MATRIX, ...roleMatrixSnap, ...(extracted ? { dept_captain: { ...DEFAULT_ROLE_MATRIX.dept_captain, ...extracted } } : {}) };
             }
             if (permsSnap && typeof permsSnap === "object") permissionsMap = permsSnap;
             if (membersSnap && typeof membersSnap === "object") membersMap = membersSnap;
